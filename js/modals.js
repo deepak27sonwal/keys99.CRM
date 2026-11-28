@@ -354,7 +354,7 @@ function openNote(lead, done) {
     async (f) => { await Data.addNote(lead, f.text.trim()); toast("Note added"); done && done(); });
 }
 function openFollowUp(lead, done) {
-  openModal("Schedule Follow-up", html`<div class="form">${field("Date & time *", "follow_up", toLocalInput(lead.followUpTs), "datetime-local", "required", "full")}
+  openModal("Add Follow-up", html`<div class="form">${field("Date & time *", "follow_up", toLocalInput(lead.followUpTs), "datetime-local", "required", "full")}
     <label class="full">Follow-up note (optional)<textarea name="note" rows="3" placeholder="e.g. Share pricing and book a site visit"></textarea></label></div>`,
     async (f) => { await Data.scheduleFollowUp(lead, fromLocalInput(f.follow_up), (f.note || "").trim()); toast("Follow-up scheduled"); done && done(); });
   wireHolidayNote(document.querySelector(".overlay.open .modal"), "follow_up");

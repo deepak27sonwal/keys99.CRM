@@ -41,7 +41,7 @@
         <div class="box-b"><h4>Lead Progress</h4>${stepper(l.status)}</div>
         <div class="box-b"><h4>Notes</h4><div class="note"><i data-lucide="sticky-note" class="gold-t"></i><div>${lastNote ? lastNote.description : l.notes || "No notes yet."}${lastNote ? html`<div class="muted" style="font-size:12px;margin-top:4px">${fmtDate(lastNote.at)}${lastNote.by ? " • " + lastNote.by : ""}</div>` : raw("")}</div></div></div>
         <a class="btn brand" style="width:100%;justify-content:center" href="customer.html?id=${encodeURIComponent(l.id)}"><i data-lucide="user"></i>View Full Profile</a></div>
-      <div class="drawer-f"><button class="btn outline" id="dNote"><i data-lucide="list-checks"></i>Add Note</button><button class="btn gold" id="dFollow"><i data-lucide="calendar-plus"></i>Schedule</button><button class="btn outline" id="dHist"><i data-lucide="history"></i>History</button><button class="btn outline" id="dTransfer"><i data-lucide="send"></i>${l.agent ? "Transfer" : "Assign"}</button></div></aside>`;
+      <div class="drawer-f"><button class="btn outline" id="dNote"><i data-lucide="list-checks"></i>Add Note</button><button class="btn gold" id="dFollow"><i data-lucide="calendar-plus"></i>Add Follow-up</button><button class="btn outline" id="dHist"><i data-lucide="history"></i>History</button><button class="btn outline" id="dTransfer"><i data-lucide="send"></i>${l.agent ? "Transfer" : "Assign"}</button></div></aside>`;
   }
 
   // Follow-up chip: flags overdue / due-today follow-ups on open leads.

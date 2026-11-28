@@ -90,7 +90,7 @@
         <section class="card p"><h3 class="sec">Lead Actions</h3><div class="pl-act">
           <button class="btn ${state.select ? "gold" : "outline"}" id="pselect"><i data-lucide="check-square"></i>${state.select ? "Selecting: " + nSel + " chosen" : "Select leads"}</button>
           <button class="btn outline" id="bStage" ${dis}><i data-lucide="repeat"></i>Bulk Update Stage</button><button class="btn outline" id="bTransfer" ${dis}><i data-lucide="send"></i>Transfer Leads</button>${window.ME && window.ME.role === "employee" ? "" : raw(`<button class="btn outline" id="bAgent" ${dis}><i data-lucide="user-plus"></i>Assign to Agent</button>`)}
-          <button class="btn outline" id="bFollow" ${dis}><i data-lucide="calendar-plus"></i>Schedule Follow-up</button><button class="btn outline danger" id="bLost" ${dis}><i data-lucide="x"></i>Mark as Lost</button><button class="btn outline danger" id="bSpam" ${dis}><i data-lucide="ban"></i>Mark as Spam</button></div></section>
+          <button class="btn outline" id="bFollow" ${dis}><i data-lucide="calendar-plus"></i>Add Follow-up</button><button class="btn outline danger" id="bLost" ${dis}><i data-lucide="x"></i>Mark as Lost</button><button class="btn outline danger" id="bSpam" ${dis}><i data-lucide="ban"></i>Mark as Spam</button></div></section>
         <section class="card p"><h3 class="sec">Top Projects by Conversion</h3>${tops.length ? html`<ul class="pl-top">${tops.map(([n, p]) => html`<li><span>${n}</span><div class="bar"><i style="width:${Math.max(3, (p / topMax) * 100)}%"></i></div><b>${p}%</b></li>`)}</ul>` : html`<div class="empty-sm">No projects in this period.</div>`}</section>
       </div>`);
     bind(L); drawChart();
@@ -137,7 +137,7 @@
   }
   function leadMenu(btn, l) {
     popMenu(btn, [["Open profile", "user", () => (location.href = "customer.html?id=" + encodeURIComponent(l.id))], ["Activity history", "history", () => openHistory(l)], ["Edit lead", "pencil", () => openEditLead(l, refresh)],
-      ["Add note", "sticky-note", () => openNote(l, refresh)], ["Transfer to…", "send", () => openTransfer(l, refresh)], ["Schedule follow-up", "calendar-plus", () => openFollowUp(l, refresh)],
+      ["Add note", "sticky-note", () => openNote(l, refresh)], ["Transfer to…", "send", () => openTransfer(l, refresh)], ["Add follow-up", "calendar-plus", () => openFollowUp(l, refresh)],
       ["Move to…", "repeat", () => openModal("Move " + l.name, html`<div class="form">${selectField("Stage", "status", COLS, l.status, "full")}</div>`, async (f) => { await moveTo(l, f.status); }, "Move")],
       ["Mark as spam", "ban", () => openSpam(l, refresh), true]]);
   }
@@ -167,7 +167,7 @@
       wireReason(document.querySelector(".overlay.open .modal") || document, ""); };
     page.querySelector("#bTransfer").onclick = () => openTransfer(chosen(), async () => { state.sel.clear(); await refresh(); });
     const bA = page.querySelector("#bAgent"); if (bA) bA.onclick = () => { const names = memberNames(); if (!names.length) return toast("Add a team member first (Agents & Teams)"); openModal("Assign " + chosen().length + " leads", html`<div class="form">${selectField("Agent", "agent", names, "", "full")}</div>`, async (f) => { const fresh = await Data.getTeam().catch(() => state.team);   /* read the email now: it may have been changed since this page loaded */ const picked = state.team.find((m) => m.name === f.agent), who = (picked && fresh.find((m) => m.id === picked.id)) || fresh.find((m) => m.name === f.agent) || {}; /* by id, so a rename since page load is followed */ return each(chosen(), (l) => Data.updateLead(l.dbId, { agent: who.name || f.agent, agentEmail: who.email || null }), "Leads assigned"); }, "Assign"); };
-    page.querySelector("#bFollow").onclick = () => openModal("Schedule follow-up for " + chosen().length + " leads", html`<div class="form">${field("Date & time *", "follow_up", "", "datetime-local", "required", "full")}<label class="full">Note (optional)<textarea name="note" rows="2"></textarea></label></div>`, async (f) => each(chosen(), (l) => Data.scheduleFollowUp(l, fromLocalInput(f.follow_up), (f.note || "").trim()), "Follow-ups scheduled"), "Schedule");
+    page.querySelector("#bFollow").onclick = () => openModal("Add follow-up for " + chosen().length + " leads", html`<div class="form">${field("Date & time *", "follow_up", "", "datetime-local", "required", "full")}<label class="full">Note (optional)<textarea name="note" rows="2"></textarea></label></div>`, async (f) => each(chosen(), (l) => Data.scheduleFollowUp(l, fromLocalInput(f.follow_up), (f.note || "").trim()), "Follow-ups scheduled"), "Schedule");
     const lose = (title, reasons) => () => openModal(title, html`<div class="form">${selectField("Reason", "reason", reasons, "", "full")}</div>`, async (f) => each(chosen(), (l) => Data.updateLead(l.dbId, { status: "Spam", lostReason: f.reason }), "Updated"), "Confirm");
     page.querySelector("#bLost").onclick = lose("Mark " + chosen().length + " leads as lost", ["Budget mismatch", "Purchased elsewhere", "Not interested", "Not responding", "Other"]);
     page.querySelector("#bSpam").onclick = lose("Mark " + chosen().length + " leads as spam", ["Spam / fake enquiry", "Wrong number", "Duplicate", "Other"]);
