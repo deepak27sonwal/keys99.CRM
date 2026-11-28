@@ -38,7 +38,7 @@
       <div class="vc-main"><div class="vc-time">${range2(v)}</div><div class="vc-name">${avatar(v.name, 30)}<b>${v.name}</b></div>
         <div class="vc-line"><i data-lucide="phone"></i>${v.mobile || "—"}</div><div class="vc-line"><i data-lucide="building-2"></i>${place(v)}</div>
         <div class="vc-line vc-who ${v.agent === "Unassigned" ? "none" : ""}" title="Assigned to ${v.agent}"><i data-lucide="user-check"></i>${v.agent}</div></div>
-      <div class="vc-side">${v.kind !== "site_visit" ? html`<span class="kind-chip k-${v.kind}">${VISIT_KINDS[v.kind].label}</span>` : raw("")}<span class="badge b-${v.status}">${v.status}</span>${kebab(v.id)}</div></div>`;
+      <div class="vc-side"><div class="vc-tags"><span class="badge b-${v.status}">${v.status}</span><span class="kind-chip k-${v.kind}" title="${VISIT_KINDS[v.kind].label}">${VISIT_KINDS[v.kind].tag}</span></div>${kebab(v.id)}</div></div>`;
   }
 
   function calendar() {
