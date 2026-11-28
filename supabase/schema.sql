@@ -1637,3 +1637,8 @@ grant execute on function public.flat_booked_elsewhere(text,text,text,bigint) to
 
 -- Booking time: the booking date AND time (chosen on the Booking Done form); booking_date stays the local date of it
 alter table public.bookings add column if not exists booked_at timestamptz;
+
+-- Site visits page: a visit can be a first site visit, a video call (VC) or a revisit
+alter table public.site_visits add column if not exists kind text not null default 'site_visit';
+alter table public.site_visits drop constraint if exists site_visits_kind_check;
+alter table public.site_visits add constraint site_visits_kind_check check (kind in ('site_visit','video_call','revisit'));

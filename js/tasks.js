@@ -26,7 +26,7 @@
   async function load() {
     try {
       let warn = "";     // a failed site-visit load must not look like "no visits scheduled"
-      const [leads, tasks, visits, team] = await Promise.all([Data.getLeads(), Data.getTasks(), Data.getSiteVisits().catch((e) => { warn = "Site visits could not be loaded (" + (e.message || e) + "), so they are missing from this list."; return []; }), me.role === "admin" ? Data.getTeamCached() : me.isManager ? Promise.resolve(me.team) : Promise.resolve(me.member ? [me.member] : [])]);
+      const [leads, tasks, visits, team] = await Promise.all([Data.getLeads(), Data.getTasks(), Data.getSiteVisits({ all: true }).catch((e) => { warn = "Site visits could not be loaded (" + (e.message || e) + "), so they are missing from this list."; return []; }), me.role === "admin" ? Data.getTeamCached() : me.isManager ? Promise.resolve(me.team) : Promise.resolve(me.member ? [me.member] : [])]);
       const sl = Scope.leads(leads); Object.assign(state, { leads: sl, tasks: Scope.tasks(tasks), visits: Scope.rows(visits, sl), team, err: "", warn });
     } catch (e) { state.err = e.message || String(e); }
   }
@@ -42,7 +42,7 @@
     state.tasks.forEach((t) => { const m = byId.get(t.assigned_to), l = t.enquiry_id ? leadById.get(t.enquiry_id) : null;
       out.push({ kind: "t", key: "t" + t.id, title: t.title, sub: t.notes || "", type: t.type || "Other", prio: t.priority || "Medium", due: t.due_at ? new Date(t.due_at) : null, done: !!t.done_at, task: t, lead: l, owner: m ? m.name : "Unassigned" }); });
     state.visits.forEach((v) => { const l = leadById.get(v.enquiry_id); if (!l || !v.visit_at || /cancel|no.?show/i.test(v.status)) return;
-      out.push({ kind: "v", key: "v" + v.id, title: "Site Visit: " + (v.project || l.project || "Visit"), sub: v.meeting_point || l.location || "", type: "Site Visit", prio: prioOf(l), due: new Date(v.visit_at), done: v.status === "Completed", visit: v, lead: l, owner: l.agent || "Unassigned" }); });
+      out.push({ kind: "v", key: "v" + v.id, title: ({ video_call: "Video Call: ", revisit: "Revisit: " }[v.kind] || "Site Visit: ") + (v.project || l.project || "Visit"), sub: v.meeting_point || l.location || "", type: "Site Visit", prio: prioOf(l), due: new Date(v.visit_at), done: v.status === "Completed", visit: v, lead: l, owner: l.agent || "Unassigned" }); });
     out.forEach((i) => (i.status = status(i)));
     return out;
   }

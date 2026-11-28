@@ -448,22 +448,34 @@ const visitTimes = (f) => {
   if (f.pickup && f.pickup > f.start) throw new Error("Pickup time must be before the visit starts.");
   return { visit_at: localISO(f.date, f.start), end_at: f.end ? localISO(f.date, f.end) : null, pickup_at: f.pickup ? localISO(f.date, f.pickup) : null };
 };
-const timeFields = (v) => html`${field("Date *", "date", v.date, "date", "required")}${field("Start time *", "start", v.start, "time", "required")}
-  ${field("End time", "end", v.end, "time")}${field("Pickup time (optional)", "pickup", v.pickup, "time")}`;
+const timeFields = (v, withPickup = true) => html`${field("Date *", "date", v.date, "date", "required")}${field("Start time *", "start", v.start, "time", "required")}
+  ${field("End time", "end", v.end, "time")}${withPickup ? field("Pickup time (optional)", "pickup", v.pickup, "time") : raw("")}`;
 
-function openScheduleVisit(leads, defaults, done) {
+// The three kinds of appointment on the Site Visits page
+const VISIT_KINDS = { site_visit: { label: "Site Visit", title: "Schedule Site Visit", toast: "Site visit scheduled", icon: "map-pin" },
+  video_call: { label: "Video Call", title: "Schedule VC", toast: "Video call scheduled", icon: "video" },
+  revisit: { label: "Revisit", title: "Schedule Revisit", toast: "Revisit scheduled", icon: "repeat" } };
+// Where a lead goes when an appointment is completed: a VC -> VC Done, a visit or revisit -> Visit Done; never backwards
+const stageAfterVisit = (kind, leadStatus) => {
+  const EARLY = ["New Leads", "Contacted", "Interested", "Visit Scheduled"];
+  if (kind === "video_call") return [...EARLY, "Visit Done"].includes(leadStatus) ? "VC Done" : null;
+  return EARLY.includes(leadStatus) ? "Visit Done" : null;
+};
+function openScheduleVisit(leads, defaults, done, kind = "site_visit") {
   const today = dayKey(new Date());
   const opts = leads.map((l) => html`<option value="${l.dbId}">${l.name} · ${l.mobile} · ${l.id}</option>`);
-  openModal("Schedule Site Visit", html`<div class="form">
+  const K = VISIT_KINDS[kind] || VISIT_KINDS.site_visit;
+  openModal(K.title, html`<div class="form">
     <label class="full">Lead *<select name="lead" data-search data-placeholder="Search by name, phone or ID…" required><option value=""></option>${opts}</select></label>
     ${field("Project", "project", "", "text", 'placeholder="Defaults to the lead\'s project"', "full")}
-    ${timeFields({ date: (defaults && defaults.date) || today, start: "10:00", end: "11:30", pickup: "" })}
+    ${kind === "video_call" ? field("Meeting link (optional)", "meeting_point", "", "text", 'placeholder="Google Meet / Zoom link"', "full") : raw("")}
+    ${timeFields({ date: (defaults && defaults.date) || today, start: "10:00", end: kind === "video_call" ? "10:30" : "11:30", pickup: "" }, kind !== "video_call")}
     ${selectField("Status", "status", VISIT_STATUSES.slice(0, 2), "Scheduled", "full")}</div>`,
     async (f) => {
       const lead = leads.find((l) => String(l.dbId) === f.lead); if (!lead) throw new Error("Choose a lead.");
-      await Data.addSiteVisit({ enquiry_id: lead.dbId, project: f.project || lead.project || null, status: f.status, ...visitTimes(f) });
-      if (["New Leads", "Contacted", "Interested"].includes(lead.status)) await Data.updateLead(lead.dbId, { status: "Visit Scheduled" });
-      toast("Site visit scheduled"); done && done();
+      await Data.addSiteVisit({ enquiry_id: lead.dbId, kind, project: f.project || lead.project || null, status: f.status, ...(kind === "video_call" && f.meeting_point ? { meeting_point: f.meeting_point } : {}), ...visitTimes(f) });
+      if (kind === "site_visit" && ["New Leads", "Contacted", "Interested"].includes(lead.status)) await Data.updateLead(lead.dbId, { status: "Visit Scheduled" });     // a VC or revisit does not move the stage until it is completed
+      toast(K.toast); done && done();
     });
 }
 function openEditVisit(vm, done, onlyTimes) {
@@ -489,7 +501,7 @@ async function applyVisitOutcome(visit, lead, outcome, remarks, done) {
   await Data.updateSiteVisit(visit.id, patch);
   if (outcome === "Interested") await Data.updateLead(lead.dbId, { status: "On Negotiations" });
   else if (outcome === "Not Interested") await Data.updateLead(lead.dbId, { status: "Spam", lostReason: "Not interested" });
-  else if (outcome !== "No Response" && EARLY.includes(lead.status)) await Data.updateLead(lead.dbId, { status: "Visit Done" });
+  else if (outcome !== "No Response" && stageAfterVisit(visit.kind, lead.status)) await Data.updateLead(lead.dbId, { status: stageAfterVisit(visit.kind, lead.status) });
   toast("Outcome saved");
   done && (await done());
   if (outcome === "Need More Time" || outcome === "No Response") openFollowUp(lead, done);

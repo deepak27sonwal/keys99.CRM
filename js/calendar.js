@@ -14,7 +14,7 @@
 
   async function load() {
     try {
-      const [holidays, meetings, visits, leads, tasks, team] = await Promise.all([Data.getHolidays(), Data.getMeetings(), Data.getSiteVisits().catch(() => []), Data.getLeads().catch(() => []), Data.getTasks().catch(() => []), admin ? Data.getTeamCached() : Promise.resolve(me.member ? [me.member] : [])]);
+      const [holidays, meetings, visits, leads, tasks, team] = await Promise.all([Data.getHolidays(), Data.getMeetings(), Data.getSiteVisits({ all: true }).catch(() => []), Data.getLeads().catch(() => []), Data.getTasks().catch(() => []), admin ? Data.getTeamCached() : Promise.resolve(me.member ? [me.member] : [])]);
       Object.assign(state, { holidays, meetings, visits, leads, tasks, team, err: "" }); Data._hol = holidays;
     } catch (e) { state.err = e.message || String(e); }
   }
@@ -25,7 +25,7 @@
     if (state.layers.meeting) state.meetings.forEach((m) => { if (who && !m.attendee_names.some((n) => k(n) === who)) return;
       expandMeeting(m, from, to).forEach((o) => out.push({ kind: "meeting", key: "m" + m.id + "@" + o.start.getTime(), title: m.title, start: o.start, end: o.end, meeting: m, cancelled: m.status === "Cancelled", done: m.status === "Completed" })); });
     if (state.layers.visit) state.visits.forEach((v) => { const l = byId.get(v.enquiry_id); if (!l || !v.visit_at || /cancel|no.?show/i.test(v.status) || (who && k(l.agent) !== who)) return; const s = new Date(v.visit_at), e = v.end_at ? new Date(v.end_at) : new Date(s.getTime() + 3600000);
-      if (e > from && s < to) out.push({ kind: "visit", key: "v" + v.id, title: "Site visit: " + (v.project || l.project || l.name), sub: l.name, start: s, end: e > s ? e : new Date(s.getTime() + 3600000), visit: v, lead: l, done: v.status === "Completed" }); });
+      if (e > from && s < to) out.push({ kind: "visit", key: "v" + v.id, title: ({ video_call: "Video call: ", revisit: "Revisit: " }[v.kind] || "Site visit: ") + (v.project || l.project || l.name), sub: l.name, start: s, end: e > s ? e : new Date(s.getTime() + 3600000), visit: v, lead: l, done: v.status === "Completed" }); });
     if (state.layers.followup) state.leads.forEach((l) => { if (!l.followUpTs || CLOSED.includes(l.status) || (who && k(l.agent) !== who)) return; const s = new Date(l.followUpTs);
       if (s >= from && s < to) out.push({ kind: "followup", key: "f" + l.dbId, title: "Follow-up: " + l.name, start: s, end: new Date(s.getTime() + 900000), lead: l }); });
     if (state.layers.task) state.tasks.forEach((t) => { if (t.done_at || !t.due_at || (who && k(mem.get(t.assigned_to)) !== who)) return; const s = new Date(t.due_at);

@@ -8,7 +8,7 @@
 
   // ---------- data ----------
   async function load() {
-    try { [leads, visits, bookings] = await Promise.all([Data.getLeads(), Data.getSiteVisits(), Data.getBookings()]); ({ leads, visits, bookings } = Scope.apply({ leads, visits, bookings })); }
+    try { [leads, visits, bookings] = await Promise.all([Data.getLeads(), Data.getSiteVisits({ all: true }), Data.getBookings()]); ({ leads, visits, bookings } = Scope.apply({ leads, visits, bookings })); }
     catch (e) { page.innerHTML = '<div class="card empty">Could not load site visits: ' + esc(e.message) + "</div>"; return false; }
     byId = new Map(leads.map((l) => [l.dbId, l])); booked = new Set(bookings.map((b) => b.enquiry_id));
     V = visits.map(vm).sort((a, b) => a.start - b.start);
@@ -18,7 +18,7 @@
     const l = byId.get(v.enquiry_id) || {}, start = new Date(v.visit_at);
     const end = v.end_at ? new Date(v.end_at) : new Date(+start + 90 * MIN);
     const siteEnd = v.site_end_at ? new Date(v.site_end_at) : new Date(Math.min(+start + 60 * MIN, +end));
-    return { raw: v, id: v.id, lead: l, name: l.name || "Unknown", mobile: l.mobile || "", project: v.project || l.project || "—", place: l.location || l.developer || "",
+    return { raw: v, id: v.id, kind: v.kind || "site_visit", lead: l, name: l.name || "Unknown", mobile: l.mobile || "", project: v.project || l.project || "—", place: l.location || l.developer || "",
       start, end, siteEnd, pickup: v.pickup_at ? new Date(v.pickup_at) : null, status: v.status, agent: l.agent || "Unassigned", converted: booked.has(v.enquiry_id), outcome: v.outcome || "", remarks: v.remarks || "" };
   }
   const now = () => new Date();
@@ -38,7 +38,7 @@
       <div class="vc-main"><div class="vc-time">${range2(v)}</div><div class="vc-name">${avatar(v.name, 30)}<b>${v.name}</b></div>
         <div class="vc-line"><i data-lucide="phone"></i>${v.mobile || "—"}</div><div class="vc-line"><i data-lucide="building-2"></i>${place(v)}</div>
         <div class="vc-line vc-who ${v.agent === "Unassigned" ? "none" : ""}" title="Assigned to ${v.agent}"><i data-lucide="user-check"></i>${v.agent}</div></div>
-      <div class="vc-side"><span class="badge b-${v.status}">${v.status}</span>${kebab(v.id)}</div></div>`;
+      <div class="vc-side">${v.kind !== "site_visit" ? html`<span class="kind-chip k-${v.kind}">${VISIT_KINDS[v.kind].label}</span>` : raw("")}<span class="badge b-${v.status}">${v.status}</span>${kebab(v.id)}</div></div>`;
   }
 
   function calendar() {
@@ -57,7 +57,7 @@
     if (state.mode === "week") {
       const ws = weekStart(d0);
       return html`${toolbar}<div class="wk-grid">${Array.from({ length: 7 }, (_, i) => { const d = new Date(+ws + i * 86400000 + 3600000), list = on(d); return html`<div class="wk-col ${dayKey(d) === dayKey(d0) ? "sel" : ""}"><button class="wk-h" data-day="${dayKey(d)}"><span>${WD[d.getDay()]}</span><b>${d.getDate()}</b></button>
-        ${list.map((v) => html`<button class="wk-pill vs-${v.status}" data-vid="${v.id}" title="${v.name} · ${range2(v)}"><b>${fmtTime(v.start)}</b> ${v.name}</button>`)}</div>`; })}</div>`;
+        ${list.map((v) => html`<button class="wk-pill vs-${v.status}" data-vid="${v.id}" title="${v.name} · ${range2(v)}"><b>${fmtTime(v.start)}</b> ${v.kind === "video_call" ? "📹 " : v.kind === "revisit" ? "↻ " : ""}${v.name}</button>`)}</div>`; })}</div>`;
     }
     const list = on(d0);
     return html`${toolbar}<div class="day-grid">${Array.from({ length: 13 }, (_, i) => i + 8).map((h) => { const hv = list.filter((v) => v.start.getHours() === h); return html`<div class="day-row"><span class="day-h">${h > 12 ? h - 12 : h} ${h >= 12 ? "PM" : "AM"}</span><div class="day-c">${hv.map((v) => html`<button class="wk-pill vs-${v.status}" data-vid="${v.id}"><b>${range2(v)}</b> ${v.name} · ${place(v)}</button>`)}</div></div>`; })}
@@ -121,8 +121,8 @@
     const keep = document.activeElement && document.activeElement.id === "listQ" ? document.activeElement.selectionStart : null;
     render(page, html`
       <div class="page-head"><div><h1>Site Visit Management</h1><p class="sub">Plan, track and manage customer site visits, with team, project and conversion tracking.</p></div>
-        <div class="btns"><button class="btn" id="exportCsv"><i data-lucide="download"></i>Export</button><button class="btn" id="syncCal"><i data-lucide="calendar-sync"></i>Sync Calendar</button><button class="btn gold" id="schedule"><i data-lucide="plus"></i>Schedule Site Visit</button></div></div>
-      <div class="kpis k6">${stat("Total Site Visits", t, "calendar-check", "", true)}${stat("Today", today, "calendar-days")}${stat("Upcoming", up, "hourglass")}${stat("Completed", c, "circle-check", "ic-green")}${stat("Cancelled", x, "circle-x", "ic-red")}${stat(`Converted to Booking${t ? " (" + ((cv / t) * 100).toFixed(1) + "%)" : ""}`, cv, "handshake")}</div>
+        <div class="btns"><button class="btn" id="exportCsv"><i data-lucide="download"></i>Export</button><button class="btn" id="syncCal"><i data-lucide="calendar-sync"></i>Sync Calendar</button><button class="btn gold" id="schedule"><i data-lucide="plus"></i>Schedule Site Visit</button><button class="btn gold outline-gold" id="scheduleVc"><i data-lucide="video"></i>Schedule VC</button><button class="btn gold outline-gold" id="scheduleRevisit"><i data-lucide="repeat"></i>Schedule Revisit</button></div></div>
+      <div class="kpis k6">${stat("Total Scheduled", t, "calendar-check", "", true)}${stat("Today", today, "calendar-days")}${stat("Upcoming", up, "hourglass")}${stat("Completed", c, "circle-check", "ic-green")}${stat("Cancelled", x, "circle-x", "ic-red")}${stat(`Converted to Booking${t ? " (" + ((cv / t) * 100).toFixed(1) + "%)" : ""}`, cv, "handshake")}</div>
       <div class="sv-grid">
         <section class="card p sv-cal"><div class="seg wide">${[["calendar", "calendar-days", "Calendar View"], ["list", "list", "List View"], ["team", "users", "Team View"]].map(([k, ic, l]) => html`<button data-view="${k}" class="${state.view === k ? "on" : ""}"><i data-lucide="${ic}"></i>${l}</button>`)}</div>
           ${state.view === "calendar" ? calendar() : state.view === "list" ? listView() : teamView()}</section>
@@ -139,7 +139,7 @@
   const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert("Could not save: " + e.message); } };
   const setStatus = guard(async (v, status) => {
     await Data.updateSiteVisit(v.id, await Data.visitStatusPatch(v.raw, status));
-    if (status === "Completed" && EARLY.includes(v.lead.status)) await Data.updateLead(v.lead.dbId, { status: "Visit Done" });
+    const to = status === "Completed" ? stageAfterVisit(v.kind, v.lead.status) : null; if (to) await Data.updateLead(v.lead.dbId, { status: to });
     toast("Visit " + status.toLowerCase()); await refresh();
   });
   const saveOutcome = guard(async (v, outcome, remarks) => applyVisitOutcome(v.raw, byId.get(v.lead.dbId) || v.lead, outcome, remarks, refresh));
@@ -191,6 +191,8 @@
     $("#insRange").onchange = (e) => { state.range = e.target.value; draw(); };
     $("#viewAll").onclick = () => { state.view = "list"; state.status = ""; draw(); };
     $("#schedule").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh);
+    $("#scheduleVc").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh, "video_call");
+    $("#scheduleRevisit").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh, "revisit");
     const sd = $("#scheduleDay"); if (sd) sd.onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh);
     $("#syncCal").onclick = ics;
     $("#exportCsv").onclick = () => downloadCsv("keys99-site-visits.csv", ["Date", "Start", "End", "Customer", "Mobile", "Project", "Location", "Agent", "Status", "Outcome", "Converted to booking", "Remarks"],

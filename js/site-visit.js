@@ -134,7 +134,7 @@
       const t = new Date().toISOString(), s = adv.dataset.step;
       if (s === "confirm") await save(await Data.visitStatusPatch(v, "Confirmed"));
       else if (s === "visit") await save({ visited_at: t, confirmed_at: v.confirmed_at || t, ...(v.status === "Scheduled" ? { status: "Confirmed" } : {}) }, { text: "Customer visited the site", kind: "done" });
-      else { await save(await Data.visitStatusPatch(v, "Completed")); if (["New Leads", "Contacted", "Interested", "Visit Scheduled"].includes(lead.status)) await Data.updateLead(lead.dbId, { status: "Visit Done" }); }
+      else { await save(await Data.visitStatusPatch(v, "Completed")); { const to = stageAfterVisit(v.kind, lead.status); if (to) await Data.updateLead(lead.dbId, { status: to }); } }
       await refresh();
     });
     $("#saveOutcome").onclick = guard(async () => { const c = page.querySelector("input[name=outcome]:checked"); await applyVisitOutcome(v, lead, c ? c.value : "", state.drafts.remarks !== undefined ? state.drafts.remarks : v.remarks, refresh); });
