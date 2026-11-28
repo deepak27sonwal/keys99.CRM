@@ -178,7 +178,7 @@ const Data = {
     const t = new Date().toISOString(), by = await this.userEmail(), p = { status };
     if (status === "Confirmed") p.confirmed_at = v.confirmed_at || t;
     if (status === "Completed") { p.completed_at = t; p.visited_at = v.visited_at || t; p.confirmed_at = v.confirmed_at || t; }
-    const nm = { video_call: "Video call", revisit: "Revisit" }[v.kind] || "Site visit", text = { Confirmed: nm + " confirmed", Completed: nm + " completed", Cancelled: nm + " cancelled" }[status];
+    const nm = { video_call: "Video call", revisit: "Revisit" }[v.kind], text = nm ? { Confirmed: nm + " confirmed", Completed: nm + " completed", Cancelled: nm + " cancelled" }[status] : { Confirmed: "Visit confirmed", Completed: "Site visit completed", Cancelled: "Site visit cancelled" }[status];
     if (text) p.timeline = [...(v.timeline || []), { t, text, kind: status === "Cancelled" ? "cancel" : "done", by }];
     return p;
   },
