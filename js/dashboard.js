@@ -1,9 +1,10 @@
 (async function () {
   const page = await mountShell("dashboard");
   if (!page) return;
-  let leads, visits, bookings, byId;
+  let leads, visits, allVisits, bookings, byId;     // `visits` = site visits and revisits (the stats); `allVisits` also holds video calls (the upcoming list)
+  const kindOf = (v) => (VISIT_KINDS[v.kind] ? v.kind : "site_visit");
   async function reload() {
-    try { [leads, visits, bookings] = await Promise.all([Data.getLeads(), Data.getSiteVisits(), Data.getBookings()]); ({ leads, visits, bookings } = Scope.apply({ leads, visits, bookings })); byId = new Map(leads.map((l) => [l.dbId, l])); return null; }
+    try { [leads, allVisits, bookings] = await Promise.all([Data.getLeads(), Data.getSiteVisits({ all: true }), Data.getBookings()]); ({ leads, visits: allVisits, bookings } = Scope.apply({ leads, visits: allVisits, bookings })); visits = allVisits.filter((v) => v.kind !== "video_call"); byId = new Map(leads.map((l) => [l.dbId, l])); return null; }
     catch (e) { return e; }
   }
   { const err = await reload(); if (err) { page.innerHTML = '<div class="card empty">Could not load data: ' + esc(err.message) + "</div>"; return; } }
@@ -106,7 +107,7 @@
 
     // upcoming visits, follow-ups, agents, developers, recent
     const now = new Date();
-    const upcoming = visits.filter((v) => ["Scheduled", "Confirmed"].includes(v.status) && new Date(v.visit_at) >= now).sort((a, b) => new Date(a.visit_at) - new Date(b.visit_at)).slice(0, 3);
+    const upcoming = allVisits.filter((v) => ["Scheduled", "Confirmed"].includes(v.status) && new Date(v.visit_at) >= now).sort((a, b) => new Date(a.visit_at) - new Date(b.visit_at)).slice(0, 3);
     const todays = leads.filter((l) => l.followUpTs && sameDay(l.followUpTs, now) && !CLOSED.includes(l.status)).sort((a, b) => new Date(a.followUpTs) - new Date(b.followUpTs));
     const agentMap = group(cur.B, (x) => (byId.get(x.enquiry_id) || {}).agent || "Unassigned");
     const agents = [...agentMap].map(([n, a]) => [n, a.length, sum(a, (x) => x.commission_amount)]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, 3);
@@ -144,7 +145,7 @@
       </div>
       <div class="grid g-3">
         <section class="card p"><div class="ch"><i data-lucide="calendar-check"></i><h3>Upcoming Site Visits</h3></div>
-          ${upcoming.length ? html`<ul class="list">${upcoming.map((v) => { const l = byId.get(v.enquiry_id) || {}; const dt = new Date(v.visit_at); return html`<li><div class="datebox">${dt.toLocaleString("en-US", { month: "short" })}<b>${String(dt.getDate()).padStart(2, "0")}</b></div><span class="muted" style="width:64px;font-size:12px">${dt.toLocaleString("en-US", { hour: "2-digit", minute: "2-digit" })}</span><div class="grow"><b style="font-weight:500">${v.project || l.project || "—"}</b><small>${l.name || ""}</small></div>${l.mobile ? html`<a href="${telHref(l.mobile)}" data-lead="${l.dbId}" aria-label="Call"><i data-lucide="phone" class="green-t"></i></a>` : raw("")}<span class="badge b-${v.status}">${v.status}</span></li>`; })}</ul>` : html`<div class="empty-sm">No upcoming site visits.</div>`}</section>
+          ${upcoming.length ? html`<ul class="list">${upcoming.map((v) => { const l = byId.get(v.enquiry_id) || {}; const dt = new Date(v.visit_at); return html`<li><div class="datebox">${dt.toLocaleString("en-US", { month: "short" })}<b>${String(dt.getDate()).padStart(2, "0")}</b></div><span class="muted" style="width:64px;font-size:12px">${dt.toLocaleString("en-US", { hour: "2-digit", minute: "2-digit" })}</span><div class="grow"><b style="font-weight:500">${v.project || l.project || "—"}</b><small>${l.name || ""}</small></div>${l.mobile ? html`<a href="${telHref(l.mobile)}" data-lead="${l.dbId}" aria-label="Call"><i data-lucide="phone" class="green-t"></i></a>` : raw("")}<div class="vc-tags"><span class="badge b-${v.status}">${v.status}</span><span class="kind-chip k-${kindOf(v)}" title="${VISIT_KINDS[kindOf(v)].label}">${VISIT_KINDS[kindOf(v)].tag}</span></div></li>`; })}</ul>` : html`<div class="empty-sm">No upcoming site visits.</div>`}</section>
         <section class="card p"><div class="ch"><i data-lucide="circle-check"></i><h3>Today's Follow-ups (${todays.length})</h3></div>
           ${todays.length ? html`<ul class="list">${todays.slice(0, 4).map((l) => html`<li><span class="avatar av-soft" style="width:36px;height:36px;font-size:12px">${l.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase()}</span><div class="grow"><b>${l.name}</b><small>${l.notes || l.requirement || "Follow up"}</small></div><span class="muted" style="font-size:12px">${new Date(l.followUpTs).toLocaleString("en-US", { hour: "2-digit", minute: "2-digit" })}</span><a href="${telHref(l.mobile)}" data-lead="${l.dbId}" aria-label="Call"><i data-lucide="phone" class="green-t"></i></a></li>`)}</ul>` : html`<div class="empty-sm">No follow-ups scheduled for today.</div>`}</section>
         <section class="card p"><div class="ch"><i data-lucide="users-round"></i><h3>Top Performing Agents <small class="muted" style="font-weight:400">(${rangeName()})</small></h3></div>
