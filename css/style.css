@@ -1652,3 +1652,8 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .kind-chip.k-revisit{background:color-mix(in srgb,#7c3aed 16%,transparent);color:#6d28d9}
 :root[data-theme="dark"] .kind-chip.k-video_call{color:#67e8f9}
 :root[data-theme="dark"] .kind-chip.k-revisit{color:#c4b5fd}
+/* the visit type tag (Site Visit / VC / Revisit) sits right under the status badge on a visit card */
+.vc-tags{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.vc-tags .kind-chip{margin-right:0}
+.kind-chip.k-site_visit{background:color-mix(in srgb,#0f7a6b 16%,transparent);color:#0f7a6b}
+:root[data-theme="dark"] .kind-chip.k-site_visit{color:#6ee7b7}

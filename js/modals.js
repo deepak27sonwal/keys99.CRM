@@ -452,9 +452,9 @@ const timeFields = (v, withPickup = true) => html`${field("Date *", "date", v.da
   ${field("End time", "end", v.end, "time")}${withPickup ? field("Pickup time (optional)", "pickup", v.pickup, "time") : raw("")}`;
 
 // The three kinds of appointment on the Site Visits page
-const VISIT_KINDS = { site_visit: { label: "Site Visit", title: "Schedule Site Visit", toast: "Site visit scheduled", icon: "map-pin" },
-  video_call: { label: "Video Call", title: "Schedule VC", toast: "Video call scheduled", icon: "video" },
-  revisit: { label: "Revisit", title: "Schedule Revisit", toast: "Revisit scheduled", icon: "repeat" } };
+const VISIT_KINDS = { site_visit: { label: "Site Visit", tag: "Site Visit", title: "Schedule Site Visit", toast: "Site visit scheduled", icon: "map-pin" },
+  video_call: { label: "Video Call", tag: "VC", title: "Schedule VC", toast: "Video call scheduled", icon: "video" },
+  revisit: { label: "Revisit", tag: "Revisit", title: "Schedule Revisit", toast: "Revisit scheduled", icon: "repeat" } };
 // Where a lead goes when an appointment is completed: a VC -> VC Done, a visit or revisit -> Visit Done; never backwards
 const stageAfterVisit = (kind, leadStatus) => {
   const EARLY = ["New Leads", "Contacted", "Interested", "Visit Scheduled"];
