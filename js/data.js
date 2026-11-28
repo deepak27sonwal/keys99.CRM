@@ -117,7 +117,8 @@ const Data = {
     if (b.error) throw b.error;
     return { related, visits: v.data, bookings: b.data };
   },
-  async getSiteVisits() { return this.fetchAll("site_visits"); },
+  // Site visits and revisits (video calls are left out: they are not visits). Pass { all: true } for every kind (Site Visits page, Calendar, Tasks).
+  async getSiteVisits(opts) { const rows = await this.fetchAll("site_visits"); return opts && opts.all ? rows : rows.filter((v) => v.kind !== "video_call"); },
   async getBookings() { return this.fetchAll("bookings"); },
 
   async updateLead(dbId, p) {
@@ -177,7 +178,7 @@ const Data = {
     const t = new Date().toISOString(), by = await this.userEmail(), p = { status };
     if (status === "Confirmed") p.confirmed_at = v.confirmed_at || t;
     if (status === "Completed") { p.completed_at = t; p.visited_at = v.visited_at || t; p.confirmed_at = v.confirmed_at || t; }
-    const text = { Confirmed: "Visit confirmed", Completed: "Site visit completed", Cancelled: "Site visit cancelled" }[status];
+    const nm = { video_call: "Video call", revisit: "Revisit" }[v.kind] || "Site visit", text = { Confirmed: nm + " confirmed", Completed: nm + " completed", Cancelled: nm + " cancelled" }[status];
     if (text) p.timeline = [...(v.timeline || []), { t, text, kind: status === "Cancelled" ? "cancel" : "done", by }];
     return p;
   },
