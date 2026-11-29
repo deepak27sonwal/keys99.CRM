@@ -1657,3 +1657,13 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .vc-tags .kind-chip{margin-right:0}
 .kind-chip.k-site_visit{background:color-mix(in srgb,#0f7a6b 16%,transparent);color:#0f7a6b}
 :root[data-theme="dark"] .kind-chip.k-site_visit{color:#6ee7b7}
+
+/* Post Sales section (shell pages) */
+.ps-title{display:flex;align-items:center;gap:14px}
+.ps-ic{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:12px;background:color-mix(in srgb,#e8a91f 20%,transparent);color:#b45309;flex:none}
+.ps-ic svg{width:24px;height:24px}
+.ps-soon .ch{margin-bottom:8px}
+.ps-will{list-style:none;display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.ps-will li{display:flex;gap:10px;align-items:flex-start;color:var(--text)}
+.ps-will li svg{width:16px;height:16px;color:var(--brand-700);flex:none;margin-top:3px}
+:root[data-theme="dark"] .ps-ic{color:#fbbf24}

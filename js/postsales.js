@@ -1,0 +1,27 @@
+// Post Sales section: from a confirmed booking to agreement, payment and brokerage closure.
+// Seven pages share this script (body data-ps tells which one). They are built one by one; for now each page shows its place in the section and what it will track.
+(async function () {
+  const key = document.body.dataset.ps, PAGES = {
+    pipeline: { title: "Post Sales Pipeline", sub: "Track customer journey from booking to agreement, payment and brokerage closure.", icon: "filter",
+      will: ["Booking Confirmed → Agreement In Progress → Payment Demands → Payment Follow-up → Brokerage Pending → Completed", "KPIs: total bookings, agreements, demands raised, payments received, brokerage expected and received", "Search and filters by project, developer, executive and due date"] },
+    overview: { title: "Post Sales Overview", sub: "Bookings, agreements, payments and brokerage at a glance.", icon: "layout-dashboard",
+      will: ["Totals for bookings, agreements, payments and brokerage", "What needs action today: drafts waiting, demands due, brokerage approvals", "Month-wise trend of payments and brokerage"] },
+    customers: { title: "Customers & Bookings", sub: "Every booked customer with flat, agreement and payment status.", icon: "users",
+      will: ["One row per booking: customer, project, wing and flat, value", "Agreement stage, payments received and brokerage status", "Open the lead profile or the booking details from here"] },
+    agreements: { title: "Agreement Tracking", sub: "Track agreement drafts, signing and registration for each booking.", icon: "file-text",
+      will: ["Draft received, customer signing, signed, registered", "Due dates and pending documents", "Who is following up and the last update"] },
+    demands: { title: "Payment Demands", sub: "Demands raised against each booking and their due dates.", icon: "receipt",
+      will: ["Demand number, amount and due date per booking", "Overdue and upcoming demands", "Mark a demand as raised or paid"] },
+    payments: { title: "Payment Tracking", sub: "Payments received against demands.", icon: "indian-rupee",
+      will: ["Amount, date and mode of each payment", "Balance against the agreement value", "Follow-ups for pending payments"] },
+    brokerage: { title: "Brokerage Tracking", sub: "Brokerage expected from developers and received.", icon: "shield-check",
+      will: ["Expected brokerage per booking and its approval status", "Received amounts and dates", "Pending follow-ups with the developer"] } };
+  const cfg = PAGES[key] || PAGES.pipeline, page = await mountShell("ps-" + (PAGES[key] ? key : "pipeline"));
+  if (!page) return;
+  render(page, html`
+    <div class="page-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="${cfg.icon}"></i></span><div><h1>${cfg.title}</h1><p class="sub">${cfg.sub}</p></div></div></div>
+    <section class="card p ps-soon"><div class="ch"><i data-lucide="hammer"></i><h3>Being built</h3></div>
+      <p class="muted">This page is part of the new Post Sales section and is not filled in yet. It will show:</p>
+      <ul class="ps-will">${cfg.will.map((w) => html`<li><i data-lucide="check"></i><span>${w}</span></li>`)}</ul></section>`);
+  if (window.lucide) lucide.createIcons();
+})();

@@ -6,6 +6,10 @@ const NAV = [
   { group: "Sales", id: "sales", icon: "trending-up", items: [
     ["Leads Management", "leads.html", "user-search", "leads"], ["Customers", "customer.html", "users", "customer"], ["Sales Pipeline", "pipeline.html", "filter", "pipeline"],
     ["Site Visits", "site-visits.html", "map-pin", "visits"], ["My Team", "team.html", "users-round", "team"], ["Bookings & Deals", "#", "file-signature"], ["Tasks & Follow-ups", "tasks.html", "list-checks", "tasks"], ["Commissions", "#", "wallet"]] },
+  { group: "Post Sales", id: "postsales", icon: "house", items: [
+    ["Pipeline", "ps-pipeline.html", "filter", "ps-pipeline"], ["Overview", "ps-overview.html", "layout-dashboard", "ps-overview"], ["Customers & Bookings", "ps-customers.html", "users", "ps-customers"],
+    ["Agreement Tracking", "ps-agreements.html", "file-text", "ps-agreements"], ["Payment Demands", "ps-demands.html", "receipt", "ps-demands"],
+    ["Payment Tracking", "ps-payments.html", "indian-rupee", "ps-payments"], ["Brokerage Tracking", "ps-brokerage.html", "shield-check", "ps-brokerage"]] },
   { group: "Property", id: "property", icon: "building-2", items: [["Developers", "developers.html", "building-2", "developers"], ["Projects", "projects.html", "landmark", "projects"]] },
   { group: "Manage", id: "manage", icon: "briefcase", items: [
     ["Agents & Teams", "agents.html", "users-round", "agents"], ["Marketing & Campaigns", "#", "megaphone"], ["Integrations", "integrations.html", "plug-zap", "integrations"],
@@ -14,13 +18,14 @@ const NAV = [
 ];
 const niceName = (e) => String(e || "").split("@")[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") || "You";
 const navLink = ([label, href, icon, key], active) => html`<a href="${href}" class="${key && key === active ? "active" : ""}" ${key && key === active ? raw('aria-current="page"') : raw("")}><i data-lucide="${icon}"></i>${label}</a>`;
+const PS_KEYS = ["ps-pipeline", "ps-overview", "ps-customers", "ps-agreements", "ps-demands", "ps-payments", "ps-brokerage"];   // Post Sales: admins and reporting managers only
 const EMP_KEYS = ["dashboard", "leads", "customer", "pipeline", "visits", "tasks", "team", "calendar", "profile"], ADMIN_KEYS = ["agents", "integrations", "projects", "developers", "settings"];
 // employees only get the pages that work on their own leads; everything else is hidden (and blocked by the database anyway)
 // "My Team" is only for people who have someone reporting to them
 const navFor = (role, mgr) => {
   const keep = (it) => it[3] !== "team" || mgr;
   return role === "employee"
-    ? NAV.map((n) => (Array.isArray(n) ? (EMP_KEYS.includes(n[3]) && keep(n) ? n : null) : { ...n, items: n.items.filter((it) => EMP_KEYS.includes(it[3]) && keep(it)) })).filter((n) => n && (Array.isArray(n) || n.items.length))
+    ? NAV.map((n) => (Array.isArray(n) ? ((EMP_KEYS.includes(n[3]) || (mgr && PS_KEYS.includes(n[3]))) && keep(n) ? n : null) : { ...n, items: n.items.filter((it) => (EMP_KEYS.includes(it[3]) || (mgr && PS_KEYS.includes(it[3]))) && keep(it)) })).filter((n) => n && (Array.isArray(n) || n.items.length))
     : NAV.map((n) => (Array.isArray(n) ? (keep(n) ? n : null) : { ...n, items: n.items.filter(keep) })).filter(Boolean);
 };
 function navHtml(active, role, mgr) {
@@ -48,6 +53,7 @@ async function mountShell(active) {
   if (me && active === "team" && !me.isManager) { location.replace("index.html"); return null; }
   if (!me || !me.active) { accessScreen(root, me ? "Your login has been switched off. Please ask an admin." : "Your login has no access yet. Please ask an admin to set you up."); return null; }
   if (me.mustChange) { changePasswordScreen(root, email); return null; }
+  if (me.role !== "admin" && !me.isManager && PS_KEYS.includes(active)) { location.replace("index.html"); return null; }
   if (me.role !== "admin" && ADMIN_KEYS.includes(active)) { location.replace("index.html"); return null; }
   const role = me.role === "admin" ? "Admin" : "Employee", who = me.member ? me.member.name : niceName(email), photo = avatarUrl(me.avatarPath);
   me.name = who;
