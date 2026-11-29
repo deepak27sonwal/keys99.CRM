@@ -109,7 +109,7 @@
   function upcomingCard() {
     const up = V.filter((v) => v.start > now() && OPEN.includes(v.status)).slice(0, 4);
     return html`<section class="card p sv-up"><div class="ch"><i data-lucide="calendar-clock"></i><h3>Upcoming Site Visits</h3><button class="more" id="viewAll" style="background:none;border:0;cursor:pointer">View All<i data-lucide="arrow-right"></i></button></div>
-      ${up.length ? html`<ul class="up-list">${up.map((v) => html`<li class="vs-${v.status}" data-vid="${v.id}" tabindex="0"><i data-lucide="clock"></i><div class="grow"><b>${fmtLongDay(v.start)} · ${fmtTime(v.start)}</b><small>${v.name} | ${place(v)}</small><small class="vc-who ${v.agent === "Unassigned" ? "none" : ""}"><i data-lucide="user-check"></i>${v.agent}</small></div><span class="badge b-${v.status}">${v.status}</span></li>`)}</ul>` : html`<div class="empty-sm">No upcoming site visits.</div>`}</section>`;
+      ${up.length ? html`<ul class="up-list">${up.map((v) => html`<li class="vs-${v.status}" data-vid="${v.id}" tabindex="0"><i data-lucide="clock"></i><div class="grow"><b>${fmtLongDay(v.start)} · ${fmtTime(v.start)}</b><small>${v.name} | ${place(v)}</small><small class="vc-who ${v.agent === "Unassigned" ? "none" : ""}"><i data-lucide="user-check"></i>${v.agent}</small></div><div class="vc-tags"><span class="badge b-${v.status}">${v.status}</span><span class="kind-chip k-${v.kind}" title="${VISIT_KINDS[v.kind].label}">${VISIT_KINDS[v.kind].tag}</span></div></li>`)}</ul>` : html`<div class="empty-sm">No upcoming site visits.</div>`}</section>`;
   }
 
   // ---------- page ----------
