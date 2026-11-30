@@ -18,7 +18,7 @@ const Data = {
       try {
         const m = String((o && o.method) || (u && u.method) || "GET").toUpperCase();
         if (r.ok && m !== "GET" && m !== "HEAD") {
-          const url = String((u && u.url) || u), t = /\/rest\/v1\/(enquiries|site_visits|bookings|tasks|meetings)\b/.exec(url), rpc = /\/rest\/v1\/rpc\/(append_activity|transfer_leads)\b/.exec(url);
+          const url = String((u && u.url) || u), t = /\/rest\/v1\/(enquiries|site_visits|bookings|tasks|meetings|post_sales|payment_demands|payments|brokerage_receipts)\b/.exec(url), rpc = /\/rest\/v1\/rpc\/(append_activity|transfer_leads)\b/.exec(url);
           if (t || rpc) this.noteChange(t && t[1] === "tasks" ? "task" : "lead");
         }
       } catch { /* never break a request because of the signal */ }
@@ -483,6 +483,18 @@ const Data = {
   async flatBookedElsewhere(project, wing, flat, enquiryId) {
     try { const { data, error } = await this.client.rpc("flat_booked_elsewhere", { p_project: project, p_wing: wing || "", p_flat: flat, p_enquiry: enquiryId }); if (error) throw error; return Number(data) || 0; } catch { return 0; }
   },
+  // ---- Post Sales (agreement status, payment demands, payments, brokerage receipts of a booking)
+  async getPostSales() {
+    const [ps, d, p, r] = await Promise.all(["post_sales", "payment_demands", "payments", "brokerage_receipts"].map((t) => this.fetchAll(t)));
+    return { ps, d, p, r };
+  },
+  async savePostSales(bookingId, patch) {
+    const by = await this.userEmail(), { error } = await this.client.from("post_sales").upsert({ booking_id: bookingId, ...patch, updated_at: new Date().toISOString(), updated_by: by }, { onConflict: "booking_id" });
+    if (error) throw error;
+  },
+  async psInsert(table, row) { const by = await this.userEmail(), { error } = await this.client.from(table).insert({ ...row, created_by: by }); if (error) throw error; },
+  async psUpdate(table, id, patch) { const { error } = await this.client.from(table).update(patch).eq("id", id); if (error) throw error; },
+  async psDelete(table, id) { const { error } = await this.client.from(table).delete().eq("id", id); if (error) throw error; },
   async addBooking(b) {
     const s = await this.session();
     const { error } = await this.client.from("bookings").insert({ ...b, created_by: s ? s.user.email : null });
