@@ -12,7 +12,7 @@ const psDate = (s) => (s ? new Date(String(s).slice(0, 10) + "T00:00:00") : null
 // Which column? First match wins.
 function psStage(m, today = psDay(new Date())) {
   const signed = psSigned(m.agreement.status), settled = m.demanded > 0 && m.paid >= m.demanded;
-  if (signed && settled && m.expected > 0 && m.received >= m.expected) return "Completed";
+  if (signed && settled && m.received >= m.expected) return "Completed";     // a booking with no commission due (0% rate) closes once the payments are done
   if (signed && settled) return "Brokerage Pending";
   if (signed && m.demands.some((d) => d.balance > 0 && d.due && d.due < today)) return "Payment Follow-up";
   if (signed) return "Payment Demands";
