@@ -1699,3 +1699,30 @@ do $$ declare t text; begin
     execute format('drop policy if exists "manager update" on public.%I', t);
     execute format('create policy "manager update" on public.%I for update to authenticated using (public.is_manager() and exists (select 1 from public.bookings b where b.id = booking_id)) with check (public.is_manager() and exists (select 1 from public.bookings b where b.id = booking_id))', t);
   end loop; end $$;
+
+-- one place that sets a booking's commission_status from its brokerage receipts (also re-checked when the expected commission changes)
+create or replace function public.recheck_commission_status(b bigint) returns void language plpgsql security definer set search_path = '' as $$
+declare tot numeric; exp numeric; last date;
+begin
+  select coalesce(sum(amount),0), max(received_on) into tot, last from public.brokerage_receipts where booking_id = b;
+  select commission_amount into exp from public.bookings where id = b;
+  update public.bookings set commission_status = case when exp > 0 and tot >= exp then 'Received' else 'Pending' end,
+    received_on = case when exp > 0 and tot >= exp then last else null end
+  where id = b and (commission_status is distinct from case when exp > 0 and tot >= exp then 'Received' else 'Pending' end
+                    or received_on is distinct from case when exp > 0 and tot >= exp then last else null end);
+end $$;
+revoke all on function public.recheck_commission_status(bigint) from public, anon, authenticated;
+
+create or replace function public.sync_commission_status() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.recheck_commission_status(coalesce(new.booking_id, old.booking_id));
+  return null;
+end $$;
+
+create or replace function public.commission_amount_changed() returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if exists (select 1 from public.brokerage_receipts where booking_id = new.id) then perform public.recheck_commission_status(new.id); end if;
+  return null;
+end $$;
+drop trigger if exists bookings_commission_recheck on public.bookings;
+create trigger bookings_commission_recheck after update of commission_amount on public.bookings for each row when (old.commission_amount is distinct from new.commission_amount) execute function public.commission_amount_changed();

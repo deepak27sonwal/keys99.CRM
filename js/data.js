@@ -66,12 +66,12 @@ const Data = {
   },
 
   // PostgREST returns at most 1000 rows per request, so page through.
-  async fetchAll(table, build, cols = "*") {
+  async fetchAll(table, build, cols = "*", orderCol = "id") {
     const rows = [];
     for (let from = 0; ; from += 1000) {
       let q = this.client.from(table).select(cols);
       if (build) q = build(q);
-      const { data, error } = await q.order("id", { ascending: false }).range(from, from + 999);
+      const { data, error } = await q.order(orderCol, { ascending: false }).range(from, from + 999);
       if (error) throw error;
       rows.push(...data);
       if (data.length < 1000) break;
@@ -485,7 +485,7 @@ const Data = {
   },
   // ---- Post Sales (agreement status, payment demands, payments, brokerage receipts of a booking)
   async getPostSales() {
-    const [ps, d, p, r] = await Promise.all(["post_sales", "payment_demands", "payments", "brokerage_receipts"].map((t) => this.fetchAll(t)));
+    const [ps, d, p, r] = await Promise.all(["post_sales", "payment_demands", "payments", "brokerage_receipts"].map((t) => this.fetchAll(t, null, "*", t === "post_sales" ? "booking_id" : "id")));     // post_sales has no id column: its key is booking_id
     return { ps, d, p, r };
   },
   async savePostSales(bookingId, patch) {
