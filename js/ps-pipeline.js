@@ -1,0 +1,155 @@
+// Post Sales Pipeline: every booking from confirmation to agreement, payment demands, payments and brokerage closure.
+// The column of a booking is worked out from its data (see ps-core.js); click a card to update the agreement, demands, payments and brokerage.
+(async function () {
+  const page = await mountShell("ps-pipeline");
+  if (!page) return;
+  const admin = !window.ME || window.ME.role === "admin", STEP = 5, MODES = ["Cheque", "NEFT / RTGS", "UPI", "Cash", "Loan disbursal", "Other"];
+  const DUE = { all: "Due Date: All", overdue: "Overdue", week: "Next 7 days", month: "This month" };
+  const state = { q: "", project: "", developer: "", exec: "", due: "all", view: "board", shown: {}, sel: null };
+  let leads = [], bookings = [], psRaw = {}, M = [];
+  const k = (s) => String(s || "").trim().toLowerCase(), shortD = (d) => (d ? d.toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "—");
+  const ymd = (d) => (d ? dayKey(d) : ""), sc = (st) => String(st).toLowerCase().replace(/[^a-z]+/g, "-");     // "Payment Follow-up" -> "payment-follow-up" (colour class)
+
+  async function load() {
+    try { [leads, bookings, psRaw] = await Promise.all([Data.getLeads(), Data.getBookings(), Data.getPostSales()]); ({ leads, bookings } = Scope.apply({ leads, bookings })); M = psModel(bookings, leads, psRaw); return true; }
+    catch (e) { page.innerHTML = '<div class="card empty">Could not load Post Sales: ' + esc(e.message || e) + "</div>"; return false; }
+  }
+  function pool() {
+    const today = psDay(new Date()), week = new Date(+today + 7 * 864e5), end = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+    return M.filter((m) => {
+      if (state.project && m.project !== state.project) return false; if (state.developer && m.developer !== state.developer) return false; if (state.exec && m.agent !== state.exec) return false;
+      if (state.q) { const q = k(state.q); if (![m.name, m.bk, m.project, m.mobile, m.flat].some((x) => k(x).includes(q))) return false; }
+      if (state.due === "overdue") return m.overdue; if (state.due === "week") return !!m.nextDue && m.nextDue >= today && m.nextDue < week; if (state.due === "month") return !!m.nextDue && m.nextDue >= today && m.nextDue < end;
+      return true;
+    });
+  }
+  const uniq = (f) => [...new Set(M.map(f).filter((x) => x && x !== "—"))].sort((a, b) => a.localeCompare(b));
+
+  // ---------- pieces ----------
+  const kpi = (label, val, sub, icon, cls = "") => html`<div class="kpi ps-kpi ${cls}"><i data-lucide="${icon}"></i><div><div class="val">${val}</div><div class="lbl">${label}</div>${sub ? html`<div class="sub-l">${sub}</div>` : raw("")}</div></div>`;
+  function card(m) {
+    const done = m.stage === "Completed", bar = m.demanded ? Math.min(100, Math.round((m.paid / m.demanded) * 100)) : 0;
+    const lines = {
+      "Booking Confirmed": html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${fmtMoney(m.value)}</b></div><div class="ps-ln"><i data-lucide="calendar"></i>Booked: ${fmtDayTime(m.bookedTs)}</div>`,
+      "Agreement In Progress": html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${fmtMoney(m.value)}</b></div><div class="ps-ln"><i data-lucide="file-text"></i>Agreement: ${m.agreement.status}</div>`,
+      "Payment Demands": html`<div class="ps-ln"><i data-lucide="layers"></i>Demands: <b>${m.demands.length}</b> (${fmtMoney(m.demanded)})</div><div class="ps-ln"><i data-lucide="wallet"></i>Paid: <b>${fmtMoney(m.paid)}</b> (${bar}%)</div><div class="ps-bar"><i style="width:${bar}%"></i></div>`,
+      "Payment Follow-up": html`<div class="ps-ln"><i data-lucide="layers"></i>Demand: <b>${fmtMoney(m.demanded)}</b></div><div class="ps-ln"><i data-lucide="wallet"></i>Paid: <b>${fmtMoney(m.paid)}</b> (${bar}%)</div><div class="ps-bar"><i style="width:${bar}%"></i></div>`,
+      "Brokerage Pending": html`<div class="ps-ln"><i data-lucide="hand-coins"></i>Expected: <b>${fmtMoney(m.expected)}</b></div><div class="ps-ln"><i data-lucide="wallet"></i>Received: <b>${fmtMoney(m.received)}</b> (${m.expected ? Math.round((m.received / m.expected) * 100) : 0}%)</div><div class="ps-bar"><i style="width:${m.expected ? Math.min(100, Math.round((m.received / m.expected) * 100)) : 0}%"></i></div>`,
+      "Completed": html`<div class="ps-ln ok"><i data-lucide="check"></i>Agreement: ${m.agreement.status}</div><div class="ps-ln ok"><i data-lucide="check"></i>Payments: ${fmtMoney(m.paid)} / ${fmtMoney(m.demanded)}</div><div class="ps-ln ok"><i data-lucide="check"></i>Brokerage: ${fmtMoney(m.received)} (Received)</div>` }[m.stage];
+    const due = done ? html`<div class="ps-due"><i data-lucide="calendar"></i>Closed: ${m.lastPaid ? shortD(psDate(m.lastPaid)) : "—"}</div>` : m.nextDue ? html`<div class="ps-due ${m.overdue ? "over" : ""}"><i data-lucide="calendar"></i>Due: ${shortD(m.nextDue)}</div>` : raw("");
+    return html`<div class="kb-card ps-card" data-bk="${m.id}" tabindex="0" role="button" aria-label="${m.name}, ${m.bk}, ${m.stage}" style="--stage:${PS_STAGE_COLOR[m.stage]}">
+      <div class="kb-top">${avatar(m.name, 34)}<div class="kb-nm"><b>${m.name}</b>${m.mobile ? html`<small><a href="${telHref(m.mobile)}" data-lead="${m.lead.dbId}">${m.mobile}</a></small>` : raw("")}</div><span class="ps-bk">${m.bk}</span></div>
+      <div class="ps-proj"><span class="ps-thumb"><i data-lucide="building-2"></i></span><div><b>${m.project}</b><small>${m.flat ? m.flat : "—"}${m.config ? " (" + m.config + ")" : ""}</small></div></div>
+      ${lines}<div class="ps-chip st-${sc(m.stage)}">${m.chip}</div>${due}</div>`;
+  }
+  function board(L) {
+    return html`<div class="kb ps-kb" role="list">${PS_STAGES.map((st) => { const items = L.filter((m) => m.stage === st).sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
+      return html`<section class="kb-col" data-col="${st}" role="listitem" aria-label="${st}, ${items.length} bookings" style="--stage:${PS_STAGE_COLOR[st]}"><header class="kb-h"><b>${st}</b><span>${items.length}</span></header>
+        <div class="kb-body">${items.length ? items.slice(0, shown).map(card) : html`<div class="kb-empty">No bookings here</div>`}${more > 0 ? html`<button class="kb-more" data-more="${st}">Show ${Math.min(STEP, more)} more (${more} left)</button>` : raw("")}</div></section>`; })}</div>`;
+  }
+  function list(L) {
+    const rank = (s) => PS_STAGES.indexOf(s), rows = [...L].sort((a, b) => rank(a.stage) - rank(b.stage));
+    return html`<div class="card table-wrap"><table class="leads-t pl-t ps-t"><thead><tr><th>Booking</th><th>Customer</th><th>Project / Flat</th><th>Stage</th><th>Agreement</th><th>Paid</th><th>Brokerage</th><th>Due</th></tr></thead><tbody>
+      ${rows.length ? rows.map((m) => html`<tr class="lead-row" data-bk="${m.id}" tabindex="0"><td data-label="Booking"><b>${m.bk}</b></td><td data-label="Customer"><div class="row">${avatar(m.name, 28)}<b>${m.name}</b></div></td>
+        <td data-label="Project / Flat">${m.project}<small class="muted"> ${m.flat}</small></td><td data-label="Stage"><span class="ps-chip st-${sc(m.stage)}">${m.stage}</span></td><td data-label="Agreement">${m.agreement.status}</td>
+        <td data-label="Paid">${fmtMoney(m.paid)} / ${fmtMoney(m.demanded)}</td><td data-label="Brokerage">${fmtMoney(m.received)} / ${fmtMoney(m.expected)}</td><td data-label="Due" class="${m.overdue ? "ps-over" : ""}">${m.nextDue ? shortD(m.nextDue) : "—"}</td></tr>`) : html`<tr><td colspan="8"><div class="empty-sm">No bookings match.</div></td></tr>`}</tbody></table></div>`;
+  }
+  function draw() {
+    const L = pool(), K = psKpis(L), sel = (key, label, opts) => html`<select class="select" data-f="${key}" data-search aria-label="${label}"><option value="">${label}</option>${opts.map((o) => html`<option value="${o}" ${o === state[key] ? raw("selected") : raw("")}>${o}</option>`)}</select>`;
+    const keep = document.activeElement && document.activeElement.id === "psq" ? document.activeElement.selectionStart : null;
+    render(page, html`
+      ${Scope.isMgr() ? Scope.bar() : raw("")}
+      <div class="page-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="layers"></i></span><div><h1>Post Sales Pipeline</h1><p class="sub">Track customer journey from booking to agreement, payment and brokerage closure.</p></div></div>
+        <div class="btns"><button class="btn gold" id="psAdd"><i data-lucide="plus"></i>Add Booking (Post Sale)</button></div></div>
+      <div class="kpis k7 ps-kpis">${kpi("Total Bookings", K.total, "", "users")}${kpi("Agreements Completed", K.signed, "(" + K.signedPct + "%)", "file-check")}${kpi("Agreement Pending", K.pending, "", "file-clock")}
+        ${kpi("Demands Raised", K.demandCount, fmtMoney(K.demanded), "layers")}${kpi("Payments Received", K.payCount, fmtMoney(K.paid) + " (" + K.paidPct + "%)", "indian-rupee")}${kpi("Brokerage Expected", fmtMoney(K.expected), "", "handshake")}${kpi("Brokerage Received", fmtMoney(K.received), "(" + K.recPct + "%)", "wallet")}</div>
+      <div class="ps-filters"><label class="ps-search"><i data-lucide="search"></i><input id="psq" type="search" placeholder="Search customer, booking no, project, phone…" value="${state.q}" aria-label="Search bookings"></label>
+        ${sel("project", "All Projects", uniq((m) => m.project))}${sel("developer", "All Developers", uniq((m) => m.developer))}${sel("exec", "All Executives", uniq((m) => m.agent))}
+        <select class="select" data-f="due" aria-label="Due date">${Object.entries(DUE).map(([v, l]) => html`<option value="${v}" ${v === state.due ? raw("selected") : raw("")}>${l}</option>`)}</select>
+        <div class="seg-toggle" role="group" aria-label="View"><button data-view="board" class="${state.view === "board" ? "on" : ""}" aria-pressed="${state.view === "board"}" aria-label="Board view"><i data-lucide="layout-dashboard"></i></button><button data-view="list" class="${state.view === "list" ? "on" : ""}" aria-pressed="${state.view === "list"}" aria-label="List view"><i data-lucide="list"></i></button></div></div>
+      ${state.view === "board" ? board(L) : list(L)}`);
+    if (window.Dropdown) Dropdown.upgrade(page); if (window.lucide) lucide.createIcons();
+    const q = page.querySelector("#psq"); if (q && keep != null) { q.focus(); q.setSelectionRange(keep, keep); }
+    wire();
+  }
+  function wire() {
+    Scope.wire(page);
+    page.querySelector("#psq").oninput = (e) => { state.q = e.target.value; draw(); };
+    page.querySelectorAll("[data-f]").forEach((s) => (s.onchange = () => { state[s.dataset.f] = s.value; state.shown = {}; draw(); }));
+    page.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; draw(); }));
+    page.querySelectorAll("[data-more]").forEach((b) => (b.onclick = () => { state.shown[b.dataset.more] = (state.shown[b.dataset.more] || STEP) + STEP; draw(); }));
+    page.querySelector("#psAdd").onclick = addBooking;
+    page.querySelectorAll("[data-bk]").forEach((c) => { const open = (e) => { if (e.target.closest("a,button")) return; openPanel(Number(c.dataset.bk)); }; c.onclick = open; c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e); } }; });
+  }
+  const refresh = async () => { if (await load()) { draw(); if (state.sel != null) renderPanel(); } };
+  Data.onRemote(refresh);
+
+  // ---------- Add Booking ----------
+  function addBooking() {
+    const have = new Set(bookings.map((b) => b.enquiry_id)), pickable = leads.filter((l) => l.status !== "Booking Cancelled" && !have.has(l.dbId));
+    openModal("Add Booking (Post Sale)", html`<div class="form"><label class="full">Lead *<select name="lead" data-search data-placeholder="Search by name, phone or ID…" required><option value=""></option>${pickable.map((l) => html`<option value="${l.dbId}">${l.name} · ${l.mobile} · ${l.id}</option>`)}</select></label>
+      <p class="full muted" style="font-size:12px">Pick the customer who booked; the booking details form opens next.</p></div>`,
+      async (f) => { const lead = leads.find((l) => String(l.dbId) === f.lead); if (!lead) throw new Error("Choose a lead."); setTimeout(() => openBooking(lead, refresh), 0); }, "Continue");
+  }
+
+  // ---------- details panel ----------
+  let panel = null;
+  function openPanel(id) {
+    state.sel = id; if (!panel) { panel = document.createElement("div"); panel.className = "ps-overlay"; panel.innerHTML = '<aside class="ps-panel" role="dialog" aria-modal="true" aria-label="Booking details"></aside>'; document.body.appendChild(panel);
+      panel.addEventListener("mousedown", (e) => { if (e.target === panel) closePanel(); }); document.addEventListener("keydown", onKey); }
+    renderPanel(); panel.querySelector(".ps-panel").focus();
+  }
+  const onKey = (e) => { if (e.key === "Escape" && panel && !document.querySelector(".overlay.open")) closePanel(); };
+  function closePanel() { state.sel = null; if (panel) { panel.remove(); panel = null; document.removeEventListener("keydown", onKey); } }
+  const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert("Could not save: " + (e.message || e)); } };
+  function renderPanel() {
+    const m = M.find((x) => x.id === state.sel); if (!panel) return; if (!m) { closePanel(); return; }
+    const a = m.agreement, ps = (d) => (d ? ymd(d) : "");
+    const aside = panel.querySelector(".ps-panel");
+    aside.innerHTML = html`<div class="psp-h"><div><b>${m.name}</b><small>${m.bk} · ${m.project}${m.flat ? " · " + m.flat : ""}</small></div><button type="button" class="icon-btn" id="pClose" aria-label="Close"><i data-lucide="x"></i></button></div>
+      <div class="psp-b"><div class="ps-chip st-${sc(m.stage)}">${m.stage}</div>
+      <section class="psp-s"><h4>Booking</h4><dl class="psp-kv"><dt>Sale value</dt><dd>${fmtMoney(m.value)}</dd><dt>Booked</dt><dd>${fmtDayTime(m.bookedTs)}</dd>${m.config ? html`<dt>Configuration</dt><dd>${m.config}</dd>` : raw("")}${m.b.closing_manager_name || m.b.closing_manager_mobile ? html`<dt>Closing manager</dt><dd>${m.b.closing_manager_name || ""} ${m.b.closing_manager_mobile ? html`<a href="${telHref(m.b.closing_manager_mobile)}">${m.b.closing_manager_mobile}</a>` : raw("")}</dd>` : raw("")}
+        <dt>Executive</dt><dd>${m.agent || "Unassigned"}</dd></dl><a class="btn sm" href="customer.html?id=${m.lead.id}"><i data-lucide="user"></i>Open lead profile</a> <button type="button" class="btn sm" id="pEditBk"><i data-lucide="pencil"></i>Edit booking details</button></section>
+      <section class="psp-s"><h4>Agreement</h4><form id="pAgr" class="psp-f"><label>Status<select name="agreement_status">${PS_AGREEMENT.map((s) => html`<option ${s === a.status ? raw("selected") : raw("")}>${s}</option>`)}</select></label>
+        <label>Agreement due<input type="date" name="agreement_due" value="${ps(a.due)}"></label><label>Signed on<input type="date" name="agreement_signed_on" value="${ps(a.signedOn)}"></label>
+        <label class="full">Next action<input name="next_action" value="${a.nextAction}" placeholder="e.g. Collect KYC documents"></label><label>Next due<input type="date" name="next_due" value="${ps(a.nextDue)}"></label>
+        <div class="full"><button class="btn gold sm" type="submit">Save agreement</button></div></form></section>
+      <section class="psp-s"><h4>Payment demands <button type="button" class="btn sm" id="pAddD"><i data-lucide="plus"></i>Add demand</button></h4>
+        ${m.demands.length ? html`<ul class="psp-l">${m.demands.map((d) => html`<li><div><b>${d.title}</b><small>${fmtMoney(d.amount)} · due ${d.due ? shortD(d.due) : "—"} · paid ${fmtMoney(d.paid)}</small></div>
+          <span class="ps-chip ${d.balance === 0 ? "st-completed" : d.due && d.due < psDay(new Date()) ? "st-payment-follow-up" : "st-payment-demands"}">${d.balance === 0 ? "Paid" : d.due && d.due < psDay(new Date()) ? "Overdue" : "Open"}</span>
+          <span class="psp-act">${d.balance > 0 ? html`<button type="button" class="btn sm" data-pay="${d.id}">Record payment</button>` : raw("")}<button type="button" class="icon-btn" data-ed="${d.id}" aria-label="Edit demand"><i data-lucide="pencil"></i></button>${admin ? html`<button type="button" class="icon-btn" data-dd="${d.id}" aria-label="Delete demand"><i data-lucide="trash-2"></i></button>` : raw("")}</span></li>`)}</ul>` : html`<div class="empty-sm">No demands raised yet.</div>`}
+        <div class="psp-tot">Demanded <b>${fmtMoney(m.demanded)}</b> · Paid <b>${fmtMoney(m.paid)}</b> · Balance <b>${fmtMoney(Math.max(0, m.demanded - m.paid))}</b></div></section>
+      <section class="psp-s"><h4>Payments received</h4>${m.payments.length ? html`<ul class="psp-l">${[...m.payments].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on))).map((p) => html`<li><div><b>${fmtMoney(p.amount)}</b><small>${shortD(psDate(p.paid_on))}${p.mode ? " · " + p.mode : ""}${p.ref_no ? " · " + p.ref_no : ""}</small></div>${admin ? html`<button type="button" class="icon-btn" data-dp="${p.id}" aria-label="Delete payment"><i data-lucide="trash-2"></i></button>` : raw("")}</li>`)}</ul>` : html`<div class="empty-sm">No payments recorded.</div>`}</section>
+      <section class="psp-s"><h4>Brokerage <button type="button" class="btn sm" id="pAddR"><i data-lucide="plus"></i>Add receipt</button></h4>
+        <div class="psp-tot">Expected <b>${fmtMoney(m.expected)}</b> · Received <b>${fmtMoney(m.received)}</b> · Pending <b>${fmtMoney(Math.max(0, m.expected - m.received))}</b></div>
+        ${m.receipts.length ? html`<ul class="psp-l">${[...m.receipts].sort((x, y) => String(y.received_on).localeCompare(String(x.received_on))).map((r) => html`<li><div><b>${fmtMoney(r.amount)}</b><small>${shortD(psDate(r.received_on))}${r.notes ? " · " + r.notes : ""}</small></div>${admin ? html`<button type="button" class="icon-btn" data-dr="${r.id}" aria-label="Delete receipt"><i data-lucide="trash-2"></i></button>` : raw("")}</li>`)}</ul>` : raw("")}</section></div>`.__raw;
+    if (window.lucide) lucide.createIcons(); if (window.Dropdown) Dropdown.upgrade(aside);
+    const $ = (s) => aside.querySelector(s);
+    $("#pClose").onclick = closePanel;
+    $("#pEditBk").onclick = () => openBooking(m.lead, refresh);
+    $("#pAgr").onsubmit = guard(async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await Data.savePostSales(m.id, { agreement_status: f.agreement_status, agreement_due: f.agreement_due || null, agreement_signed_on: f.agreement_signed_on || null, next_action: f.next_action.trim() || null, next_due: f.next_due || null }); toast("Agreement saved"); await refresh(); });
+    $("#pAddD").onclick = () => demandDialog(m);
+    $("#pAddR").onclick = () => receiptDialog(m);
+    aside.querySelectorAll("[data-pay]").forEach((b) => (b.onclick = () => paymentDialog(m, m.demands.find((d) => String(d.id) === b.dataset.pay))));
+    aside.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => demandDialog(m, m.demands.find((d) => String(d.id) === b.dataset.ed))));
+    aside.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this demand? Payments linked to it stay on the booking.")) return; await Data.psDelete("payment_demands", Number(b.dataset.dd)); await refresh(); })));
+    aside.querySelectorAll("[data-dp]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this payment?")) return; await Data.psDelete("payments", Number(b.dataset.dp)); await refresh(); })));
+    aside.querySelectorAll("[data-dr]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this brokerage receipt?")) return; await Data.psDelete("brokerage_receipts", Number(b.dataset.dr)); await refresh(); })));
+  }
+  const money = (v) => { const n = Number(v); if (!(n > 0)) throw new Error("Enter an amount greater than 0."); return n; };
+  function demandDialog(m, d) {
+    openModal(d ? "Edit demand" : "Add payment demand", html`<div class="form">${field("Demand *", "title", d ? d.title : "Demand " + (m.demands.length + 1), "text", "required", "full")}${field("Amount (₹) *", "amount", d ? d.amount : "", "number", 'required min="1" step="0.01"')}${field("Due date", "due_date", d && d.due ? ymd(d.due) : "", "date")}${field("Notes", "notes", d && d.notes || "", "text", "", "full")}</div>`,
+      async (f) => { const row = { title: f.title, amount: money(f.amount), due_date: f.due_date || null, notes: f.notes || null }; if (d) await Data.psUpdate("payment_demands", d.id, row); else await Data.psInsert("payment_demands", { booking_id: m.id, ...row }); toast("Demand saved"); await refresh(); });
+  }
+  function paymentDialog(m, d) {
+    openModal("Record payment", html`<div class="form">${field("Amount (₹) *", "amount", d ? d.balance : "", "number", 'required min="1" step="0.01"')}${field("Paid on *", "paid_on", dayKey(new Date()), "date", "required")}${selectField("Mode", "mode", MODES, "NEFT / RTGS")}${field("Reference / cheque no", "ref_no", "")}</div>`,
+      async (f) => { await Data.psInsert("payments", { booking_id: m.id, demand_id: d ? d.id : null, amount: money(f.amount), paid_on: f.paid_on, mode: f.mode || null, ref_no: f.ref_no || null }); toast("Payment recorded"); await refresh(); });
+  }
+  function receiptDialog(m) {
+    openModal("Add brokerage receipt", html`<div class="form">${field("Amount (₹) *", "amount", Math.max(0, m.expected - m.received) || "", "number", 'required min="1" step="0.01"')}${field("Received on *", "received_on", dayKey(new Date()), "date", "required")}${field("Notes", "notes", "", "text", "", "full")}</div>`,
+      async (f) => { await Data.psInsert("brokerage_receipts", { booking_id: m.id, amount: money(f.amount), received_on: f.received_on, notes: f.notes || null }); toast("Receipt added"); await refresh(); });
+  }
+
+  if (!(await load())) return;
+  draw();
+})();
