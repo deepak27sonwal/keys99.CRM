@@ -101,7 +101,7 @@
     page.querySelectorAll("[data-tg]").forEach((b) => (b.onclick = () => { const key = b.dataset.tg; state.open.has(key) ? state.open.delete(key) : state.open.add(key); draw(); }));
     page.querySelector("#pcExport").onclick = () => {
       if (state.view === "customer") return psDownload("booked-customers.csv", [["Customer", "Phone", "Email", "Bookings", "Agreement signed", "Total demands", "Total paid", "Progress %"], ...C.map((c) => [c.name, c.mobile, c.email, c.bookings, c.signed, c.demanded, c.paid, c.progress])]);
-      const rows = state.sel.size ? L.filter((m) => state.sel.has(m.id)) : L;
+      const rows = state.sel.size ? M.filter((m) => state.sel.has(m.id)) : L;     // ticked bookings are exported even if a filter now hides them, so the file always matches the count on the button
       psDownload("booked-customers.csv", [["Booking no", "Customer", "Phone", "Project", "Flat", "Sale value", "Progress %", "Status", "Next action", "Due"], ...rows.map((m) => [m.bk, m.name, m.mobile, m.project, m.flat, m.value, psProgress(m), psStatus(m), m.stage === "Completed" ? "" : m.chip, m.nextDue ? dayKey(m.nextDue) : ""])]);
     };
   }

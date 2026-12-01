@@ -97,7 +97,8 @@ function psUpcoming(models, days = 7, today = psDay(new Date())) {
   });
   return items.sort((a, b) => a.date - b.date || a.bk - b.bk);
 }
-const psCsvCell = (v) => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+// text cells that start with = + - @ (or a tab / carriage return) are prefixed with ' so a spreadsheet shows them as text instead of running them as a formula; numbers are left as they are
+const psCsvCell = (v) => { let s = String(v == null ? "" : v); if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 function psDownload(name, rows) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + rows.map((r) => r.map(psCsvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
