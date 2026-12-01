@@ -1747,7 +1747,7 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 @media(max-width:900px){
   .pc-kpis.kpis,.ps-kpis.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pc-kpis .kpi,.ps-kpis .kpi{padding:12px}.pc-kpis .kpi .val,.ps-kpis .kpi .val{font-size:20px}.pc-kpis .kpi .lbl{font-size:12px}
   .ps-filters .select,.pc-filters .select{flex:1 1 calc(50% - 5px);min-width:0}.ps-search{flex:1 1 100%}.pc-date{flex:1 1 100%}.pc-date label{flex-wrap:wrap;gap:6px;padding:8px 10px}.pc-date input{flex:1 1 120px;min-width:0;width:auto}.pc-date label span{flex:1 1 100%}.pc-filters .btn{flex:1 1 100%;justify-content:center}
-  .ps-title h1{font-size:22px}.page-head .btns{width:100%}.page-head .btns .btn{flex:1 1 100%;justify-content:center;min-height:44px}
+  .ps-title h1{font-size:22px}.ps-head .btns{width:100%}.ps-head .btns .btn{flex:1 1 100%;justify-content:center;min-height:44px}
   .pc-card{background:none;border:0;box-shadow:none;overflow:visible}
   .pc-t td[data-label="#"],.pc-st td[data-label="#"]{display:none}
   .pc-t tr.lead-row td[data-label="Select"]{position:absolute;top:16px;left:12px;display:block}.pc-t tr.lead-row td[data-label="Select"]::before{display:none}.pc-t tr.lead-row td[data-label="Select"] input{width:20px;height:20px}

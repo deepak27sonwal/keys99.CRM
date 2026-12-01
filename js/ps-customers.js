@@ -75,7 +75,7 @@
     render(page, html`
       ${Scope.isMgr() ? Scope.bar() : raw("")}
       <nav class="pc-crumb" aria-label="Breadcrumb"><a href="index.html"><i data-lucide="home"></i></a><span>Post Sales</span><i data-lucide="chevron-right"></i><b>Booked Customers</b></nav>
-      <div class="page-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="users"></i></span><div><h1>Booked Customers (${customer ? "Customer View" : "Post Sales"})</h1><p class="sub">${customer ? "One record per customer with all their bookings and post-sales progress." : "Manage all confirmed bookings and track their post-sales progress."}</p></div></div>
+      <div class="page-head ps-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="users"></i></span><div><h1>Booked Customers (${customer ? "Customer View" : "Post Sales"})</h1><p class="sub">${customer ? "One record per customer with all their bookings and post-sales progress." : "Manage all confirmed bookings and track their post-sales progress."}</p></div></div>
         <div class="btns"><div class="seg-toggle pc-view" role="group" aria-label="View"><button data-view="booking" class="${!customer ? "on" : ""}" aria-pressed="${!customer}"><i data-lucide="building"></i>Booking View</button><button data-view="customer" class="${customer ? "on" : ""}" aria-pressed="${customer}"><i data-lucide="user"></i>Customer View</button></div>
           <button class="btn gold" id="pcAdd"><i data-lucide="plus"></i>Add Booking (Post Sale)</button></div></div>
       <div class="kpis k6 pc-kpis">${kb}</div>
