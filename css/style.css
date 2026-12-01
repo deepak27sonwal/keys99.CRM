@@ -1740,3 +1740,37 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .pc-grid{grid-template-columns:minmax(0,1fr)}.pc-side{flex-direction:row;flex-wrap:wrap}.pc-side>section{flex:1 1 320px}
 @media(min-width:1750px){.pc-grid{grid-template-columns:minmax(0,1fr) 330px}.pc-side{flex-direction:column;flex-wrap:nowrap}}
 .pc-t td:last-child,.pc-t th:last-child{position:static;box-shadow:none}
+
+/* Post Sales on phones: real cards for bookings, tidy KPI and filter rows, comfortable panel */
+.ps-meta{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--muted);margin:2px 0 6px}.ps-meta span{display:inline-flex;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}.ps-meta svg{width:12px;height:12px;flex:none}.ps-meta .none{color:#b45309}
+.pc-meta{display:block;color:var(--muted);font-size:12px;margin-top:2px;overflow-wrap:anywhere}
+@media(max-width:900px){
+  .pc-kpis.kpis,.ps-kpis.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pc-kpis .kpi,.ps-kpis .kpi{padding:12px}.pc-kpis .kpi .val,.ps-kpis .kpi .val{font-size:20px}.pc-kpis .kpi .lbl{font-size:12px}
+  .ps-filters .select,.pc-filters .select{flex:1 1 calc(50% - 5px);min-width:0}.ps-search{flex:1 1 100%}.pc-date{flex:1 1 100%}.pc-date label{flex-wrap:wrap;gap:6px;padding:8px 10px}.pc-date input{flex:1 1 120px;min-width:0;width:auto}.pc-date label span{flex:1 1 100%}.pc-filters .btn{flex:1 1 100%;justify-content:center}
+  .ps-title h1{font-size:22px}.page-head .btns{width:100%}.page-head .btns .btn{flex:1 1 100%;justify-content:center;min-height:44px}
+  .pc-card{background:none;border:0;box-shadow:none;overflow:visible}
+  .pc-t td[data-label="#"],.pc-st td[data-label="#"]{display:none}
+  .pc-t tr.lead-row td[data-label="Select"]{position:absolute;top:16px;left:12px;display:block}.pc-t tr.lead-row td[data-label="Select"]::before{display:none}.pc-t tr.lead-row td[data-label="Select"] input{width:20px;height:20px}
+  .pc-t tr.lead-row td[data-label="Customer"]{padding-left:34px}
+  .pc-t td[data-label="Booking"],.pc-t td[data-label="Progress"],.pc-t td[data-label="Next action"],.pc-t td[data-label="Action"]{grid-column:1/-1}
+  .pc-t td[data-label="Booking"]::before,.pc-t td[data-label="Progress"]::before{display:none}
+  .pc-t td[data-label="Action"]{padding-top:6px}.pc-t td[data-label="Action"]::before{display:none}.pc-t td[data-label="Action"] .btn{width:100%;justify-content:center;min-height:44px}
+  .pc-t td[data-label="Status"],.pc-st td[data-label="Status"]{position:absolute;top:12px;right:12px}
+  .pc-pager{padding:10px 4px}.pc-pages button{min-width:40px;height:40px}
+  .pc-sub{padding:6px 0 0;border:0}.pc-sub .table-wrap{padding:0}
+  .pc-st tr.lead-row{background:var(--card)}.pc-st td[data-label="Booking No."]{grid-column:1/-1;padding-right:126px;min-height:30px}.pc-st td[data-label="Booking No."]::before,.pc-st td[data-label="Project & Unit"]::before,.pc-st td[data-label="Payment Progress"]::before,.pc-st td[data-label="Next action"]::before{display:none}
+  .pc-st td[data-label="Project & Unit"],.pc-st td[data-label="Payment Progress"],.pc-st td[data-label="Next action"]{grid-column:1/-1}
+  .pc-ch{position:relative;padding:14px 14px 14px;gap:12px}.pc-who2{flex:1 1 100%;min-width:0;padding-right:44px}.pc-tg{position:absolute;top:12px;right:10px;width:40px;height:40px}
+  .pc-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;flex:1 1 100%;justify-content:stretch}.pc-ring-w{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:12px}.pc-ring-w small{font-size:12px}
+  .pc-ch>.btn{flex:1 1 100%;justify-content:center;min-height:44px}
+  .ps-card{padding:12px}.ps-card .kb-nm b{font-size:15px}
+  .ps-panel .psp-f .btn,.ps-panel .psp-s .btn{min-height:42px}.psp-f .btn.gold{width:100%}.psp-h{position:sticky;top:0;background:var(--card);z-index:2}.psp-l li{flex-wrap:wrap}.psp-act{width:100%;justify-content:flex-start}
+}
+@media(max-width:900px){
+  /* the shared leads-table card style orders cells itself; give the Post Sales tables their own order */
+  .pc-t td[data-label="Customer"]{order:1}.pc-t td[data-label="Booking"]{order:2}.pc-t td[data-label="Progress"]{order:3}.pc-t td[data-label="Next action"]{order:4}.pc-t td[data-label="Action"]{order:5}
+  .pc-st td[data-label="Booking No."]{order:1}.pc-st td[data-label="Project & Unit"]{order:2}.pc-st td[data-label="Sale Value"]{order:3}.pc-st td[data-label="Agreement"]{order:4}.pc-st td[data-label="Payment Progress"]{order:5}.pc-st td[data-label="Brokerage"]{order:6}.pc-st td[data-label="Next action"]{order:7}
+  .pc-t tr.lead-row,.pc-st tr.lead-row{--accent:var(--brand-700);cursor:default}.pc-t tr.lead-row:active,.pc-st tr.lead-row:active{transform:none}
+  .pc-t td[data-label="Customer"] b{font-size:15px}.pc-t td[data-label="Customer"] .avatar{width:36px!important;height:36px!important;box-shadow:none}
+}
+@media(max-width:900px){.ps-kpis.kpis>.kpi:last-child:nth-child(odd){grid-column:1/-1}.ps-kb .kb-body{height:auto;min-height:150px;max-height:62vh}}
