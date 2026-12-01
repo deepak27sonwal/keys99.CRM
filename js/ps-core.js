@@ -40,6 +40,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     const open = m.demands.filter((d) => d.balance > 0 && d.due).sort((x, y) => x.due - y.due)[0];
     m.nextDemand = open || null;
     m.nextDue = signedFirst(m, open);
+    m.dates = [...m.demands.filter((d) => d.balance > 0 && d.due).map((d) => d.due), ...(!psSigned(m.agreement.status) && m.agreement.due ? [m.agreement.due] : []), ...(m.agreement.nextDue ? [m.agreement.nextDue] : [])];     // every date the booking is waiting on (the Pipeline's due filter looks at all of them, like the follow-ups widget)
     m.overdue = !!m.nextDue && m.nextDue < today && m.stage !== "Completed";
     m.chip = psChip(m);
     return m;
