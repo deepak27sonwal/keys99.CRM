@@ -1702,3 +1702,41 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .psp-l li>div{min-width:0}.psp-l small{display:block;color:var(--muted);font-size:12px}.psp-act{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .psp-tot{font-size:12.5px;color:var(--muted);margin:6px 0}
 @media(max-width:900px){.ps-overlay{align-items:flex-end}.ps-panel{width:100%;height:92%;border-radius:16px 16px 0 0}.psp-f{grid-template-columns:1fr}.psp-kv{grid-template-columns:100px 1fr}.ps-filters .select{flex:1 1 140px}}
+
+/* Booked Customers (Post Sales) */
+.pc-crumb{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin:0 0 10px}.pc-crumb svg{width:14px;height:14px}.pc-crumb a{display:inline-flex;color:var(--brand-700)}.pc-crumb b{color:var(--text)}
+.pc-view{flex:none}.pc-view button{display:inline-flex;align-items:center;gap:6px}
+.pc-kpis .kpi{border:1px solid var(--line)}.pc-kpis .k1{background:color-mix(in srgb,#16a34a 8%,var(--card))}.pc-kpis .k2{background:color-mix(in srgb,#10b981 8%,var(--card))}.pc-kpis .k3{background:color-mix(in srgb,#f59e0b 8%,var(--card))}
+.pc-kpis .k4{background:color-mix(in srgb,#3b82f6 8%,var(--card))}.pc-kpis .k5{background:color-mix(in srgb,#8b5cf6 8%,var(--card))}.pc-kpis .k6{background:color-mix(in srgb,#ef4444 7%,var(--card))}
+.pc-filters .select{min-width:140px}.pc-date label{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 10px;min-height:40px;font-size:13px}
+.pc-date svg{width:15px;height:15px;color:var(--muted)}.pc-date input{border:0;background:none;font:inherit;color:var(--text);width:128px;min-width:0}.pc-date em{color:var(--muted);font-style:normal}
+.pc-grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+.pc-t td{vertical-align:middle}.pc-who{display:flex;flex-direction:column;min-width:0}.pc-who small a,.pc-who small{color:var(--muted);text-decoration:none}
+.pc-prog{display:flex;align-items:center;gap:8px;min-width:120px}.pc-prog .ps-bar{flex:1;margin:0}.pc-prog b{font-size:12.5px;color:#15803d}
+.pc-next{display:flex;flex-direction:column;gap:2px;font-size:12.5px}.pc-next small{color:var(--muted)}
+.pc-t .btn.sm{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.ps-chip.st-active{background:color-mix(in srgb,#16a34a 16%,transparent);color:#15803d}.ps-chip.st-payment-ongoing{background:color-mix(in srgb,#3b82f6 16%,transparent);color:#1d4ed8}
+:root[data-theme="dark"] .ps-chip.st-active{color:#86efac}:root[data-theme="dark"] .ps-chip.st-payment-ongoing{color:#93c5fd}
+.pc-pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;font-size:13px;color:var(--muted)}
+.pc-pages{display:flex;align-items:center;gap:6px}.pc-pages button{min-width:34px;height:34px;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.pc-pages button.on{background:var(--brand-700);color:#fff;border-color:var(--brand-700)}.pc-pages button:disabled{opacity:.45;cursor:default}.pc-pages svg{width:15px;height:15px}
+.pc-side{display:flex;flex-direction:column;gap:14px}.pc-side h3{display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:10px}.pc-side h3 svg{width:18px;height:18px;color:var(--brand-700)}
+.pc-sum dl{display:grid;grid-template-columns:1fr auto;gap:8px 10px;font-size:13.5px}.pc-sum dt{color:var(--text)}.pc-sum dd{margin:0;font-weight:700;text-align:right}
+.pc-up ul{list-style:none;display:flex;flex-direction:column;gap:9px;margin-bottom:12px}.pc-up li{display:flex;align-items:center;gap:8px;font-size:13px}.pc-up li i{width:9px;height:9px;border-radius:50%;flex:none}
+.pc-up .d{font-weight:600;min-width:52px}.pc-up li a{color:var(--text);text-decoration:none;min-width:0;overflow-wrap:anywhere}.pc-up li a:hover{text-decoration:underline}.pc-all{display:flex;justify-content:center;align-items:center;gap:6px}
+.pc-cust{display:flex;flex-direction:column;gap:12px}.pc-c{padding:0;overflow:hidden}.pc-ch{display:flex;align-items:center;gap:16px;padding:14px 16px;flex-wrap:wrap}
+.pc-who2{display:flex;align-items:center;gap:12px;min-width:210px;flex:1 1 210px}.pc-who2 b{display:block;font-size:16px}.pc-who2 small{display:block;color:var(--muted)}
+.pc-stats{display:flex;align-items:center;gap:18px;flex-wrap:wrap;flex:2 1 420px;justify-content:space-around}.pc-stats span{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)}.pc-stats span b{font-size:16px;color:var(--text)}
+.pc-stats span svg{width:16px;height:16px;color:var(--brand-700)}.pc-ring-w{align-items:center;text-align:center}
+.ps-ring{--p:0;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--brand-700) calc(var(--p)*1%),var(--line) 0);position:relative;font-style:normal}
+.ps-ring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:var(--card)}.ps-ring em{position:relative;font-style:normal;font-size:11px;font-weight:700;color:var(--text)}
+.pc-tg{flex:none}.pc-sub{border-top:1px solid var(--line);padding:6px 10px 10px}
+@media(max-width:1250px){.pc-grid{grid-template-columns:1fr}}
+@media(max-width:900px){.pc-filters .select,.pc-date,.ps-search{flex:1 1 100%}.pc-date input{width:auto;flex:1}.pc-view{width:100%}.pc-view button{flex:1;justify-content:center}.pc-stats{justify-content:flex-start}.pc-ch .btn{width:100%;justify-content:center}.pc-pager{justify-content:center}}
+/* Booked Customers / Post Sales Pipeline: KPI cards in one row on wide screens, compact table that never clips its last column */
+@media(min-width:901px){.pc-kpis.kpis.k6,.ps-kpis.kpis.k7{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}}
+.pc-card{overflow-x:auto}.pc-t th,.pc-t td{padding:10px 8px}.pc-t th{white-space:nowrap}.pc-t .ps-thumb{display:none}.pc-prog{min-width:96px}.pc-t .ps-proj{margin:0}
+/* Booked Customers: the side panels sit beside the table only on very wide screens, otherwise below it (side by side) so the table keeps its full width */
+.pc-grid{grid-template-columns:minmax(0,1fr)}.pc-side{flex-direction:row;flex-wrap:wrap}.pc-side>section{flex:1 1 320px}
+@media(min-width:1750px){.pc-grid{grid-template-columns:minmax(0,1fr) 330px}.pc-side{flex-direction:column;flex-wrap:nowrap}}
+.pc-t td:last-child,.pc-t th:last-child{position:static;box-shadow:none}

@@ -15,7 +15,7 @@
     catch (e) { page.innerHTML = '<div class="card empty">Could not load Post Sales: ' + esc(e.message || e) + "</div>"; return false; }
   }
   function pool() {
-    const today = psDay(new Date()), week = new Date(+today + 7 * 864e5), end = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+    const today = psDay(new Date()), week = new Date(+today + 8 * 864e5), end = new Date(today.getFullYear(), today.getMonth() + 1, 1);
     return M.filter((m) => {
       if (state.project && m.project !== state.project) return false; if (state.developer && m.developer !== state.developer) return false; if (state.exec && m.agent !== state.exec) return false;
       if (state.q) { const q = k(state.q); if (![m.name, m.bk, m.project, m.mobile, m.flat].some((x) => k(x).includes(q))) return false; }
@@ -84,13 +84,7 @@
   const refresh = async () => { if (await load()) { draw(); if (state.sel != null) renderPanel(); } };
   Data.onRemote(refresh);
 
-  // ---------- Add Booking ----------
-  function addBooking() {
-    const have = new Set(bookings.map((b) => b.enquiry_id)), pickable = leads.filter((l) => l.status !== "Booking Cancelled" && !have.has(l.dbId));
-    openModal("Add Booking (Post Sale)", html`<div class="form"><label class="full">Lead *<select name="lead" data-search data-placeholder="Search by name, phone or ID…" required><option value=""></option>${pickable.map((l) => html`<option value="${l.dbId}">${l.name} · ${l.mobile} · ${l.id}</option>`)}</select></label>
-      <p class="full muted" style="font-size:12px">Pick the customer who booked; the booking details form opens next.</p></div>`,
-      async (f) => { const lead = leads.find((l) => String(l.dbId) === f.lead); if (!lead) throw new Error("Choose a lead."); setTimeout(() => openBooking(lead, refresh), 0); }, "Continue");
-  }
+  const addBooking = () => psAddBooking(leads, bookings, refresh);
 
   // ---------- details panel ----------
   let panel = null;
@@ -151,5 +145,5 @@
   }
 
   if (!(await load())) return;
-  draw();
+  { const q = new URLSearchParams(location.search); if (DUE[q.get("due")]) state.due = q.get("due"); draw(); const bk = Number(q.get("bk")); if (bk && M.some((m) => m.id === bk)) openPanel(bk); }     // ?bk= opens that booking's panel, ?due= presets the due filter
 })();
