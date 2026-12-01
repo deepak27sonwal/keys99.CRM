@@ -35,6 +35,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
       flat: (b.wing_no ? b.wing_no + "-" : "") + (b.flat_no || ""), config: cfg.length > 1 ? cfg.slice(1).join(" · ") : "", value: psNum(b.booking_value), bookedTs: b.booked_at || b.created_at || (b.booking_date ? b.booking_date + "T00:00:00" : null),
       agreement, demands, payments: pays, receipts: recs, demanded: demands.reduce((t, d) => t + d.amount, 0), paid: pays.reduce((t, p) => t + psNum(p.amount), 0),
       expected: psNum(b.commission_amount), received: recs.reduce((t, r) => t + psNum(r.amount), 0), lastPaid: pays.map((p) => p.paid_on).sort().pop() || "" };
+    m.lastPay = [...pays].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on)) || y.id - x.id)[0] || null;     // the latest payment (amount and date)
     m.stage = psStage(m, today);
     const open = m.demands.filter((d) => d.balance > 0 && d.due).sort((x, y) => x.due - y.due)[0];
     m.nextDemand = open || null;
@@ -109,3 +110,6 @@ function psAddBooking(leads, bookings, refresh) {
     <p class="full muted" style="font-size:12px">Pick the customer who booked; the booking details form opens next.</p></div>`,
     async (f) => { const lead = leads.find((l) => String(l.dbId) === f.lead); if (!lead) throw new Error("Choose a lead."); setTimeout(() => openBooking(lead, refresh), 0); }, "Continue");
 }
+
+// short line about the latest payment: "₹ 10 L on 02 Dec 2026"
+const psLastPaid = (m) => (m.lastPay ? fmtMoney(m.lastPay.amount) + " on " + psDate(m.lastPay.paid_on).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "");
