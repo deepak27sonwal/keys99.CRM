@@ -19,7 +19,7 @@
     return M.filter((m) => {
       if (state.project && m.project !== state.project) return false; if (state.developer && m.developer !== state.developer) return false; if (state.exec && m.agent !== state.exec) return false;
       if (state.q) { const q = k(state.q); if (![m.name, m.bk, m.project, m.mobile, m.flat].some((x) => k(x).includes(q))) return false; }
-      if (state.due === "overdue") return m.overdue; if (state.due === "week") return !!m.nextDue && m.nextDue >= today && m.nextDue < week; if (state.due === "month") return !!m.nextDue && m.nextDue >= today && m.nextDue < end;
+      if (state.due === "overdue") return m.overdue; if (state.due === "week") return m.dates.some((d) => d >= today && d < week); if (state.due === "month") return m.dates.some((d) => d >= today && d < end);
       return true;
     });
   }
