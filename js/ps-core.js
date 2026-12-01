@@ -58,3 +58,53 @@ function psKpis(models) {
   const demanded = demands.reduce((t, d) => t + d.amount, 0), paid = pays.reduce((t, p) => t + psNum(p.amount), 0), exp = models.reduce((t, m) => t + m.expected, 0), rec = models.reduce((t, m) => t + m.received, 0);
   return { total: n, signed, signedPct: n ? Math.round((signed / n) * 100) : 0, pending: n - signed, demandCount: demands.length, demanded, payCount: pays.length, paid, paidPct: demanded ? Math.round((paid / demanded) * 100) : 0, expected: exp, received: rec, recPct: exp ? Math.round((rec / exp) * 100) : 0 };
 }
+
+// ---- Booked Customers page helpers ----
+// Status chip: Completed, Payment Ongoing (in the payment stages with at least one payment recorded), else Active.
+const psStatus = (m) => (m.stage === "Completed" ? "Completed" : (m.stage === "Payment Demands" || m.stage === "Payment Follow-up") && m.paid > 0 ? "Payment Ongoing" : "Active");
+// Progress = payments received / sale value (a completed booking is 100%).
+const psProgress = (m) => (m.stage === "Completed" ? 100 : m.value > 0 ? Math.min(100, Math.round((m.paid / m.value) * 100)) : 0);
+const psPhone10 = (p) => String(p || "").replace(/\D/g, "").slice(-10);
+// One record per person: bookings whose leads share a phone number (last 10 digits) or an e-mail address belong to the same customer.
+function psCustomers(models) {
+  const groups = [], byKey = new Map();
+  models.forEach((m) => {
+    const keys = [psPhone10(m.mobile) && "p" + psPhone10(m.mobile), m.lead.email && "e" + String(m.lead.email).trim().toLowerCase(), "l" + m.lead.dbId].filter(Boolean);
+    let g = keys.map((k) => byKey.get(k)).find(Boolean);
+    if (!g) { g = { models: [] }; groups.push(g); }
+    keys.forEach((k) => { const other = byKey.get(k); if (other && other !== g) { g.models.push(...other.models); other.models = []; byKey.forEach((v, kk) => { if (v === other) byKey.set(kk, g); }); } byKey.set(k, g); });
+    g.models.push(m);
+  });
+  return groups.filter((g) => g.models.length).map((g) => {
+    const ms = g.models, latest = [...ms].sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs))[0], value = ms.reduce((t, m) => t + m.value, 0), paid = ms.reduce((t, m) => t + m.paid, 0), leads = ms.map((m) => m.lead);
+    return { key: psPhone10(latest.mobile) || (latest.lead.email || "") || String(latest.lead.dbId), name: latest.name, mobile: latest.mobile, email: latest.lead.email || "", leadId: latest.lead.id, models: ms, bookings: ms.length,
+      signed: ms.filter((m) => psSigned(m.agreement.status)).length, demanded: ms.reduce((t, m) => t + m.demanded, 0), paid, value, progress: value > 0 ? Math.min(100, Math.round((paid / value) * 100)) : 0,
+      active: ms.some((m) => m.stage !== "Completed"), created: new Date(Math.min(...leads.map((l) => +new Date(l.createdAt)))) };
+  }).sort((a, b) => b.models.length - a.models.length || a.name.localeCompare(b.name));
+}
+// the money panel: total sale value, paid, outstanding, brokerage expected / received / outstanding
+function psSummary(models) {
+  const t = (f) => models.reduce((s, m) => s + f(m), 0);
+  return { value: t((m) => m.value), paid: t((m) => m.paid), outstanding: t((m) => Math.max(0, m.value - m.paid)), expected: t((m) => m.expected), received: t((m) => m.received), brokerageOut: t((m) => Math.max(0, m.expected - m.received)) };
+}
+// dated things coming up in the next `days` days (from today): unpaid demands, the agreement due date, the manual next-action date
+function psUpcoming(models, days = 7, today = psDay(new Date())) {
+  const end = new Date(+today + (days + 1) * 864e5), items = [], inWin = (d) => d && d >= today && d < end;
+  models.forEach((m) => {
+    m.demands.forEach((d) => { if (d.balance > 0 && inWin(d.due)) items.push({ date: d.due, label: "Track " + d.title, name: m.name, bk: m.id, kind: "demand" }); });
+    if (!psSigned(m.agreement.status) && inWin(m.agreement.due)) items.push({ date: m.agreement.due, label: "Agreement " + (m.agreement.status === "Draft pending" ? "draft" : m.agreement.status === "Draft received" ? "review" : "signing"), name: m.name, bk: m.id, kind: "agreement" });
+    if (inWin(m.agreement.nextDue)) items.push({ date: m.agreement.nextDue, label: m.agreement.nextAction || (m.stage === "Brokerage Pending" ? "Brokerage Follow-up" : "Follow-up"), name: m.name, bk: m.id, kind: m.stage === "Brokerage Pending" ? "brokerage" : "action" });
+  });
+  return items.sort((a, b) => a.date - b.date || a.bk - b.bk);
+}
+const psCsvCell = (v) => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+function psDownload(name, rows) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + rows.map((r) => r.map(psCsvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+// Add Booking (Post Sale): pick a lead that has no booking yet, then the Booking Done details form opens
+function psAddBooking(leads, bookings, refresh) {
+  const have = new Set(bookings.map((b) => b.enquiry_id)), pickable = leads.filter((l) => l.status !== "Booking Cancelled" && !have.has(l.dbId));
+  openModal("Add Booking (Post Sale)", html`<div class="form"><label class="full">Lead *<select name="lead" data-search data-placeholder="Search by name, phone or ID…" required><option value=""></option>${pickable.map((l) => html`<option value="${l.dbId}">${l.name} · ${l.mobile} · ${l.id}</option>`)}</select></label>
+    <p class="full muted" style="font-size:12px">Pick the customer who booked; the booking details form opens next.</p></div>`,
+    async (f) => { const lead = leads.find((l) => String(l.dbId) === f.lead); if (!lead) throw new Error("Choose a lead."); setTimeout(() => openBooking(lead, refresh), 0); }, "Continue");
+}
