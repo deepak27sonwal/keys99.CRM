@@ -1871,3 +1871,10 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
   .tm-card>.ch{position:sticky;top:var(--tb-h,56px);z-index:15;background:var(--card);margin:0 -16px;padding:8px 16px}
   .tm-card>.ch .pp-search{flex:1 1 100%}
 }
+
+/* search inside each pipeline column, just under the column heading; page-level search in the Sales Pipeline tools and the Leads filters */
+.kb-q{display:flex;align-items:center;gap:6px;margin:0 8px 8px;padding:0 8px;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+.kb-q svg,.kb-q [data-lucide]{width:14px;height:14px;color:var(--muted);flex:none}
+.kb-q input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:13px;color:var(--text)}
+.kb-q:focus-within{border-color:var(--brand-500);box-shadow:0 0 0 3px rgba(15,122,107,.15)}
+.pl-tools .pp-search{flex:0 1 220px}
