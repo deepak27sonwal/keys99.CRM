@@ -1878,3 +1878,8 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .kb-q input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:13px;color:var(--text)}
 .kb-q:focus-within{border-color:var(--brand-500);box-shadow:0 0 0 3px rgba(15,122,107,.15)}
 .pl-tools .pp-search{flex:0 1 220px}
+
+/* booked leads that have no booking record yet */
+.ps-bk{white-space:nowrap}
+.ps-card .ps-bk.pend,.ps-card[data-pending] .ps-bk{background:#fef3c7;color:#92400e}
+:root[data-theme="dark"] .ps-card[data-pending] .ps-bk{background:rgba(245,158,11,.18);color:#fcd34d}
