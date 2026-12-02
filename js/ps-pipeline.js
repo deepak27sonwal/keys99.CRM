@@ -5,7 +5,8 @@
   if (!page) return;
   const admin = !window.ME || window.ME.role === "admin", STEP = 5, MODES = ["Cheque", "NEFT / RTGS", "UPI", "Cash", "Loan disbursal", "Other"];
   const DUE = { all: "Due Date: All", overdue: "Overdue", week: "Next 7 days", month: "This month" };
-  const state = { q: "", cq: {}, project: "", developer: "", exec: "", due: "all", view: "board", shown: {}, sel: null };
+  const RANGE = { all: "Booked: All time", today: "Booked today", yesterday: "Booked yesterday", "7d": "Last 7 days", "30d": "Last 30 days", month: "This month", lastmonth: "Last month" };
+  const state = { q: "", cq: {}, project: "", developer: "", exec: "", due: "all", range: RANGE[new URLSearchParams(location.search).get("range")] ? new URLSearchParams(location.search).get("range") : "all", view: "board", shown: {}, sel: null };
   let leads = [], bookings = [], psRaw = {}, M = [];
   const k = (s) => String(s || "").trim().toLowerCase(), shortD = (d) => (d ? d.toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "—");
   const ymd = (d) => (d ? dayKey(d) : ""), sc = (st) => String(st).toLowerCase().replace(/[^a-z]+/g, "-");     // "Payment Follow-up" -> "payment-follow-up" (colour class)
@@ -18,6 +19,7 @@
     const today = psDay(new Date()), week = new Date(+today + 8 * 864e5), end = new Date(today.getFullYear(), today.getMonth() + 1, 1);
     return M.filter((m) => {
       if (state.project && m.project !== state.project) return false; if (state.developer && m.developer !== state.developer) return false; if (state.exec && m.agent !== state.exec) return false;
+      if (state.range !== "all" && !inRangeTs(m.bookedTs, state.range)) return false;
       if (state.q) { const q = k(state.q); if (![m.name, m.bk, m.project, m.mobile, m.flat].some((x) => k(x).includes(q))) return false; }
       if (state.due === "overdue") return m.overdue; if (state.due === "week") return m.dates.some((d) => d >= today && d < week); if (state.due === "month") return m.dates.some((d) => d >= today && d < end);
       return true;
@@ -66,6 +68,7 @@
         ${kpi("Demands Raised", K.demandCount, fmtMoney(K.demanded), "layers")}${kpi("Payments Received", K.payCount, fmtMoney(K.paid) + " (" + K.paidPct + "%)", "indian-rupee")}${kpi("Brokerage Expected", fmtMoney(K.expected), "", "handshake")}${kpi("Brokerage Received", fmtMoney(K.received), "(" + K.recPct + "%)", "wallet")}</div>
       <div class="ps-filters"><label class="ps-search"><i data-lucide="search"></i><input id="psq" type="search" placeholder="Search customer, booking no, project, phone…" value="${state.q}" aria-label="Search bookings"></label><div class="ps-frow">
         ${sel("project", "All Projects", uniq((m) => m.project))}${sel("developer", "All Developers", uniq((m) => m.developer))}${sel("exec", "All Executives", uniq((m) => m.agent))}
+        <select class="select" data-f="range" aria-label="Booking period">${Object.entries(RANGE).map(([v, l]) => html`<option value="${v}" ${v === state.range ? raw("selected") : raw("")}>${l}</option>`)}</select>
         <select class="select" data-f="due" aria-label="Due date">${Object.entries(DUE).map(([v, l]) => html`<option value="${v}" ${v === state.due ? raw("selected") : raw("")}>${l}</option>`)}</select>
         <div class="seg-toggle" role="group" aria-label="View"><button data-view="board" class="${state.view === "board" ? "on" : ""}" aria-pressed="${state.view === "board"}" aria-label="Board view"><i data-lucide="layout-dashboard"></i></button><button data-view="list" class="${state.view === "list" ? "on" : ""}" aria-pressed="${state.view === "list"}" aria-label="List view"><i data-lucide="list"></i></button></div></div></div>
       ${state.view === "board" ? board(L) : list(L)}`);
