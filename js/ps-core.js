@@ -114,3 +114,6 @@ function psAddBooking(leads, bookings, refresh) {
 
 // short line about the latest payment: "₹ 10 L on 02 Dec 2026"
 const psLastPaid = (m) => (m.lastPay ? fmtMoney(m.lastPay.amount) + " on " + psDate(m.lastPay.paid_on).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "");
+
+// the search + filter bar sticks just below the top bar on phones: tell the stylesheet how tall the top bar is
+function psStickyOffset() { const tb = document.querySelector(".topbar"); document.documentElement.style.setProperty("--tb-h", (tb ? Math.round(tb.getBoundingClientRect().height) : 56) + "px"); }

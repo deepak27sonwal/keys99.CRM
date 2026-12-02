@@ -1832,3 +1832,18 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
   .pc-c .pc-ch{grid-template-columns:minmax(0,1fr) auto auto}.pc-c .pc-tg{display:inline-flex;grid-column:3;grid-row:1;width:30px;height:34px;justify-self:end}
   .pc-c.open .pc-who2{grid-column:1/3}.pc-c.open .pc-stats{grid-column:1/-1}.pc-c.open .pc-tg{grid-column:3;grid-row:1}
 }
+
+/* Post Sales search + filters: on phones the search box sits above one horizontally scrollable row of filters, and the whole bar stays at the top while the list scrolls */
+.ps-frow{display:contents}
+@media(min-width:901px){.pc-filters .ps-search{order:5}.pc-filters #pcExport{order:6}}
+@media(max-width:900px){
+  .ps-filters{display:block;position:sticky;top:var(--tb-h,56px);z-index:15;margin:0 -14px 8px;padding:8px 14px 8px;background:var(--bg,#f6f8f9);border-bottom:1px solid var(--line);box-shadow:0 6px 10px -8px rgba(15,23,42,.25)}
+  .ps-filters .ps-search{display:flex;flex:none;width:100%;margin:0 0 8px}
+  .ps-frow{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+  .ps-frow::-webkit-scrollbar{display:none}
+  .ps-frow>*{flex:0 0 auto;scroll-snap-align:start}
+  .ps-filters .dd,.pc-filters .dd{flex:0 0 auto;width:140px;min-width:0}
+  .pc-date{flex:0 0 auto}.pc-date label{flex-wrap:nowrap;min-height:40px;padding:0 10px;white-space:nowrap}.pc-date label span{flex:0 0 auto}.pc-date input{flex:0 0 118px;width:118px}
+  .pc-filters .btn,.ps-frow .btn{flex:0 0 auto;min-height:40px}.ps-frow .seg-toggle{flex:0 0 auto}
+}
+@media(min-width:901px){.pc-t td[data-label="Progress"]{width:250px;max-width:250px}.pc-t td[data-label="Progress"] .pc-meta{white-space:normal}.pc-t td[data-label="Action"]{padding-right:14px}}

@@ -64,12 +64,12 @@
         <div class="btns"><button class="btn gold" id="psAdd"><i data-lucide="plus"></i>Add Booking (Post Sale)</button></div></div>
       <div class="kpis k7 ps-kpis">${kpi("Total Bookings", K.total, "", "users")}${kpi("Agreements Completed", K.signed, "(" + K.signedPct + "%)", "file-check")}${kpi("Agreement Pending", K.pending, "", "file-clock")}
         ${kpi("Demands Raised", K.demandCount, fmtMoney(K.demanded), "layers")}${kpi("Payments Received", K.payCount, fmtMoney(K.paid) + " (" + K.paidPct + "%)", "indian-rupee")}${kpi("Brokerage Expected", fmtMoney(K.expected), "", "handshake")}${kpi("Brokerage Received", fmtMoney(K.received), "(" + K.recPct + "%)", "wallet")}</div>
-      <div class="ps-filters"><label class="ps-search"><i data-lucide="search"></i><input id="psq" type="search" placeholder="Search customer, booking no, project, phone…" value="${state.q}" aria-label="Search bookings"></label>
+      <div class="ps-filters"><label class="ps-search"><i data-lucide="search"></i><input id="psq" type="search" placeholder="Search customer, booking no, project, phone…" value="${state.q}" aria-label="Search bookings"></label><div class="ps-frow">
         ${sel("project", "All Projects", uniq((m) => m.project))}${sel("developer", "All Developers", uniq((m) => m.developer))}${sel("exec", "All Executives", uniq((m) => m.agent))}
         <select class="select" data-f="due" aria-label="Due date">${Object.entries(DUE).map(([v, l]) => html`<option value="${v}" ${v === state.due ? raw("selected") : raw("")}>${l}</option>`)}</select>
-        <div class="seg-toggle" role="group" aria-label="View"><button data-view="board" class="${state.view === "board" ? "on" : ""}" aria-pressed="${state.view === "board"}" aria-label="Board view"><i data-lucide="layout-dashboard"></i></button><button data-view="list" class="${state.view === "list" ? "on" : ""}" aria-pressed="${state.view === "list"}" aria-label="List view"><i data-lucide="list"></i></button></div></div>
+        <div class="seg-toggle" role="group" aria-label="View"><button data-view="board" class="${state.view === "board" ? "on" : ""}" aria-pressed="${state.view === "board"}" aria-label="Board view"><i data-lucide="layout-dashboard"></i></button><button data-view="list" class="${state.view === "list" ? "on" : ""}" aria-pressed="${state.view === "list"}" aria-label="List view"><i data-lucide="list"></i></button></div></div></div>
       ${state.view === "board" ? board(L) : list(L)}`);
-    if (window.Dropdown) Dropdown.upgrade(page); if (window.lucide) lucide.createIcons();
+    if (window.Dropdown) Dropdown.upgrade(page); if (window.lucide) lucide.createIcons(); psStickyOffset();
     const q = page.querySelector("#psq"); if (q && keep != null) { q.focus(); q.setSelectionRange(keep, keep); }
     wire();
   }
