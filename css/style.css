@@ -1849,7 +1849,7 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 @media(min-width:901px){.pc-t td[data-label="Progress"]{width:250px;max-width:250px}.pc-t td[data-label="Progress"] .pc-meta{white-space:normal}.pc-t td[data-label="Action"]{padding-right:14px}}
 
 /* Search + filter bars on every page (.fbar): desktop is untouched (the wrappers vanish with display:contents); on phones the search sits above ONE sideways-scrolling filter row and the bar stays pinned under the top bar. */
-.fbar .frow,.fbar .fb-s{display:contents}
+.fbar .frow,.fbar .fb-s:not(.pp-search):not(.search){display:contents}
 .tk-filters .tk-q,.team-q,.st-bar .st-q{order:5}.tk-filters #tkDayX{order:6}.st-bar #stImport,.st-bar #stAdd{order:7}
 @media(max-width:900px){
   .fbar{display:block!important;position:sticky;top:var(--tb-h,56px);z-index:15;margin:0 -14px 10px!important;padding:8px 14px!important;background:var(--bg,#f6f8f9);border-bottom:1px solid var(--line);box-shadow:0 6px 10px -8px rgba(15,23,42,.25);width:auto;max-width:none}
@@ -1865,7 +1865,7 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
   .fbar .btn,.fbar .seg-toggle,.fbar .pill,.fbar .un-pill{flex:0 0 auto;white-space:nowrap}.fbar .btn{min-height:40px;width:auto}
   /* a bar that sits inside a page header / list header needs that wrapper to stop boxing it in, or sticky has nothing tall to stick in */
   .pl-head{display:contents}.pl-head>div:first-child{margin-bottom:10px}.pl-tools.fbar{width:auto}
-  .lv-bar{display:block}.lv-bar>h3{margin-bottom:8px}.lv-bar>.row{display:block}
+  .lv-bar{display:contents}.lv-bar>h3{margin-bottom:8px}.lv-bar>.row{display:block}
   .st-bar.fbar{flex-direction:initial}
   .st-bar.fbar .frow>.btn{justify-content:center}
   .tm-card>.ch{position:sticky;top:var(--tb-h,56px);z-index:15;background:var(--card);margin:0 -16px;padding:8px 16px}
