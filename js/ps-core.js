@@ -24,7 +24,7 @@ function psStage(m, today = psDay(new Date())) {
 function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const byLead = new Map(leads.map((l) => [l.dbId, l])), by = (rows) => { const m = new Map(); (rows || []).forEach((x) => { (m.get(x.booking_id) || m.set(x.booking_id, []).get(x.booking_id)).push(x); }); return m; };
   const ps = new Map((raw.ps || []).map((x) => [x.booking_id, x])), dm = by(raw.d), pm = by(raw.p), rm = by(raw.r);
-  return bookings.map((b) => {
+  const real = bookings.map((b) => {
     const lead = byLead.get(b.enquiry_id); if (!lead || lead.status === "Booking Cancelled") return null;
     const a = ps.get(b.id) || {}, pays = pm.get(b.id) || [], recs = rm.get(b.id) || [];
     const demands = (dm.get(b.id) || []).map((d) => { const paid = pays.filter((p) => p.demand_id === d.id).reduce((t, p) => t + psNum(p.amount), 0); return { ...d, amount: psNum(d.amount), due: psDate(d.due_date), paid, balance: Math.max(0, psNum(d.amount) - paid) }; })
@@ -45,6 +45,15 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     m.chip = psChip(m);
     return m;
   }).filter(Boolean);
+  // booked leads with no booking record (moved to Booking Done before the details form existed): still listed, so the two counts agree, with a prompt to add the details
+  const have = new Set(bookings.map((b) => b.enquiry_id)), bkDates = typeof bookDatesOf === "function" ? bookDatesOf(bookings) : null;
+  const pending = leads.filter((l) => typeof BOOKED !== "undefined" && BOOKED.includes(l.status) && !have.has(l.dbId)).map((lead) => {
+    const m = { b: {}, id: -lead.dbId, bk: "Details pending", pending: true, lead, name: lead.name, mobile: lead.mobile, agent: lead.agent || "", project: lead.project || "—", developer: lead.developer || "", flat: "", config: "", value: 0,
+      bookedTs: (typeof bookedAt === "function" ? bookedAt(lead, bkDates) : new Date(lead.createdAt)) || lead.createdAt, agreement: { status: "Draft pending", due: null, signedOn: null, nextAction: "", nextDue: null },
+      demands: [], payments: [], receipts: [], demanded: 0, paid: 0, expected: 0, received: 0, lastPaid: "", lastPay: null, nextDemand: null, nextDue: null, dates: [], overdue: false };
+    m.stage = "Booking Confirmed"; m.chip = "Add booking details"; return m;
+  });
+  return real.concat(pending);
 }
 // the date the booking is waiting on: the earliest unpaid demand once the agreement is signed, else the agreement due date, else the manual next due date
 function signedFirst(m, open) { if (psSigned(m.agreement.status) && open) return open.due; if (!psSigned(m.agreement.status) && m.agreement.due) return m.agreement.due; return m.agreement.nextDue || (open ? open.due : null); }
@@ -117,3 +126,5 @@ const psLastPaid = (m) => (m.lastPay ? fmtMoney(m.lastPay.amount) + " on " + psD
 
 // the search + filter bar sticks just below the top bar on phones: tell the stylesheet how tall the top bar is
 function psStickyOffset() { const tb = document.querySelector(".topbar"); document.documentElement.style.setProperty("--tb-h", (tb ? Math.round(tb.getBoundingClientRect().height) : 56) + "px"); }
+// sale value text: a booked lead with no booking record has no value yet
+const psVal = (m) => (m.pending ? "—" : fmtMoney(m.value));
