@@ -60,7 +60,7 @@
     const keep = document.activeElement && document.activeElement.id === "psq" ? document.activeElement.selectionStart : null;
     render(page, html`
       ${Scope.isMgr() ? Scope.bar() : raw("")}
-      <div class="page-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="layers"></i></span><div><h1>Post Sales Pipeline</h1><p class="sub">Track customer journey from booking to agreement, payment and brokerage closure.</p></div></div>
+      <div class="page-head ps-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="layers"></i></span><div><h1>Post Sales Pipeline</h1><p class="sub">Track customer journey from booking to agreement, payment and brokerage closure.</p></div></div>
         <div class="btns"><button class="btn gold" id="psAdd"><i data-lucide="plus"></i>Add Booking (Post Sale)</button></div></div>
       <div class="kpis k7 ps-kpis">${kpi("Total Bookings", K.total, "", "users")}${kpi("Agreements Completed", K.signed, "(" + K.signedPct + "%)", "file-check")}${kpi("Agreement Pending", K.pending, "", "file-clock")}
         ${kpi("Demands Raised", K.demandCount, fmtMoney(K.demanded), "layers")}${kpi("Payments Received", K.payCount, fmtMoney(K.paid) + " (" + K.paidPct + "%)", "indian-rupee")}${kpi("Brokerage Expected", fmtMoney(K.expected), "", "handshake")}${kpi("Brokerage Received", fmtMoney(K.received), "(" + K.recPct + "%)", "wallet")}</div>
