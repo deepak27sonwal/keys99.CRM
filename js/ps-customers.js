@@ -79,12 +79,11 @@
         <div class="btns"><div class="seg-toggle pc-view" role="group" aria-label="View"><button data-view="booking" class="${!customer ? "on" : ""}" aria-pressed="${!customer}"><i data-lucide="building"></i>Booking View</button><button data-view="customer" class="${customer ? "on" : ""}" aria-pressed="${customer}"><i data-lucide="user"></i>Customer View</button></div>
           <button class="btn gold" id="pcAdd"><i data-lucide="plus"></i>Add Booking (Post Sale)</button></div></div>
       <div class="kpis k6 pc-kpis">${kb}</div>
-      <div class="ps-filters pc-filters">${sel("project", "Project", uniq((m) => m.project))}${sel("developer", "Developer", uniq((m) => m.developer))}${sel("status", "Status", STATUS)}
+      <div class="ps-filters pc-filters"><label class="ps-search"><i data-lucide="search"></i><input id="pcq" type="search" placeholder="${customer ? "Search customer by name, phone, email…" : "Search customer or booking no…"}" value="${state.q}" aria-label="Search"></label><div class="ps-frow">${sel("project", "Project", uniq((m) => m.project))}${sel("developer", "Developer", uniq((m) => m.developer))}${sel("status", "Status", STATUS)}
         <div class="pc-date"><label><i data-lucide="calendar"></i><span>${customer ? "Customer Added" : "Booking Date"}</span><input type="date" id="pcFrom" value="${state.from}" aria-label="From date"><em>–</em><input type="date" id="pcTo" value="${state.to}" aria-label="To date"></label></div>
-        <label class="ps-search"><i data-lucide="search"></i><input id="pcq" type="search" placeholder="${customer ? "Search customer by name, phone, email…" : "Search customer or booking no…"}" value="${state.q}" aria-label="Search"></label>
-        <button class="btn outline" id="pcExport"><i data-lucide="download"></i>Export${!customer && state.sel.size ? " (" + state.sel.size + ")" : ""}</button></div>
+        <button class="btn outline" id="pcExport"><i data-lucide="download"></i>Export${!customer && state.sel.size ? " (" + state.sel.size + ")" : ""}</button></div></div>
       <div class="${customer ? "" : "pc-grid"}"><div>${customer ? customerList(C) : bookingTable(L)}</div>${customer ? raw("") : side(L)}</div>`);
-    if (window.Dropdown) Dropdown.upgrade(page); if (window.lucide) lucide.createIcons();
+    if (window.Dropdown) Dropdown.upgrade(page); if (window.lucide) lucide.createIcons(); psStickyOffset();
     const q = page.querySelector("#pcq"); if (q && keep != null) { q.focus(); q.setSelectionRange(keep, keep); }
     wire(L, C);
   }
