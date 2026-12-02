@@ -56,7 +56,7 @@
         <td data-label="Paid">${fmtMoney(m.paid)} / ${fmtMoney(m.demanded)}</td><td data-label="Brokerage">${fmtMoney(m.received)} / ${fmtMoney(m.expected)}</td><td data-label="Due" class="${m.overdue ? "ps-over" : ""}">${m.nextDue ? shortD(m.nextDue) : "—"}</td></tr>`) : html`<tr><td colspan="8"><div class="empty-sm">No bookings match.</div></td></tr>`}</tbody></table></div>`;
   }
   function draw() {
-    const L = pool(), K = psKpis(L), sel = (key, label, opts) => html`<select class="select" data-f="${key}" data-search aria-label="${label}"><option value="">${label}</option>${opts.map((o) => html`<option value="${o}" ${o === state[key] ? raw("selected") : raw("")}>${o}</option>`)}</select>`;
+    const L = pool(), K = psKpis(L), narrow = matchMedia("(max-width:600px)").matches, short = (t) => (narrow ? t.replace(/^All /, "") : t), sel = (key, label, opts) => html`<select class="select" data-f="${key}" data-search aria-label="${label}"><option value="">${short(label)}</option>${opts.map((o) => html`<option value="${o}" ${o === state[key] ? raw("selected") : raw("")}>${o}</option>`)}</select>`;
     const keep = document.activeElement && document.activeElement.id === "psq" ? document.activeElement.selectionStart : null;
     render(page, html`
       ${Scope.isMgr() ? Scope.bar() : raw("")}

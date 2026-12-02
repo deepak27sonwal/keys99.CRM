@@ -1774,3 +1774,18 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
   .pc-t td[data-label="Customer"] b{font-size:15px}.pc-t td[data-label="Customer"] .avatar{width:36px!important;height:36px!important;box-shadow:none}
 }
 @media(max-width:900px){.ps-kpis.kpis>.kpi:last-child:nth-child(odd){grid-column:1/-1}.ps-kb .kb-body{height:auto;min-height:150px;max-height:62vh}}
+
+/* Post Sales on small phones: four stat chips per row, three filters per row */
+@media(max-width:600px){
+  .pc-kpis.kpis,.ps-kpis.kpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .ps-kpis.kpis>.kpi:last-child:nth-child(odd){grid-column:auto}
+  .pc-kpis .kpi,.ps-kpis .kpi{padding:8px 4px;gap:2px;border-radius:12px;min-width:0}
+  .pc-kpis .kpi>svg,.ps-kpis .kpi>svg,.pc-kpis .kpi [data-lucide],.ps-kpis .kpi [data-lucide]{width:16px;height:16px}
+  .pc-kpis .kpi .val,.ps-kpis .kpi .val{font-size:17px;line-height:1.15}
+  .pc-kpis .kpi .lbl,.ps-kpis .kpi .lbl{font-size:10px;line-height:1.2;overflow-wrap:anywhere}
+  .ps-kpis .kpi .sub-l{font-size:9.5px;line-height:1.2;overflow-wrap:anywhere}
+  .ps-filters{gap:8px}.ps-filters .dd,.pc-filters .dd{flex:1 1 calc(33.333% - 6px);min-width:0;width:auto}
+  .ps-filters .dd-btn,.pc-filters .dd-btn{min-height:40px;padding:6px 8px;gap:4px;font-size:12.5px}
+  .ps-filters .dd-label,.pc-filters .dd-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ps-filters .seg-toggle{flex:0 0 auto}
+}
