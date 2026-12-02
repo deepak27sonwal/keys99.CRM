@@ -5,7 +5,7 @@
   if (!page) return;
   const admin = !window.ME || window.ME.role === "admin", STEP = 5, MODES = ["Cheque", "NEFT / RTGS", "UPI", "Cash", "Loan disbursal", "Other"];
   const DUE = { all: "Due Date: All", overdue: "Overdue", week: "Next 7 days", month: "This month" };
-  const state = { q: "", project: "", developer: "", exec: "", due: "all", view: "board", shown: {}, sel: null };
+  const state = { q: "", cq: {}, project: "", developer: "", exec: "", due: "all", view: "board", shown: {}, sel: null };
   let leads = [], bookings = [], psRaw = {}, M = [];
   const k = (s) => String(s || "").trim().toLowerCase(), shortD = (d) => (d ? d.toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "—");
   const ymd = (d) => (d ? dayKey(d) : ""), sc = (st) => String(st).toLowerCase().replace(/[^a-z]+/g, "-");     // "Payment Follow-up" -> "payment-follow-up" (colour class)
@@ -44,8 +44,8 @@
       ${lines}${!psSigned(m.agreement.status) && m.agreement.due ? html`<div class="ps-ln"><i data-lucide="file-clock"></i>Agreement due: ${shortD(m.agreement.due)}</div>` : raw("")}${m.lastPay ? html`<div class="ps-ln"><i data-lucide="receipt"></i>Last paid: ${psLastPaid(m)}</div>` : raw("")}<div class="ps-chip st-${sc(m.stage)}">${m.chip}</div>${due}</div>`;
   }
   function board(L) {
-    return html`<div class="kb ps-kb" role="list">${PS_STAGES.map((st) => { const items = L.filter((m) => m.stage === st).sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
-      return html`<section class="kb-col" data-col="${st}" role="listitem" aria-label="${st}, ${items.length} bookings" style="--stage:${PS_STAGE_COLOR[st]}"><header class="kb-h"><b>${st}</b><span>${items.length}</span></header>
+    return html`<div class="kb ps-kb" role="list">${PS_STAGES.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((m) => m.stage === st && (!cq || [m.name, m.mobile, m.project, m.bk, m.flat, m.agent, m.developer].join(" ").toLowerCase().includes(cq))).sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
+      return html`<section class="kb-col" data-col="${st}" role="listitem" aria-label="${st}, ${items.length} bookings" style="--stage:${PS_STAGE_COLOR[st]}"><header class="kb-h"><b>${st}</b><span>${items.length}</span></header><label class="kb-q"><i data-lucide="search"></i><input type="search" data-cq="${st}" placeholder="Search ${st}…" value="${state.cq[st] || ""}" aria-label="Search in ${st}"></label>
         <div class="kb-body">${items.length ? items.slice(0, shown).map(card) : html`<div class="kb-empty">No bookings here</div>`}${more > 0 ? html`<button class="kb-more" data-more="${st}">Show ${Math.min(STEP, more)} more (${more} left)</button>` : raw("")}</div></section>`; })}</div>`;
   }
   function list(L) {
@@ -75,6 +75,7 @@
   }
   function wire() {
     Scope.wire(page);
+    page.querySelectorAll("[data-cq]").forEach((i) => (i.oninput = () => { state.cq[i.dataset.cq] = i.value.trim(); const pos = i.selectionStart, st = i.dataset.cq; draw(); const n = page.querySelector('[data-cq="' + st + '"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }));
     page.querySelector("#psq").oninput = (e) => { state.q = e.target.value; draw(); };
     page.querySelectorAll("[data-f]").forEach((s) => (s.onchange = () => { state[s.dataset.f] = s.value; state.shown = {}; draw(); }));
     page.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; draw(); }));

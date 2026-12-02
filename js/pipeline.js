@@ -4,7 +4,7 @@
   if (!page) return;
   const COLS = [...STATUSES.filter((s) => s !== "Spam"), "Spam"];     // Booking Cancelled sits right after Booking Done
   const RANGES = { all: "All time", today: "Today", yesterday: "Yesterday", "7d": "Last 7 days", "30d": "Last 30 days", month: "This month" };
-  const state = { leads: [], bookings: [], visits: [], team: [], view: "kanban", type: "", range: "month", select: false, sel: new Set(), shown: {} };
+  const state = { q: "", cq: {}, leads: [], bookings: [], visits: [], team: [], view: "kanban", type: "", range: "month", select: false, sel: new Set(), shown: {} };
   let restoredAt = 0;                                // scroll events caused by putting the scroll position back must not load more
   const STEP = 5;                                  // each column shows its 5 newest leads, and 5 more every time it is scrolled to the bottom
   let chart = null;
@@ -21,7 +21,8 @@
   if (!(await load())) return;
 
   const inRange = (l) => inRangeTs(l.createdAt, state.range);
-  const pool = () => state.leads.filter((l) => !state.type || l.propertyType === state.type);
+  const hay = (l) => [l.name, l.mobile, l.email, l.project, l.id, l.agent].join(" ").toLowerCase();
+  const pool = () => state.leads.filter((l) => (!state.type || l.propertyType === state.type) && (!state.q || hay(l).includes(state.q.toLowerCase())));
   const scoped = () => pool().filter(inRange);
   const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
 
@@ -44,8 +45,8 @@
       <div class="kb-bot">${fuChip(l)}${priorityChip(l)}<span class="kb-acts"><a href="${telHref(l.mobile)}" data-lead="${l.dbId}" aria-label="Call ${l.name}"><i data-lucide="phone"></i></a><a href="${waHref(l.mobile)}" data-lead="${l.dbId}" target="_blank" rel="noopener" aria-label="WhatsApp ${l.name}"><i data-lucide="message-circle"></i></a></span></div></div>`;
   }
   function board(L) {
-    return html`<div class="kb" role="list">${COLS.map((st) => { const items = L.filter((l) => l.status === st).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
-      return html`<section class="kb-col s-${slug(st)}" data-col="${st}" role="listitem" aria-label="${st}, ${items.length} leads"><header class="kb-h"><b>${st}</b><span>${items.length} Leads</span></header>
+    return html`<div class="kb" role="list">${COLS.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((l) => l.status === st && (!cq || hay(l).includes(cq))).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
+      return html`<section class="kb-col s-${slug(st)}" data-col="${st}" role="listitem" aria-label="${st}, ${items.length} leads"><header class="kb-h"><b>${st}</b><span>${items.length} Leads</span></header><label class="kb-q"><i data-lucide="search"></i><input type="search" data-cq="${st}" placeholder="Search ${st}…" value="${state.cq[st] || ""}" aria-label="Search in ${st}"></label>
         <div class="kb-body" data-drop="${st}">${items.length ? items.slice(0, shown).map(card) : html`<div class="kb-empty">No leads here</div>`}${more > 0 ? html`<button class="kb-more" data-more="${st}">Show ${Math.min(STEP, more)} more · showing ${shown} of ${items.length}</button>` : items.length > STEP ? html`<div class="kb-end">Showing all ${items.length}</div>` : raw("")}</div></section>`; })}</div>`;
   }
   function list(L) {
@@ -77,11 +78,11 @@
     const tops = [...projMap].map(([n, p]) => [n, pct(p.b, p.t), p.t]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, 5), topMax = Math.max(1, ...tops.map((t) => t[1]));
     const nSel = state.sel.size, dis = nSel ? raw("") : raw("disabled");
     render(page, html`
-      <div class="page-head"><div><h1>Sales Pipeline</h1><p class="sub">Track your leads across the entire sales journey, drag and drop to update stages.</p></div>
-        <div class="btns pl-tools"><label class="pl-for">Pipeline for:<select class="select" id="ptype"><option value="">All types</option>${types.map((t) => html`<option ${t === state.type ? raw("selected") : raw("")}>${t}</option>`)}</select></label>
+      <div class="page-head pl-head"><div><h1>Sales Pipeline</h1><p class="sub">Track your leads across the entire sales journey, drag and drop to update stages.</p></div>
+        <div class="btns pl-tools fbar"><label class="pp-search fb-s"><i data-lucide="search"></i><input id="pq" type="search" placeholder="Search leads in the pipeline…" value="${state.q}" aria-label="Search leads in the pipeline"></label><div class="frow"><label class="pl-for">Pipeline for:<select class="select" id="ptype"><option value="">All types</option>${types.map((t) => html`<option ${t === state.type ? raw("selected") : raw("")}>${t}</option>`)}</select></label>
           <select class="select" id="prange" aria-label="Period">${Object.entries(RANGES).map(([k, v]) => html`<option value="${k}" ${k === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select>
           <div class="seg-toggle" role="group" aria-label="View"><button data-view="kanban" class="${state.view === "kanban" ? "on" : ""}" aria-pressed="${state.view === "kanban"}"><i data-lucide="layout-dashboard"></i>Kanban</button><button data-view="list" class="${state.view === "list" ? "on" : ""}" aria-pressed="${state.view === "list"}"><i data-lucide="list"></i>List</button></div>
-          <button class="btn gold" id="padd"><i data-lucide="plus"></i>Add Lead</button></div></div>
+          <button class="btn gold" id="padd"><i data-lucide="plus"></i>Add Lead</button></div></div></div>
       <div class="kpis k6 pl-kpis">${kpis.map(kpiCard)}</div>
       ${state.view === "kanban" ? board(L) : list(L)}
       <div class="pl-bottom">
@@ -148,6 +149,9 @@
   }
 
   function bind(L) {
+    const keepQ = (inp, set) => { inp.oninput = () => { set(inp.value.trim()); state.shown = {}; const sel = inp.selectionStart, id = inp.id, cq = inp.dataset.cq; draw(); const n = id ? page.querySelector("#" + id) : page.querySelector('[data-cq="' + cq + '"]'); if (n) { n.focus(); n.setSelectionRange(sel, sel); } }; };
+    keepQ(page.querySelector("#pq"), (v) => (state.q = v));
+    page.querySelectorAll("[data-cq]").forEach((i) => keepQ(i, (v) => (state.cq[i.dataset.cq] = v)));
     page.querySelector("#ptype").onchange = (e) => { state.type = e.target.value; state.shown = {}; state.topReset = true; draw(); };
     page.querySelector("#prange").onchange = (e) => { state.range = e.target.value; state.shown = {}; state.topReset = true; draw(); };
     page.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; draw(); }));

@@ -57,11 +57,10 @@
       <div class="page-head"><div><h1>Settings</h1><p class="sub">The lists below fill the dropdowns across the CRM (team members, leads, projects), so names stay the same everywhere.</p></div></div>
       <div class="tabs-pill" role="tablist">${TABS.map(([key, l, , ic]) => html`<button type="button" role="tab" class="pill ${key === state.tab ? "active" : ""}" aria-selected="${key === state.tab}" data-tab="${key}">${l} (${key === "templates" ? state.tpl.length : state.m[key].length})</button>`)}</div>
       <section class="card p st-card">
-        <div class="st-bar">
+        <div class="st-bar fbar"><div class="fb-s"><input class="select st-q" id="stQ" type="search" placeholder="Search ${label.toLowerCase()}…" value="${state.q}" aria-label="Search ${label}"></div><div class="frow">
           ${loc && par.list.length ? html`<label class="st-city">${par.label}<select class="select" id="stCity" aria-label="${par.label}">${par.list.map((c) => html`<option value="${c.id}" ${c.id === par.id ? raw("selected") : raw("")}>${c.name}</option>`)}</select></label>` : raw("")}
-          <input class="select st-q" id="stQ" type="search" placeholder="Search ${label.toLowerCase()}…" value="${state.q}" aria-label="Search ${label}">
           <button type="button" class="btn" id="stImport" ${noCity ? raw("disabled") : raw("")}><i data-lucide="download"></i>Import from existing data</button>
-          <button type="button" class="btn gold" id="stAdd" ${noCity ? raw("disabled") : raw("")}><i data-lucide="plus"></i>Add ${noun.toLowerCase()}</button></div>
+          <button type="button" class="btn gold" id="stAdd" ${noCity ? raw("disabled") : raw("")}><i data-lucide="plus"></i>Add ${noun.toLowerCase()}</button></div></div>
         ${noCity ? html`<div class="empty-sm">Add a ${par.label.toLowerCase()} first, then add its ${label.toLowerCase()}.${state.tab === "designations" ? " (Departments tab → Import → Suggested departments gives you a starting set.)" : ""}</div>`
           : list.length ? html`<ul class="st-list">${list.map((r) => html`<li data-id="${r.id}"><i data-lucide="${icon}" class="st-ic"></i><div class="st-main"><b>${r.name}</b><small>${usage(state.tab, r) || "Not used yet"}</small></div>
             <button type="button" class="icon-btn" data-edit="${r.id}" aria-label="Rename ${r.name}"><i data-lucide="pencil"></i></button><button type="button" class="icon-btn" data-del="${r.id}" aria-label="Delete ${r.name}"><i data-lucide="trash-2"></i></button></li>`)}</ul>`

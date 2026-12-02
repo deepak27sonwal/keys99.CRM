@@ -83,8 +83,8 @@
           <div class="btns"><button class="btn" id="transferSel" aria-label="Transfer the ticked leads"><i data-lucide="send"></i>Transfer${state.checked.size ? " (" + state.checked.size + ")" : ""}</button><button class="btn" id="export"><i data-lucide="download"></i>Export</button><button class="btn gold" id="addLead"><i data-lucide="plus"></i>Add Lead</button></div></div>
         <div class="kpis k6">${kpis.map(kpiCard)}</div>
         <div class="tabs-pill">${TABS.map((t) => html`<button class="pill ${t === "All Leads" ? "" : "has-stage s-" + slug(t)} ${t === state.tab ? "active" : ""}" data-tab="${t}">${t} (${(counts[t] || 0).toLocaleString("en-IN")})</button>`)}</div>
-        ${isAdm && unN ? html`<button type="button" class="un-pill ${state.f.agent === "__none" ? "on" : ""}" id="unPill" aria-pressed="${state.f.agent === "__none"}"><i data-lucide="user-x"></i>Unassigned (${unN})</button>` : raw("")}<div class="filters">${sel("project", "Project")}${sel("developer", "Developer")}${sel("source", "Source")}${sel("priority", "Priority")}${window.ME && window.ME.role === "employee" ? "" : sel("agent", "Agent")}
-          <select class="select" id="range">${Object.entries(RANGES).map(([k, v]) => html`<option value="${k}" ${k === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select></div>
+        ${isAdm && unN ? html`<button type="button" class="un-pill ${state.f.agent === "__none" ? "on" : ""}" id="unPill" aria-pressed="${state.f.agent === "__none"}"><i data-lucide="user-x"></i>Unassigned (${unN})</button>` : raw("")}<div class="filters fbar"><label class="pp-search fb-s"><i data-lucide="search"></i><input id="lq" type="search" placeholder="Search leads by name, mobile, project…" value="${state.q}" aria-label="Search leads by name, mobile, project"></label><div class="frow">${sel("project", "Project")}${sel("developer", "Developer")}${sel("source", "Source")}${sel("priority", "Priority")}${window.ME && window.ME.role === "employee" ? "" : sel("agent", "Agent")}
+          <select class="select" id="range">${Object.entries(RANGES).map(([k, v]) => html`<option value="${k}" ${k === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select></div></div>
         <div class="card table-wrap"><table class="leads-t"><thead><tr><th><input type="checkbox" id="checkAll" aria-label="Select all"></th>
           ${["Lead ID", "Customer", "Mobile", "Requirement", "Project / Location", "Source", "Agent", "Status", "Created", "Follow-up", "Last activity", "Actions"].map((h) => html`<th>${h}</th>`)}</tr></thead>
           <tbody>${rows.length ? rows.map((l, i) => { const fu = followUp(l), la = Data.lastActivity(l); return html`<tr class="lead-row s-${slug(l.status)} ${l.agent ? "" : "un-row"} ${state.selected && state.selected.dbId === l.dbId ? "sel" : ""} ${anim ? "enter" : ""}" style="--i:${Math.min(i, 12)}" data-id="${l.dbId}">
@@ -114,6 +114,7 @@
   function bind(filtered) {
     page.querySelectorAll("[data-tab]").forEach((x) => (x.onclick = () => { state.tab = x.dataset.tab; state.page = 1; draw(); }));
     page.querySelectorAll("[data-f]").forEach((x) => (x.onchange = () => { state.f[x.dataset.f] = x.value; state.page = 1; draw(); }));
+    const lq = page.querySelector("#lq"); lq.oninput = () => { state.q = lq.value.trim(); state.page = 1; const gq = document.getElementById("globalSearch"); if (gq) gq.value = lq.value; const pos = lq.selectionStart; draw(); const n = page.querySelector("#lq"); n.focus(); n.setSelectionRange(pos, pos); };
     page.querySelector("#range").onchange = (e) => { state.range = e.target.value; state.page = 1; draw(); };
     page.querySelectorAll("[data-page]").forEach((x) => (x.onclick = () => { state.page = Number(x.dataset.page); draw(); }));
     page.querySelectorAll("tr.lead-row").forEach((r) => { r.tabIndex = 0; r.setAttribute("aria-label", "Open lead details"); r.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); r.click(); } }; });
@@ -144,6 +145,6 @@
 
   const gs = document.getElementById("globalSearch");
   gs.value = state.q;
-  gs.oninput = (e) => { state.q = e.target.value.trim(); state.page = 1; draw(); };
+  gs.oninput = (e) => { state.q = e.target.value.trim(); state.page = 1; draw(); const l = document.getElementById("lq"); if (l) l.value = gs.value; };
   draw();
 })();
