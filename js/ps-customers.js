@@ -5,7 +5,7 @@
   if (!page) return;
   const PER = 10, STATUS = ["Active", "Payment Ongoing", "Completed"];
   const url = new URLSearchParams(location.search); let saved = ""; try { saved = localStorage.getItem("k99.pscview") || ""; } catch { /* not saved */ }
-  const state = { view: url.get("view") === "customer" || (!url.get("view") && saved === "customer") ? "customer" : "booking", page: 1, q: "", project: "", developer: "", status: "", from: "", to: "", sel: new Set(), open: new Set(), dateOpen: false };
+  const state = { view: url.get("view") === "customer" || (!url.get("view") && saved === "customer") ? "customer" : "booking", page: 1, q: "", project: "", developer: "", status: "", from: "", to: "", sel: new Set(), open: new Set(), rowOpen: new Set(), dateOpen: false };
   let leads = [], bookings = [], psRaw = {}, M = [];
   const k = (s) => String(s || "").trim().toLowerCase(), shortD = (d) => (d ? d.toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "—"), sc = (st) => String(st).toLowerCase().replace(/[^a-z]+/g, "-");
 
@@ -42,17 +42,17 @@
     const pages = Math.max(1, Math.ceil(L.length / PER)); state.page = Math.min(state.page, pages);
     const rows = L.slice((state.page - 1) * PER, state.page * PER), all = rows.length && rows.every((m) => state.sel.has(m.id));
     return html`<div class="card table-wrap pc-card"><table class="leads-t pl-t ps-t pc-t"><thead><tr><th><input type="checkbox" id="pcAll" ${all ? raw("checked") : raw("")} aria-label="Select all on this page"></th><th>#</th><th>Customer &amp; Contact</th><th>Booking Details</th><th>Post Sales Progress</th><th>Status</th><th>Next Action / Due</th><th>Action</th></tr></thead><tbody>
-      ${rows.length ? rows.map((m, i) => html`<tr class="lead-row" data-bk="${m.id}"><td data-label="Select"><input type="checkbox" data-sel="${m.id}" ${state.sel.has(m.id) ? raw("checked") : raw("")} aria-label="Select ${m.name}"></td><td data-label="#">${(state.page - 1) * PER + i + 1}</td>
+      ${rows.length ? rows.map((m, i) => html`<tr class="lead-row ${state.rowOpen.has(m.id) ? "open" : ""}" data-bk="${m.id}" tabindex="0" aria-expanded="${state.rowOpen.has(m.id)}"><td data-label="Select"><input type="checkbox" data-sel="${m.id}" ${state.sel.has(m.id) ? raw("checked") : raw("")} aria-label="Select ${m.name}"></td><td data-label="#">${(state.page - 1) * PER + i + 1}</td>
         <td data-label="Customer"><div class="row">${avatar(m.name, 34)}<div class="pc-who"><b>${m.name}</b><small>${m.mobile ? html`<a href="${telHref(m.mobile)}" data-lead="${m.lead.dbId}">${m.mobile}</a>` : raw("")}</small></div></div></td>
         <td data-label="Booking"><div class="ps-proj"><span class="ps-thumb"><i data-lucide="building-2"></i></span><div><b>${m.project}</b><small>${m.bk}${m.flat ? " | " + m.flat : ""}${m.config ? " (" + m.config + ")" : ""}</small><small><b>${fmtMoney(m.value)}</b></small><small class="pc-meta">${m.developer ? m.developer + " · " : ""}${m.agent || "Unassigned"}</small></div></div></td>
-        <td data-label="Progress">${progress(psProgress(m))}<small class="pc-meta">Agreement: ${m.agreement.status}${m.lastPay ? " · Last paid " + psLastPaid(m) : ""}</small></td><td data-label="Status">${statusChip(m)}</td><td data-label="Next action">${nextCell(m)}</td><td data-label="Action"><a class="btn gold sm" href="ps-pipeline.html?bk=${m.id}">View Post Sales <i data-lucide="arrow-right"></i></a></td></tr>`)
+        <td data-label="Progress">${progress(psProgress(m))}<small class="pc-meta">Agreement: ${m.agreement.status}${m.lastPay ? " · Last paid " + psLastPaid(m) : ""}</small></td><td data-label="Status">${statusChip(m)}<span class="pc-chv" aria-hidden="true"><i data-lucide="chevron-down"></i></span></td><td data-label="Next action">${nextCell(m)}</td><td data-label="Action"><a class="btn gold sm" href="ps-pipeline.html?bk=${m.id}">View Post Sales <i data-lucide="arrow-right"></i></a></td></tr>`)
         : html`<tr><td colspan="8"><div class="empty-sm">No bookings match.</div></td></tr>`}</tbody></table>${pager(L.length)}</div>`;
   }
   function customerList(C) {
     const pages = Math.max(1, Math.ceil(C.length / PER)); state.page = Math.min(state.page, pages);
     const rows = C.slice((state.page - 1) * PER, state.page * PER);
     return html`<div class="pc-cust">${rows.length ? rows.map((c) => { const open = state.open.has(c.key);
-      return html`<section class="card pc-c ${open ? "open" : ""}" data-ck="${c.key}"><div class="pc-ch"><div class="pc-who2">${avatar(c.name, 46)}<div><b>${c.name}</b><small>${c.mobile}</small><small>${c.email}</small></div></div>
+      return html`<section class="card pc-c ${open ? "open" : ""}" data-ck="${c.key}"><div class="pc-ch" data-hd="${c.key}"><div class="pc-who2">${avatar(c.name, 46)}<div><b>${c.name}</b><small>${c.mobile}</small><small class="pc-em">${c.email}</small><small class="pc-line">${c.bookings} booking${c.bookings > 1 ? "s" : ""} · Paid ${fmtMoney(c.paid)} of ${fmtMoney(c.value)}</small></div></div>
         <div class="pc-stats"><span><i data-lucide="briefcase"></i><small>Total Bookings</small><b>${c.bookings}</b></span><span><i data-lucide="file-check"></i><small>Agreement Signed</small><b>${c.signed}</b></span><span><i data-lucide="indian-rupee"></i><small>Total Demands</small><b>${fmtMoney(c.demanded)}</b></span><span><i data-lucide="wallet"></i><small>Total Paid</small><b>${fmtMoney(c.paid)}</b></span>
           <span class="pc-ring-w"><i class="ps-ring" style="--p:${c.progress}"><em>${c.progress}%</em></i><small>Overall Progress</small></span></div>
         <a class="btn gold" href="customer.html?id=${c.leadId}">View Customer <i data-lucide="arrow-right"></i></a><button type="button" class="icon-btn pc-tg" data-tg="${c.key}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} bookings of ${c.name}"><i data-lucide="${open ? "chevron-up" : "chevron-right"}"></i></button></div>
@@ -98,6 +98,10 @@
     page.querySelector("#pcAdd").onclick = () => psAddBooking(leads, bookings, async () => { if (await load()) draw(); });
     page.querySelectorAll("[data-sel]").forEach((c) => (c.onchange = () => { const id = Number(c.dataset.sel); c.checked ? state.sel.add(id) : state.sel.delete(id); draw(); }));
     const all = page.querySelector("#pcAll"); if (all) all.onchange = () => { const ids = L.slice((state.page - 1) * PER, state.page * PER).map((m) => m.id); ids.forEach((id) => (all.checked ? state.sel.add(id) : state.sel.delete(id))); draw(); };
+    const phone = () => matchMedia("(max-width:900px)").matches, skip = (e) => e.target.closest("a,button,input,label,select");
+    page.querySelectorAll(".pc-t tr[data-bk]").forEach((tr) => { const tog = () => { const id = Number(tr.dataset.bk), on = !state.rowOpen.has(id); on ? state.rowOpen.add(id) : state.rowOpen.delete(id); tr.classList.toggle("open", on); tr.setAttribute("aria-expanded", String(on)); };
+      tr.onclick = (e) => { if (phone() && !skip(e)) tog(); }; tr.onkeydown = (e) => { if (phone() && e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tog(); } }; });
+    page.querySelectorAll(".pc-ch[data-hd]").forEach((h) => (h.onclick = (e) => { if (!phone() || skip(e)) return; const key = h.dataset.hd; state.open.has(key) ? state.open.delete(key) : state.open.add(key); draw(); }));
     page.querySelectorAll("[data-tg]").forEach((b) => (b.onclick = () => { const key = b.dataset.tg; state.open.has(key) ? state.open.delete(key) : state.open.add(key); draw(); }));
     page.querySelector("#pcExport").onclick = () => {
       if (state.view === "customer") return psDownload("booked-customers.csv", [["Customer", "Phone", "Email", "Bookings", "Agreement signed", "Total demands", "Total paid", "Progress %"], ...C.map((c) => [c.name, c.mobile, c.email, c.bookings, c.signed, c.demanded, c.paid, c.progress])]);
