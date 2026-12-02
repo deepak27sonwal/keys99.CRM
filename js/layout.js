@@ -108,6 +108,9 @@ async function mountShell(active) {
   document.getElementById("userBtn").onclick = (e) => { e.stopPropagation(); openProfile(e.currentTarget, sess, me); };
   const gs = document.getElementById("globalSearch");
   if (active !== "leads") gs.onkeydown = (e) => { if (e.key === "Enter" && gs.value.trim()) location.href = "leads.html?q=" + encodeURIComponent(gs.value.trim()); };
+  // height of the sticky top bar, so every pinned search / filter bar (.fbar) sits right under it
+  const tbH = () => { const tb = document.querySelector(".topbar"); document.documentElement.style.setProperty("--tb-h", (tb ? Math.round(tb.getBoundingClientRect().height) : 56) + "px"); };
+  tbH(); window.addEventListener("resize", tbH);
   // the bell: loaded after the page shell so it never delays the page
   const ns = document.createElement("script"); ns.src = "js/notify.js"; ns.onload = () => window.Notify && Notify.init(sess); document.head.appendChild(ns);
   const ac = document.createElement("script"); ac.src = "js/activity.js"; ac.onload = () => window.Activity && Activity.init(); document.head.appendChild(ac);

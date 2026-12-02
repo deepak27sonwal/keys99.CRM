@@ -77,11 +77,11 @@
     const tops = [...projMap].map(([n, p]) => [n, pct(p.b, p.t), p.t]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, 5), topMax = Math.max(1, ...tops.map((t) => t[1]));
     const nSel = state.sel.size, dis = nSel ? raw("") : raw("disabled");
     render(page, html`
-      <div class="page-head"><div><h1>Sales Pipeline</h1><p class="sub">Track your leads across the entire sales journey, drag and drop to update stages.</p></div>
-        <div class="btns pl-tools"><label class="pl-for">Pipeline for:<select class="select" id="ptype"><option value="">All types</option>${types.map((t) => html`<option ${t === state.type ? raw("selected") : raw("")}>${t}</option>`)}</select></label>
+      <div class="page-head pl-head"><div><h1>Sales Pipeline</h1><p class="sub">Track your leads across the entire sales journey, drag and drop to update stages.</p></div>
+        <div class="btns pl-tools fbar"><div class="frow"><label class="pl-for">Pipeline for:<select class="select" id="ptype"><option value="">All types</option>${types.map((t) => html`<option ${t === state.type ? raw("selected") : raw("")}>${t}</option>`)}</select></label>
           <select class="select" id="prange" aria-label="Period">${Object.entries(RANGES).map(([k, v]) => html`<option value="${k}" ${k === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select>
           <div class="seg-toggle" role="group" aria-label="View"><button data-view="kanban" class="${state.view === "kanban" ? "on" : ""}" aria-pressed="${state.view === "kanban"}"><i data-lucide="layout-dashboard"></i>Kanban</button><button data-view="list" class="${state.view === "list" ? "on" : ""}" aria-pressed="${state.view === "list"}"><i data-lucide="list"></i>List</button></div>
-          <button class="btn gold" id="padd"><i data-lucide="plus"></i>Add Lead</button></div></div>
+          <button class="btn gold" id="padd"><i data-lucide="plus"></i>Add Lead</button></div></div></div>
       <div class="kpis k6 pl-kpis">${kpis.map(kpiCard)}</div>
       ${state.view === "kanban" ? board(L) : list(L)}
       <div class="pl-bottom">

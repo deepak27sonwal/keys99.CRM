@@ -197,11 +197,11 @@ async function mountPropertyPage(kind) {
         <div class="btns"><button class="btn gold" id="ppReg"><i data-lucide="plus"></i>Add ${NOUN}</button><button class="btn outline" id="ppNew"><i data-lucide="user-plus"></i>Add Lead</button></div></div>
       ${state.regErr ? html`<div class="ban pend"><i data-lucide="alert-triangle"></i><div><b>Could not load the saved ${KEY}</b>${state.regErr}</div></div>` : raw("")}
       <div class="kpis k6">${kpis.map(kpiCard)}</div>
-      <div class="filters pp-tools"><label class="pp-search"><i data-lucide="search"></i><input id="ppq" type="search" placeholder="Search ${KEY}, ${isProj ? "developers" : "projects"}, locations…" value="${state.q}" aria-label="Search"></label>
+      <div class="filters pp-tools fbar"><label class="pp-search fb-s"><i data-lucide="search"></i><input id="ppq" type="search" placeholder="Search ${KEY}, ${isProj ? "developers" : "projects"}, locations…" value="${state.q}" aria-label="Search"></label><div class="frow">
         ${isProj ? sel("developer", "Developer", opts("developer")) : raw("")}${sel("location", "Location", opts("location"))}
         <select class="select" id="ppr" aria-label="Period">${Object.entries(RANGES).map(([k, v]) => html`<option value="${k}" ${k === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select>
         <select class="select" id="pps" aria-label="Sort">${Object.entries(SORTS).map(([k, v]) => html`<option value="${k}" ${k === state.sort ? raw("selected") : raw("")}>${v}</option>`)}</select>
-        <div class="seg-toggle" role="group" aria-label="View"><button data-view="cards" class="${state.view === "cards" ? "on" : ""}" aria-pressed="${state.view === "cards"}"><i data-lucide="layout-grid"></i>Cards</button><button data-view="table" class="${state.view === "table" ? "on" : ""}" aria-pressed="${state.view === "table"}"><i data-lucide="list"></i>Table</button></div></div>
+        <div class="seg-toggle" role="group" aria-label="View"><button data-view="cards" class="${state.view === "cards" ? "on" : ""}" aria-pressed="${state.view === "cards"}"><i data-lucide="layout-grid"></i>Cards</button><button data-view="table" class="${state.view === "table" ? "on" : ""}" aria-pressed="${state.view === "table"}"><i data-lucide="list"></i>Table</button></div></div></div>
       <p class="pp-count" aria-live="polite">Showing ${list.length} of ${all.length} ${KEY}</p>
       ${!list.length ? html`<div class="card empty">${all.length ? "Nothing matches your search or filters." : "No " + KEY + " yet. Use “Add " + NOUN + "” above, or add a lead with a " + NOUN.toLowerCase() + " name and it will appear here."}</div>`
         : state.view === "cards" ? html`<div class="pp-grid">${list.map(card)}</div>`
