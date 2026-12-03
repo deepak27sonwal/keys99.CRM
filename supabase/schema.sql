@@ -1296,6 +1296,27 @@ drop trigger if exists enquiries_log_stage_change on public.enquiries;
 create trigger enquiries_log_stage_change before update of status on public.enquiries
   for each row execute function public.log_stage_change();
 
+-- Booked leads are locked for employees and managers: from Booking Done only Booking Cancelled or Post Sale; from Post Sale only Booking Cancelled. Admins and server calls (no login) are exempt.
+-- Named so it runs before enquiries_log_stage_change (alphabetical order).
+create or replace function public.lock_booked_stage() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if new.status is distinct from old.status and old.status in ('Booking Done', 'Post Sale') then
+    if new.status = 'Booking Cancelled'
+       or (old.status = 'Booking Done' and new.status = 'Post Sale')
+       or auth.uid() is null
+       or public.is_admin() then
+      return new;
+    end if;
+    raise exception 'A booked lead can only be cancelled or moved to Post Sale. Ask an admin to change it.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+revoke all on function public.lock_booked_stage() from public, anon, authenticated;
+drop trigger if exists enquiries_lock_booked_stage on public.enquiries;
+create trigger enquiries_lock_booked_stage before update of status on public.enquiries
+  for each row execute function public.lock_booked_stage();
+
 -- ===== Reporting managers: "Reports to" on team members; a manager sees and works the leads of everyone below them =====
 alter table public.team_members add column if not exists reports_to bigint references public.team_members(id) on delete set null;
 alter table public.team_members drop constraint if exists team_members_reports_to_not_self;

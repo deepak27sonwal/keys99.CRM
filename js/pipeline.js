@@ -127,6 +127,7 @@
   // Move one lead to another stage: the card moves at once; if the database refuses, it goes back and says why.
   async function moveTo(l, status) {
     if (!l || l.status === status) return;
+    if (!canMoveStage(l, status)) return toast(LOCK_MSG);       // booked leads: only cancel or Post Sale (admins can still correct them)
     if (status === "Spam") return openSpam(l, async () => { await refresh(); keepVisible(l.dbId, "Spam"); });
     if (needsBookingDetails(l.status, status)) return openBooking(l, async () => { await refresh(); keepVisible(l.dbId, status); });     // flat and deal details first; the card moves only once they are saved
     if (status === "Booking Cancelled") return openCancelBooking(l, async () => { await refresh(); keepVisible(l.dbId, status); });
@@ -139,8 +140,8 @@
   function leadMenu(btn, l) {
     popMenu(btn, [["Open profile", "user", () => (location.href = "customer.html?id=" + encodeURIComponent(l.id))], ["Activity history", "history", () => openHistory(l)], ["Edit lead", "pencil", () => openEditLead(l, refresh)],
       ["Add note", "sticky-note", () => openNote(l, refresh)], ["Transfer to…", "send", () => openTransfer(l, refresh)], ["Add follow-up", "calendar-plus", () => openFollowUp(l, refresh)],
-      ["Move to…", "repeat", () => openModal("Move " + l.name, html`<div class="form">${selectField("Stage", "status", COLS, l.status, "full")}</div>`, async (f) => { await moveTo(l, f.status); }, "Move")],
-      ["Mark as spam", "ban", () => openSpam(l, refresh), true]]);
+      ["Move to…", "repeat", () => openModal("Move " + l.name, html`<div class="form">${selectField("Stage", "status", stageChoices(l, COLS), l.status, "full")}</div>`, async (f) => { await moveTo(l, f.status); }, "Move")],
+      ...(canMoveStage(l, "Spam") ? [["Mark as spam", "ban", () => openSpam(l, refresh), true]] : [])]);
   }
   const chosen = () => [...state.sel].map(byId).filter(Boolean);
   async function each(list, fn, msg) {
@@ -167,12 +168,12 @@
     });
     page.querySelectorAll("tr.lead-row").forEach((r) => (r.onclick = (e) => { if (!e.target.closest("a,button")) location.href = "customer.html?id=L-" + r.dataset.id; }));
     page.querySelector("#pselect").onclick = () => { state.select = !state.select; if (!state.select) state.sel.clear(); if (state.view !== "kanban") state.view = "kanban"; draw(); };
-    page.querySelector("#bStage").onclick = () => { openModal("Update stage for " + chosen().length + " leads", html`<div class="form">${selectField("New stage", "status", STATUSES.filter((s) => s !== "Spam" && s !== "Booking Done"), "", "full")}${reasonField()}<p class="full muted" style="font-size:12px">To move leads to Booking Done, open each one (drag it or use Move to…): the flat and deal details are needed for every booking.</p></div>`, async (f) => each(chosen(), (l) => Data.updateLead(l.dbId, { status: f.status, ...(needsReason(f.status) ? { lostReason: f.reason } : needsReason(l.status) ? { lostReason: "" } : {}) }), "Stage updated"), "Update");
+    page.querySelector("#bStage").onclick = () => { openModal("Update stage for " + chosen().length + " leads", html`<div class="form">${selectField("New stage", "status", STATUSES.filter((s) => s !== "Spam" && s !== "Booking Done"), "", "full")}${reasonField()}<p class="full muted" style="font-size:12px">To move leads to Booking Done, open each one (drag it or use Move to…): the flat and deal details are needed for every booking.</p></div>`, async (f) => { const all = chosen(), ok = all.filter((l) => canMoveStage(l, f.status)), skipped = all.length - ok.length; await each(ok, (l) => Data.updateLead(l.dbId, { status: f.status, ...(needsReason(f.status) ? { lostReason: f.reason } : needsReason(l.status) ? { lostReason: "" } : {}) }), skipped ? `Stage updated for ${ok.length}; ${skipped} booked lead${skipped > 1 ? "s were" : " was"} left as they are (booked leads can only be cancelled or moved to Post Sale)` : "Stage updated"); }, "Update");
       wireReason(document.querySelector(".overlay.open .modal") || document, ""); };
     page.querySelector("#bTransfer").onclick = () => openTransfer(chosen(), async () => { state.sel.clear(); await refresh(); });
     const bA = page.querySelector("#bAgent"); if (bA) bA.onclick = () => { const names = memberNames(); if (!names.length) return toast("Add a team member first (Agents & Teams)"); openModal("Assign " + chosen().length + " leads", html`<div class="form">${selectField("Agent", "agent", names, "", "full")}</div>`, async (f) => { const fresh = await Data.getTeam().catch(() => state.team);   /* read the email now: it may have been changed since this page loaded */ const picked = state.team.find((m) => m.name === f.agent), who = (picked && fresh.find((m) => m.id === picked.id)) || fresh.find((m) => m.name === f.agent) || {}; /* by id, so a rename since page load is followed */ return each(chosen(), (l) => Data.updateLead(l.dbId, { agent: who.name || f.agent, agentEmail: who.email || null }), "Leads assigned"); }, "Assign"); };
     page.querySelector("#bFollow").onclick = () => openModal("Add follow-up for " + chosen().length + " leads", html`<div class="form">${field("Date & time *", "follow_up", "", "datetime-local", "required", "full")}<label class="full">Note (optional)<textarea name="note" rows="2"></textarea></label></div>`, async (f) => each(chosen(), (l) => Data.scheduleFollowUp(l, fromLocalInput(f.follow_up), (f.note || "").trim()), "Follow-ups scheduled"), "Schedule");
-    const lose = (title, reasons) => () => openModal(title, html`<div class="form">${selectField("Reason", "reason", reasons, "", "full")}</div>`, async (f) => each(chosen(), (l) => Data.updateLead(l.dbId, { status: "Spam", lostReason: f.reason }), "Updated"), "Confirm");
+    const lose = (title, reasons) => () => openModal(title, html`<div class="form">${selectField("Reason", "reason", reasons, "", "full")}</div>`, async (f) => { const all = chosen(), ok = all.filter((l) => canMoveStage(l, "Spam")), skipped = all.length - ok.length; await each(ok, (l) => Data.updateLead(l.dbId, { status: "Spam", lostReason: f.reason }), skipped ? `Updated ${ok.length}; ${skipped} booked lead${skipped > 1 ? "s were" : " was"} left as they are` : "Updated"); }, "Confirm");
     page.querySelector("#bLost").onclick = lose("Mark " + chosen().length + " leads as lost", ["Budget mismatch", "Purchased elsewhere", "Not interested", "Not responding", "Other"]);
     page.querySelector("#bSpam").onclick = lose("Mark " + chosen().length + " leads as spam", ["Spam / fake enquiry", "Wrong number", "Duplicate", "Other"]);
   }
@@ -183,7 +184,9 @@
   function dndPlace(s) {
     s.ghost.style.transform = `translate(${s.lastX - s.ox}px, ${s.lastY - s.oy}px) rotate(1.5deg)`;
     const col = colAt(s.lastX, s.lastY); s.col = col;
-    page.querySelectorAll(".kb-body.over").forEach((b) => { if (!col || b.parentElement !== col) b.classList.remove("over"); });
+    page.querySelectorAll(".kb-body.over").forEach((b) => { if (!col || b.parentElement !== col) { b.classList.remove("over"); b.classList.remove("no-drop"); } });
+    const lead = byId(s.id), bad = col && lead && !canMoveStage(lead, col.dataset.col);
+    if (col) col.querySelector(".kb-body").classList.toggle("no-drop", !!bad);
     if (col) col.querySelector(".kb-body").classList.add("over");
   }
   function dndLoop() {
