@@ -9,6 +9,12 @@ const STAGE_REASONS = {   // stages that need a reason wherever the status is ch
   "Booking Cancelled": ["Customer changed mind", "Loan not approved", "Budget issue", "Bought elsewhere", "Documentation issue", "Other"] };
 const needsReason = (status) => Object.prototype.hasOwnProperty.call(STAGE_REASONS, status);
 const BOOKED = ["Booking Done", "Post Sale"];                       // counted as bookings / conversions
+// A booked lead is locked for employees and managers (the database enforces it too): from Booking Done only Booking Cancelled or Post Sale, from Post Sale only Booking Cancelled. Admins can still correct mistakes.
+const BOOKED_MOVES = { "Booking Done": ["Booking Cancelled", "Post Sale"], "Post Sale": ["Booking Cancelled"] };
+const LOCK_MSG = "A booked lead can only be cancelled or moved to Post Sale. Ask an admin to change it.";
+const isStageLocked = (lead) => !!(window.ME && window.ME.role === "employee") && BOOKED.includes(lead.status);
+const canMoveStage = (lead, to) => !isStageLocked(lead) || to === lead.status || (BOOKED_MOVES[lead.status] || []).includes(to);
+const stageChoices = (lead, list = STATUSES) => (isStageLocked(lead) ? list.filter((s) => s === lead.status || canMoveStage(lead, s)) : list);
 
 // Suggestions while typing: a list under a text box that narrows as you type (matches anywhere in the name, starts-with first),
 // moves with the arrow keys, picks with Enter / Tab-free click, and closes with Escape. `getItems()` is read on every keystroke.
@@ -331,7 +337,7 @@ async function openEditLead(lead, done) {
         ${cur && (!match || match.status !== "Active") ? html`<option value="${cur}" selected>${cur} (${match ? "inactive" : "not on team"})</option>` : raw("")}</select></label>`
     : field("Assigned agent", "agent", cur);
   openModal("Edit " + lead.name, html`<div class="form">
-    ${selectField("Status", "status", STATUSES, lead.status)}${reasonField()}${field("Next follow-up", "follow_up", toLocalInput(lead.followUpTs), "datetime-local")}
+    ${selectField("Status", "status", stageChoices(lead), lead.status)}${isStageLocked(lead) ? html`<p class="full muted" style="font-size:12px;margin:-4px 0 0">Booked leads can only be cancelled or moved to Post Sale.</p>` : raw("")}${reasonField()}${field("Next follow-up", "follow_up", toLocalInput(lead.followUpTs), "datetime-local")}
     ${agentField}${selectField("Priority", "priority", ["", "A (High Priority)", "B (Medium)", "C (Low)"], lead.priority)}
     ${field("Budget", "budget", lead.budget)}${locPicker(m, { city: at.city, locality: at.locality, fallback: field("Location", "location", lead.location) })}
     ${configPicker({ type: lead.propertyType, value: lead.bhk })}
@@ -499,7 +505,8 @@ async function applyVisitOutcome(visit, lead, outcome, remarks, done) {
   const patch = { outcome, remarks: (remarks || "").trim() || null, ...(await Data.logVisit(visit, "Outcome saved: " + outcome, "note")) };
   if (outcome !== "No Response") Object.assign(patch, await Data.visitStatusPatch({ ...visit, timeline: patch.timeline }, "Completed"));
   await Data.updateSiteVisit(visit.id, patch);
-  if (outcome === "Interested") await Data.updateLead(lead.dbId, { status: "On Negotiations" });
+  if (isStageLocked(lead)) { /* a booked lead keeps its stage; the outcome is saved on the visit */ }
+  else if (outcome === "Interested") await Data.updateLead(lead.dbId, { status: "On Negotiations" });
   else if (outcome === "Not Interested") await Data.updateLead(lead.dbId, { status: "Spam", lostReason: "Not interested" });
   else if (outcome !== "No Response" && stageAfterVisit(visit.kind, lead.status)) await Data.updateLead(lead.dbId, { status: stageAfterVisit(visit.kind, lead.status) });
   toast("Outcome saved");

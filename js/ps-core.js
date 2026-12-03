@@ -25,7 +25,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const byLead = new Map(leads.map((l) => [l.dbId, l])), by = (rows) => { const m = new Map(); (rows || []).forEach((x) => { (m.get(x.booking_id) || m.set(x.booking_id, []).get(x.booking_id)).push(x); }); return m; };
   const ps = new Map((raw.ps || []).map((x) => [x.booking_id, x])), dm = by(raw.d), pm = by(raw.p), rm = by(raw.r);
   const real = bookings.map((b) => {
-    const lead = byLead.get(b.enquiry_id); if (!lead || lead.status === "Booking Cancelled") return null;
+    const lead = byLead.get(b.enquiry_id); if (!lead || !(typeof BOOKED !== "undefined" ? BOOKED : ["Booking Done", "Post Sale"]).includes(lead.status)) return null;     // only leads that are booked right now (cancelled leads and leads moved back are not Post Sales)
     const a = ps.get(b.id) || {}, pays = pm.get(b.id) || [], recs = rm.get(b.id) || [];
     const demands = (dm.get(b.id) || []).map((d) => { const paid = pays.filter((p) => p.demand_id === d.id).reduce((t, p) => t + psNum(p.amount), 0); return { ...d, amount: psNum(d.amount), due: psDate(d.due_date), paid, balance: Math.max(0, psNum(d.amount) - paid) }; })
       .sort((x, y) => (x.due ? +x.due : 9e15) - (y.due ? +y.due : 9e15) || x.id - y.id);

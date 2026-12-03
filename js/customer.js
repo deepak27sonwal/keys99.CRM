@@ -48,7 +48,7 @@
         <section class="card p">${title("target", "Requirement & Preferences", html`<button class="icon-btn" id="editBtn2" aria-label="Edit"><i data-lucide="pencil" class="muted" style="width:15px"></i></button>`)}
           ${kv([["Requirement", lead.requirement], ["Property Type", lead.propertyType], ["Preferred Location", lead.location], ["Budget Range", lead.budget], ["Preferred BHK", lead.bhk], ["Project", lead.project], ["Developer", lead.developer]])}</section>
         <section class="card p">${title("zap", "Current Status & Next Action")}<dl class="kv2" style="grid-template-columns:110px 1fr;align-items:center">
-          <dt>Lead Status</dt><dd><select class="select" id="statusSel" style="width:100%">${STATUSES.map((s) => html`<option ${s === lead.status ? raw("selected") : raw("")}>${s}</option>`)}</select></dd>
+          <dt>Lead Status</dt><dd><select class="select" id="statusSel" style="width:100%" ${isStageLocked(lead) ? raw('title="Booked leads can only be cancelled or moved to Post Sale"') : raw("")}>${stageChoices(lead).map((s) => html`<option ${s === lead.status ? raw("selected") : raw("")}>${s}</option>`)}</select></dd>
           <dt>Next Follow-up</dt><dd class="row"><i data-lucide="calendar" style="width:14px"></i>${lead.followUpTs ? lead.followUp : "Not scheduled"}<button class="icon-btn" id="followBtn" aria-label="Schedule follow-up" style="margin-left:auto"><i data-lucide="pencil" class="muted" style="width:13px"></i></button></dd>
           ${lead.status === "Spam" ? html`<dt>Spam reason</dt><dd>${lead.lostReason || "—"}</dd>` : raw("")}</dl></section>
         <section class="card p">${dealCard}</section>
@@ -88,7 +88,7 @@
     on("#transferBtn", () => openTransfer(lead, async (n) => { if (window.ME && window.ME.role === "employee" && n) location.href = "leads.html"; else await done(); }));
     on("#editBtn", () => openEditLead(lead, done)); on("#editBtn2", () => openEditLead(lead, done)); on("#followBtn", () => openFollowUp(lead, done));
     on("#dealBtn", () => openBooking(lead, done)); on("#visitBtn", () => openSiteVisit(lead, done)); on("#visitBtn2", () => openSiteVisit(lead, done)); on("#noteBtn2", () => openNote(lead, done));
-    on("#keep", () => toast("Lead stays active")); on("#spam", () => openSpam(lead, done));
+    on("#keep", () => toast("Lead stays active")); on("#spam", () => (canMoveStage(lead, "Spam") ? openSpam(lead, done) : toast(LOCK_MSG)));
     on("#reopen", async () => { if (lead.status !== "Spam") return toast("Lead is already active"); await Data.updateLead(lead.dbId, { status: "New Leads", lostReason: "" }); toast("Lead reopened"); done(); });
     const ss = page.querySelector("#statusSel");
     if (ss) ss.onchange = async () => {
