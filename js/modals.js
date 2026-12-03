@@ -421,7 +421,9 @@ async function openBooking(lead, done) {
         closing_manager_name: f.closing_manager_name || null, closing_manager_mobile: f.closing_manager_mobile || null };
       if (old) await Data.updateBooking(old.id, row); else await Data.addBooking({ enquiry_id: lead.dbId, ...row });
       const changedProject = !!String(f.project || "").trim() && !sameRegisteredProject(props.projects, lead.project, f.project);
-      await Data.updateLead(lead.dbId, { status: "Booking Done", ...(needsReason(lead.status) ? { lostReason: "" } : {}), ...(changedProject ? { project: f.project, ...(f.developer ? { developer: f.developer } : {}) } : {}) });
+      const stay = BOOKED.includes(lead.status);     // a lead already in Booking Done / Post Sale keeps its stage when its booking details are edited
+      const lp = { ...(stay ? {} : { status: "Booking Done" }), ...(!stay && needsReason(lead.status) ? { lostReason: "" } : {}), ...(changedProject ? { project: f.project, ...(f.developer ? { developer: f.developer } : {}) } : {}) };
+      if (Object.keys(lp).length) await Data.updateLead(lead.dbId, lp);
       if (changedProject) { try { await Data.addActivity(lead, "Project", "Project changed from " + (lead.project || "(none)") + " to " + f.project + " at booking"); } catch { /* the booking itself is saved */ } }
       try { await Data.addActivity(lead, "Booking", "Booking details: " + f.project + " · " + config + " · " + (f.wing_no ? "Wing " + f.wing_no + ", " : "") + "Flat " + f.flat_no + " · ₹" + value.toLocaleString("en-IN")); } catch { /* the booking itself is saved */ }
       toast("Booking recorded"); done && done();
