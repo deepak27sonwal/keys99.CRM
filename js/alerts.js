@@ -19,7 +19,7 @@ window.Alerts = (function () {
       const block = (title, arr, cls) => arr.length ? html`<h5 class="${cls}">${title} (${arr.length})</h5><ul class="nf-al">${arr.slice(0, SHOW).map((x) => cfg.row(x, P))}</ul>${arr.length > SHOW ? html`<a class="nf-more" href="tasks.html">View all ${arr.length}</a>` : raw("")}` : raw("");
       panel.innerHTML = html`<div class="nf-h"><b><i data-lucide="${cfg.icon}"></i> ${cfg.label}</b><span class="nf-sp"></span><a class="btn sm" href="tasks.html">Open all</a></div>
         <section class="nf-attn ${list.length ? "" : "ok"}" aria-label="${cfg.label}">
-          ${P.items === null ? html`<small class="muted">Loading…</small>` : list.length ? html`${block("Overdue", over, "al-over")}${block("Due later today", later, "")}` : html`<b><i data-lucide="circle-check"></i> ${cfg.empty}</b>`}</section>
+          ${P.items === null ? skelRows(3) : list.length ? html`${block("Overdue", over, "al-over")}${block("Due later today", later, "")}` : html`<b><i data-lucide="circle-check"></i> ${cfg.empty}</b>`}</section>
         <div class="nf-f"><a href="tasks.html">Open Tasks &amp; Follow-ups</a></div>`.__raw;
       if (window.lucide) lucide.createIcons(); cfg.wire && cfg.wire(panel, P, load);
     }

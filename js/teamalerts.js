@@ -21,7 +21,7 @@ window.TeamAlerts = (function () {
 
   function body() {
     const d = state.data;
-    if (!d) return html`<section class="nf-attn"><small class="muted">Loading…</small></section>`;
+    if (!d) return html`<section class="nf-attn">${skelRows(2)}</section>`;
     const c = d.counts || {}, any = badgeN() + (on("visits") ? c.visits_today || 0 : 0) + (on("milestones") ? c.milestones || 0 : 0);
     const summary = on("summary") ? html`<div class="ta-sum" aria-label="Team today"><span><b>${c.new_today || 0}</b> new today</span><span><b>${c.visits_today || 0}</b> visits today</span><span class="${(c.followups || 0) ? "warn" : ""}"><b>${c.followups || 0}</b> overdue follow-ups</span><span class="${(c.inactive || 0) ? "warn" : ""}"><b>${c.inactive || 0}</b> not active yet</span></div>` : raw("");
     const parts = [

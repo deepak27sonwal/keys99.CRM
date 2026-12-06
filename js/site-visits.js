@@ -116,7 +116,7 @@
           <button class="more sv-viewall" id="viewAll" type="button">View All<i data-lucide="arrow-right"></i></button>` : html`<div class="empty-sm">No upcoming site visits.</div>`)
       : html`<p class="sv-dayhead">${fmtLongDay(state.day)}</p>${dl.length ? html`<div class="vlist">${dl.map(visitCard)}</div>` : html`<div class="empty-sm">No site visits on this day. <button class="auth-link" id="scheduleDay">Schedule one</button></div>`}`;
     return html`<section class="card p sv-day"><div class="sv-tabs" role="tablist" aria-label="Site visit lists">${tabs.map(([k, ic, l, n]) => html`<button type="button" role="tab" id="svTab-${k}" data-tab="${k}" aria-selected="${state.tab === k ? "true" : "false"}" aria-controls="svPanel" tabindex="${state.tab === k ? "0" : "-1"}" class="${state.tab === k ? "on" : ""}"><i data-lucide="${ic}"></i>${l}<span class="sv-n">${n}</span></button>`)}</div>
-      <div id="svPanel" role="tabpanel" aria-labelledby="svTab-${state.tab}">${body}</div></section>`;
+      <div id="svPanel" data-fx role="tabpanel" aria-labelledby="svTab-${state.tab}">${body}</div></section>`;
   }
 
   // ---------- page ----------
@@ -133,12 +133,13 @@
       <div class="kpis k6" aria-label="Site visits, ${periodName()}">${stat("Total Visits", t, "calendar-check", "", true)}${stat("Upcoming", up, "hourglass")}${stat("In Progress", prog, "car")}${stat("Completed", c, "circle-check", "ic-green")}${stat("Cancelled", x, "circle-x", "ic-red")}${stat(`Converted to Booking${t ? " (" + ((cv / t) * 100).toFixed(1) + "%)" : ""}`, cv, "handshake")}</div>
       <div class="sv-grid">
         <section class="card p sv-cal"><div class="seg wide">${[["calendar", "calendar-days", "Calendar View"], ["list", "list", "List View"], ["team", "users", "Team View"]].map(([k, ic, l]) => html`<button data-view="${k}" class="${state.view === k ? "on" : ""}"><i data-lucide="${ic}"></i>${l}</button>`)}</div>
-          ${state.view === "calendar" ? calendar() : state.view === "list" ? listView() : teamView()}</section>
+          <div data-fx>${state.view === "calendar" ? calendar() : state.view === "list" ? listView() : teamView()}</div></section>
         ${listCard(dl)}
         ${mobile() ? raw("") : details()}</div>
-      ${mobile() && state.pop && sel() ? html`<div class="sv-pop" id="svPop"><div class="sv-pop-box" role="dialog" aria-modal="true" aria-label="Site visit details"><button type="button" class="icon-btn sv-pop-x" id="svPopX" aria-label="Close details"><i data-lucide="x"></i></button>${details()}</div></div>` : raw("")}`);
+      ${mobile() && state.pop && sel() ? html`<div class="sv-pop ${state.popAnim ? "fx-open" : ""}" id="svPop"><div class="sv-pop-box" role="dialog" aria-modal="true" aria-label="Site visit details"><button type="button" class="icon-btn sv-pop-x" id="svPopX" aria-label="Close details"><i data-lucide="x"></i></button>${details()}</div></div>` : raw("")}`);
     document.body.style.overflow = mobile() && state.pop && sel() ? "hidden" : "";
     if (keep !== null) { const i = document.getElementById("listQ"); if (i) { i.focus(); i.setSelectionRange(keep, keep); } }
+    state.popAnim = false;
     bind();
   }
 
@@ -196,7 +197,7 @@
       state.day = startOfDay(state.day); draw();
     }));
     $$("[data-day]").forEach((b) => (b.onclick = () => { const [y, m, d] = b.dataset.day.split("-").map(Number); state.day = new Date(y, m - 1, d); state.selId = null; state.pop = false; state.tab = "day"; draw(); }));
-    $$("[data-vid]").forEach((el) => { const go = (e) => { if (e.target.closest("[data-menu]")) return; const v = V.find((x) => x.id === Number(el.dataset.vid)); if (!v) return; state.selId = v.id; state.day = startOfDay(v.start); state.pop = mobile(); state.popFrom = v.id; state.focusPop = state.pop; draw(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(e); } }; });
+    $$("[data-vid]").forEach((el) => { const go = (e) => { if (e.target.closest("[data-menu]")) return; const v = V.find((x) => x.id === Number(el.dataset.vid)); if (!v) return; state.selId = v.id; state.day = startOfDay(v.start); state.pop = mobile(); state.popAnim = state.pop; state.popFrom = v.id; state.focusPop = state.pop; draw(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(e); } }; });
     $$("[data-menu]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu(b, V.find((x) => x.id === Number(b.dataset.menu))); }));
     const lq = $("#listQ"); if (lq) lq.oninput = () => { state.q = lq.value; draw(); };
     const ls = $("#listStatus"); if (ls) ls.onchange = () => { state.status = ls.value; draw(); };

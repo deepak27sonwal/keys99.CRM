@@ -1932,3 +1932,43 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .sv-viewall [data-lucide]{width:16px;height:16px}
 .sv-cal{min-width:0}.sv-cal .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}   /* on phones the visits table scrolls inside its card instead of stretching the page */
 .sv-det>.ch{flex-wrap:wrap;row-gap:8px}.sv-det>.ch h3{white-space:nowrap}.sv-det>.ch .row{flex-wrap:wrap}
+
+/* ======== motion layer (js/motion.js) ======== */
+:root{--ease:cubic-bezier(.2,.7,.2,1);--dur-1:.12s;--dur-2:.2s;--dur-3:.32s}
+/* press and hover feedback */
+.btn,.icon-btn,.pill,.act,.seg button,.sv-tabs button,.cal-cell,.vcard,.kb-card,.kpi,.up-list li,.pp-card{transition:transform var(--dur-1) var(--ease),box-shadow var(--dur-2) var(--ease),background-color var(--dur-2) var(--ease),border-color var(--dur-2) var(--ease),color var(--dur-2) var(--ease),opacity var(--dur-2) var(--ease)}
+.btn:not(:disabled):hover,.pill:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(15,23,42,.12)}
+.btn:not(:disabled):active,.pill:active,.act:active,.seg button:active,.sv-tabs button:active{transform:scale(.97);box-shadow:none}
+.icon-btn:not(:disabled):active{transform:scale(.9)}
+.kpi:hover,.vcard:hover,.up-list li:hover,.pp-card:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(15,23,42,.1)}
+.kb-card:not(.drag):hover{transform:translateY(-1px)}
+.leads-t tbody tr,.mini-t tbody tr{transition:background-color var(--dur-2) var(--ease)}
+:where(a,button,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--brand-500,#17998a);outline-offset:2px}
+/* things that open */
+@keyframes ovIn{from{opacity:0}to{opacity:1}}
+@keyframes modalIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes sheetIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes fxIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes skel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.overlay.open{animation:ovIn var(--dur-2) var(--ease)}
+.overlay.open .modal{animation:modalIn var(--dur-3) var(--ease)}
+.menu-pop,.dd-pop{animation:popIn var(--dur-2) var(--ease);transform-origin:top center}
+.toast{animation:toastIn var(--dur-3) var(--ease)}
+.sv-pop.fx-open{animation:ovIn var(--dur-2) var(--ease)}.sv-pop.fx-open .sv-pop-box{animation:sheetIn var(--dur-3) var(--ease)}
+.fx-in{animation:fxIn var(--dur-3) var(--ease)}
+/* skeleton loaders */
+.skel{display:block;border-radius:8px;background:linear-gradient(90deg,var(--b-f1f5f9) 25%,var(--b-e2e8f0) 37%,var(--b-f1f5f9) 63%);background-size:400% 100%;animation:skel 1.4s ease-in-out infinite}
+.skel-rows{display:grid;gap:10px;padding:4px 0}
+.skel-page{display:grid;gap:18px}.skel-head{display:grid;gap:10px}
+.skel-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.skel-kpi{display:flex;align-items:center;gap:12px;padding:16px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.skel-kpi>div{display:grid;gap:8px}
+.skel-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px}
+.skel-card{display:grid;gap:12px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--card);align-content:start}
+@media(max-width:900px){.skel-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.skel-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){
+  .skel{animation:none}.overlay.open,.overlay.open .modal,.menu-pop,.dd-pop,.toast,.sv-pop.fx-open,.sv-pop.fx-open .sv-pop-box,.fx-in{animation:none}
+  .btn,.icon-btn,.pill,.act,.seg button,.sv-tabs button,.cal-cell,.vcard,.kb-card,.kpi,.up-list li,.pp-card{transition:none}
+  .btn:hover,.pill:hover,.kpi:hover,.vcard:hover,.up-list li:hover,.pp-card:hover,.kb-card:hover{transform:none}
+}
