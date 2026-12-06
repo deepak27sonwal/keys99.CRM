@@ -72,8 +72,10 @@ function fieldError(el, form) {
   if (el.dataset.money !== undefined) {     // an amount typed with commas: check the plain number
     val = val.replace(/,/g, ""); if (!val) return el.dataset.req === "1" ? "Enter " + label.toLowerCase() : "";
     const min = el.dataset.min === undefined ? 0 : Number(el.dataset.min), st = Number(el.dataset.step || 0);
-    if (!/^\d+(\.\d{1,2})?$/.test(val)) return /^\d+\.\d{3,}$/.test(val) ? "Use at most 2 decimal places" : "Enter a valid amount, e.g. 25,50,000";
-    if (st === 1 && val.includes(".")) return "Enter a whole number";
+    if (/^-/.test(val)) return "Amount can't be negative";
+    if (!/^\d+(\.\d*)?$/.test(val) || val.endsWith(".")) return "Enter a valid amount, e.g. 25,50,000";
+    if (/\.\d{3,}$/.test(val)) return "Use at most 2 decimal places";
+    if (st === 1 && val.includes(".") && changed) return "Enter a whole number";     // an older saved amount with paise must not block other edits
     if (st > 1 && changed && Math.abs(Number(val) / st - Math.round(Number(val) / st)) > 1e-6) return "Use a multiple of " + st;
     if (inWords(val) === "Amount is too large") return "Amount is too large";
     if (Number(val) < min) return name === "booking_value" ? "Booking value must be more than 0" : "Amount must be at least " + min;
@@ -151,7 +153,7 @@ const field = (label, name, value = "", type = "text", attrs = "", cls = "") =>
   html`<label class="${cls}">${label}<input name="${name}" type="${type}" value="${value}" ${raw(attrs)}></label>`;
 // An amount typed in digits: Indian commas as you type, and the amount in words underneath. attrs may carry min / step (as data-min / data-step); the saved value is the plain number.
 const moneyField = (label, name, value = "", { min = 0, step = 0, required = false, placeholder = "", cls = "" } = {}) =>
-  html`<label class="${cls}">${label}<input name="${name}" type="text" inputmode="decimal" autocomplete="off" data-money data-min="${min}" ${raw(step ? `data-step="${step}"` : "")} ${raw(required ? "required" : "")} ${raw(placeholder ? `placeholder="${esc(placeholder)}"` : "")} value="${fmtIN(value)}"><small class="money-words" aria-live="polite"></small></label>`;
+  html`<label class="${cls}">${label}<input name="${name}" type="text" inputmode="decimal" maxlength="24" autocomplete="off" data-money data-min="${min}" ${raw(step ? `data-step="${step}"` : "")} ${raw(required ? "required" : "")} ${raw(placeholder ? `placeholder="${esc(placeholder)}"` : "")} value="${fmtIN(value)}"><small class="money-words" aria-live="polite"></small></label>`;
 function wireMoney(root) {
   root.querySelectorAll("input[data-money]").forEach((inp) => {
     const out = inp.closest("label").querySelector(".money-words"), show = () => { if (out) out.textContent = inWords(inp.value); };
