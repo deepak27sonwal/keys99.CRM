@@ -2033,3 +2033,13 @@ h1,h2{text-wrap:balance}
 @keyframes kbDrop{0%{transform:scale(1.04);box-shadow:var(--shadow-3,0 12px 28px rgba(0,0,0,.2))}100%{transform:none}}
 .kb-card.dropped{animation:kbDrop .32s var(--ease,ease-out)}
 @media(prefers-reduced-motion:reduce){.kb-card.dropped{animation:none}}
+
+/* stat chips take on the teal of the first chip when hovered / keyboard-focused */
+.kpi:not(.primary):hover,.kpi:not(.primary):focus-within{background:linear-gradient(135deg,var(--brand-500),var(--brand-800));border-color:var(--brand-700);color:#fff;box-shadow:var(--shadow-2),0 10px 22px -8px color-mix(in srgb,var(--brand-700) 55%,transparent)}
+.kpi:not(.primary):hover [data-lucide],.kpi:not(.primary):focus-within [data-lucide]{color:#fff}
+.kpi:not(.primary):hover .lbl,.kpi:not(.primary):focus-within .lbl{color:#e8f4f1}
+.kpi:not(.primary):hover .val,.kpi:not(.primary):focus-within .val{color:#fff}
+.kpi:not(.primary):hover .dl,.kpi:not(.primary):focus-within .dl{color:#bbf7d0}
+.kpi:not(.primary):hover .dl.neg,.kpi:not(.primary):focus-within .dl.neg{color:#fecaca}
+.kpis.cal-kpis .kpi:not(.primary):hover>[data-lucide]{background:rgba(255,255,255,.2);color:#fff}
+.kpi{transition:transform var(--dur-2,.18s) var(--ease,ease),box-shadow var(--dur-2,.18s) var(--ease,ease),border-color var(--dur-2,.18s),color var(--dur-2,.18s)}
