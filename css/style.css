@@ -1931,3 +1931,4 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .sv-viewall{display:flex;align-items:center;gap:6px;margin:12px 0 0 auto;background:none;border:0;cursor:pointer;color:var(--bt-700);font:inherit;font-size:13px;font-weight:600}
 .sv-viewall [data-lucide]{width:16px;height:16px}
 .sv-cal{min-width:0}.sv-cal .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}   /* on phones the visits table scrolls inside its card instead of stretching the page */
+.sv-det>.ch{flex-wrap:wrap;row-gap:8px}.sv-det>.ch h3{white-space:nowrap}.sv-det>.ch .row{flex-wrap:wrap}
