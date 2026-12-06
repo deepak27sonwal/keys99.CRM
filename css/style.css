@@ -1993,6 +1993,7 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .kpi{background-image:var(--sheen)}
 :root[data-theme="dark"] .card,:root[data-theme="dark"] .kpi{box-shadow:var(--shadow-1),inset 0 1px 0 rgba(255,255,255,.04)}
 .kpi:hover,.kb-card:hover,.vcard:hover,.pp-card:hover{box-shadow:var(--shadow-2)}
+.vcard.sel,.vcard.sel:hover{box-shadow:0 0 0 2px var(--vc),var(--shadow-2)}      /* the selected visit keeps its ring while hovered */
 .modal{box-shadow:var(--shadow-3)}
 .menu-pop,.dd-pop{box-shadow:var(--shadow-3)}
 .toast{box-shadow:var(--shadow-3)}
