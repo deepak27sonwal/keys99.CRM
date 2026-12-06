@@ -277,8 +277,9 @@ async function openAddLead(done, preset = {}) {
     ${locPicker(m, { cityLabel: "City *", locLabel: "Locality *", fallback: field("Location *", "location", "", "text", "required") })}
     ${isAdm ? html`<label class="full" id="asgLab">Assign RM / agent *<select name="assign" data-placeholder="Choose a project first" disabled><option value="">Choose a project first</option></select><small class="asg-note" id="asgNote"></small></label>` : raw("")}
     <label>Source *<select name="source" data-placeholder="Select source…"><option value="">Select source…</option>${LEAD_SOURCES.map((o) => html`<option>${o}</option>`)}</select></label>
-    ${selectField("Status *", "status", STATUSES, preset.status || "New Leads")}</div>`,
+    <label>Status<input value="New Leads" disabled readonly aria-readonly="true"><small class="asg-note">New leads always start here.</small></label></div>`,
     async (f) => {
+      f.status = "New Leads";     // a lead added by hand always starts here; the form shows it read-only
       if ("city" in f) f.location = joinLocation(f);
       if (!f.bhk) throw new Error("Choose at least one configuration");
       f.requirement = [f.property_type, f.bhk].filter(Boolean).join(" · ");     // the old "Requirement" box is gone: it is built from the type and configuration

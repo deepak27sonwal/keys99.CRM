@@ -1907,3 +1907,4 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .bud-val{position:absolute;opacity:0;width:1px;height:1px;left:0;bottom:0;pointer-events:none;border:0;padding:0}
 .asg-note{display:block;color:var(--muted);font-size:12px;margin-top:3px}.asg-note:empty{display:none}
 .ms.bad{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)}
+.form input:disabled{background:var(--b-f8fafc);color:var(--t-64748b,#64748b);cursor:not-allowed;opacity:.9}
