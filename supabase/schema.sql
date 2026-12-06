@@ -1768,3 +1768,15 @@ revoke all on function public.set_added_by() from public, anon, authenticated;
 drop trigger if exists enquiries_a00_added_by on public.enquiries;
 create trigger enquiries_a00_added_by before insert on public.enquiries
   for each row execute function public.set_added_by();
+
+-- added_by can be set only by the insert trigger; a signed-in client can never change or clear it afterwards (server/SQL changes with no login are still allowed).
+create or replace function public.keep_added_by() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if auth.uid() is not null then new.added_by := old.added_by; end if;
+  return new;
+end $$;
+revoke all on function public.keep_added_by() from public, anon, authenticated;
+drop trigger if exists enquiries_a00_added_by_lock on public.enquiries;
+create trigger enquiries_a00_added_by_lock before update of added_by on public.enquiries
+  for each row execute function public.keep_added_by();
