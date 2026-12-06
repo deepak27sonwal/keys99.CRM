@@ -270,15 +270,17 @@ async function openAddLead(done, preset = {}) {
   const req = (label, name, value, type, extra = "") => field(label + " *", name, value, type, "required " + extra);
   openModal("Add Lead", html`<div class="form">
     ${req("Name", "name", "", "text")}${req("Mobile (10 digits)", "mobile", "", "tel", 'pattern="[0-9+ \\-]{10,15}"')}
-    ${req("Email", "email", "", "email")}${budgetField()}
+    ${req("Email", "email", "", "email")}
     ${configPicker({ typeLabel: "Property type *", label: "Configuration (BHK) *" })}<small class="f-err full" id="bhkErr" role="alert"></small>
+    ${budgetField()}
     ${comboField("Project *", "project", preset.project || "", { placeholder: "Pick a project or type a new one" })}
     ${comboField("Developer *", "developer", preset.developer || "", { placeholder: "Pick a developer or type a new one" })}
     ${locPicker(m, { cityLabel: "City *", locLabel: "Locality *", fallback: field("Location *", "location", "", "text", "required") })}
     ${isAdm ? html`<label class="full" id="asgLab">Assign RM / agent *<select name="assign" data-placeholder="Choose a project first" disabled><option value="">Choose a project first</option></select><small class="asg-note" id="asgNote"></small></label>` : raw("")}
     <label>Source *<select name="source" data-placeholder="Select source…"><option value="">Select source…</option>${LEAD_SOURCES.map((o) => html`<option>${o}</option>`)}</select></label>
-    ${selectField("Status *", "status", STATUSES, preset.status || "New Leads")}</div>`,
+    <label>Status<input value="New Leads" disabled readonly aria-readonly="true"><small class="asg-note">New leads always start here.</small></label></div>`,
     async (f) => {
+      f.status = "New Leads";     // a lead added by hand always starts here; the form shows it read-only
       if ("city" in f) f.location = joinLocation(f);
       if (!f.bhk) throw new Error("Choose at least one configuration");
       f.requirement = [f.property_type, f.bhk].filter(Boolean).join(" · ");     // the old "Requirement" box is gone: it is built from the type and configuration
