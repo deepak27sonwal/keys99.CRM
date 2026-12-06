@@ -194,7 +194,7 @@
     };
     const cf = $("#cFrom"), ct = $("#cTo");
     if (cf && ct) { const apply = () => { const a = parseYmd(cf.value), z = parseYmd(ct.value); state.cFrom = cf.value; state.cTo = ct.value; state.cErr = !a || !z ? "Choose both a From and a To date." : a > z ? "The From date must be on or before the To date." : (z - a) / 864e5 > 800 ? "Please choose a period of 800 days or less." : ""; draw(); }; cf.onchange = apply; ct.onchange = apply; }
-    $("#viewAll").onclick = () => { state.view = "list"; state.status = ""; draw(); };
+    $("#viewAll").onclick = () => { state.view = "list"; state.status = ""; state.range = "all"; state.cErr = ""; draw(); };     // the Upcoming card ignores the period, so its View All must not hide anything
     $("#schedule").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh);
     $("#scheduleVc").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh, "video_call");
     $("#scheduleRevisit").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh, "revisit");
