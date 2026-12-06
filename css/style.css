@@ -621,7 +621,7 @@ table{width:100%;border-collapse:collapse}
 .cal-wd span{text-align:center;font-weight:700;font-size:11.5px;letter-spacing:.4px;text-transform:uppercase;padding:6px 0 8px;color:var(--t-334155)}
 .cal-wd span:first-child{color:var(--t-dc2626)}
 .cal-cells{gap:6px;container-type:inline-size}
-.cal-cell{position:relative;min-height:68px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--b-ffffff);text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:6px;cursor:pointer;color:var(--text);transition:transform .15s,box-shadow .15s,border-color .15s,background .15s}
+.cal-cell{position:relative;min-height:68px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--b-ffffff);text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;color:var(--text);transition:transform .15s,box-shadow .15s,border-color .15s,background .15s}
 .cal-cell:hover{background:var(--brand-50);border-color:var(--brand-500);transform:translateY(-2px);box-shadow:0 8px 18px rgba(15,23,42,.1)}
 .cal-cell:focus-visible{outline:3px solid color-mix(in srgb,var(--brand-700) 40%,transparent);outline-offset:1px}
 .cal-cell.dim{opacity:.5;background:var(--b-fafbfc)}
@@ -630,7 +630,7 @@ table{width:100%;border-collapse:collapse}
 .cal-cell.today .cal-num{background:linear-gradient(135deg,var(--brand-500),var(--brand-800));color:#fff;box-shadow:0 3px 8px rgba(8,90,78,.35)}
 .cal-cell.sel{background:linear-gradient(160deg,var(--brand-600),var(--brand-800));border-color:var(--brand-800);color:#fff;box-shadow:0 8px 18px rgba(8,90,78,.3)}
 .cal-cell.sel.today .cal-num{background:var(--gold-400);box-shadow:none}
-.cal-chip{margin-top:auto;font-size:11px;padding:3px 8px;border-radius:999px;width:fit-content;max-width:100%;font-weight:700;white-space:nowrap}.cal-chip i{font-style:normal}
+.cal-chip{margin-top:0;font-size:11px;padding:3px 8px;border-radius:999px;width:fit-content;max-width:100%;font-weight:700;white-space:nowrap}.cal-chip i{font-style:normal}
 .cal-chip.c1{background:var(--b-ede9fe);color:var(--t-6d28d9)}.cal-chip.c2{background:var(--b-dbeafe);color:var(--t-1d4ed8)}.cal-chip.c3{background:var(--b-d1fae5);color:var(--t-047857)}
 .cal-cell.sel .cal-chip{background:rgba(255,255,255,.22);color:#fff}
 @container (max-width:470px){.cal-chip i{display:none}.cal-chip{padding:2px 8px}}
