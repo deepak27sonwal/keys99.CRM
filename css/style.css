@@ -229,10 +229,9 @@ h1{font-size:30px;font-weight:800;letter-spacing:-.5px;line-height:1.15}
 .kpi .lbl{font-size:12px;color:var(--muted);white-space:nowrap}
 .kpi .val{font-size:24px;font-weight:700;line-height:1.15}
 .kpi .dl{font-size:12px;font-weight:600;color:var(--green);display:flex;align-items:center;gap:2px}
-.kpi .dl.neg{color:var(--red)}.kpi.primary .dl.neg{color:#fecaca}
+.kpi .dl.neg{color:var(--red)}
 .kpi .dl [data-lucide]{width:12px;height:12px;color:inherit}
-.kpi.primary{background:linear-gradient(135deg,var(--brand-500),var(--brand-800));border-color:var(--brand-700);color:#fff}
-.kpi.primary [data-lucide]{color:#fff}.kpi.primary .lbl{color:#e8f4f1}.kpi.primary .dl{color:#bbf7d0}
+/* no chip is teal at rest; every chip turns teal on hover (see the end of this file) */
 .kpi.greenic [data-lucide]{color:var(--bt-500)}
 
 /* dashboard */
@@ -1216,7 +1215,7 @@ label.has-err input,label.has-err textarea,label.has-err select,label.has-err .d
 .kpis.cal-kpis .kpi{position:relative;overflow:hidden;border-radius:14px;padding:14px;transition:transform .18s,box-shadow .18s;box-shadow:0 2px 10px rgba(15,23,42,.06)}
 .kpis.cal-kpis .kpi:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(15,23,42,.12)}
 .kpis.cal-kpis .kpi>[data-lucide]{width:40px;height:40px;padding:9px;border-radius:12px;background:linear-gradient(135deg,var(--b-fff3d1),var(--b-fde3a1));color:var(--t-b7791f);stroke-width:1.8;flex:none}
-.kpis.cal-kpis .kpi.primary>[data-lucide]{background:rgba(255,255,255,.2);color:#fff}.kpis.cal-kpis .kpi.greenic>[data-lucide]{background:linear-gradient(135deg,var(--b-d7f5ec),var(--b-b5ead9));color:var(--bt-700)}
+.kpis.cal-kpis .kpi:hover>[data-lucide]{background:rgba(255,255,255,.2);color:#fff}.kpis.cal-kpis .kpi.greenic>[data-lucide]{background:linear-gradient(135deg,var(--b-d7f5ec),var(--b-b5ead9));color:var(--bt-700)}
 .kpis.cal-kpis .kpi .val{font-size:26px;font-weight:800}
 /* layer chips */
 .cal-layers{gap:8px}.cal-lay{gap:7px;padding:6px 13px 6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--b-ffffff);font-weight:600;color:var(--t-475569);transition:all .15s;box-shadow:0 1px 2px rgba(15,23,42,.04);user-select:none}
@@ -2034,12 +2033,11 @@ h1,h2{text-wrap:balance}
 .kb-card.dropped{animation:kbDrop .32s var(--ease,ease-out)}
 @media(prefers-reduced-motion:reduce){.kb-card.dropped{animation:none}}
 
-/* stat chips take on the teal of the first chip when hovered / keyboard-focused */
-.kpi:not(.primary):hover,.kpi:not(.primary):focus-within{background:linear-gradient(135deg,var(--brand-500),var(--brand-800));border-color:var(--brand-700);color:#fff;box-shadow:var(--shadow-2),0 10px 22px -8px color-mix(in srgb,var(--brand-700) 55%,transparent)}
-.kpi:not(.primary):hover [data-lucide],.kpi:not(.primary):focus-within [data-lucide]{color:#fff}
-.kpi:not(.primary):hover .lbl,.kpi:not(.primary):focus-within .lbl{color:#e8f4f1}
-.kpi:not(.primary):hover .val,.kpi:not(.primary):focus-within .val{color:#fff}
-.kpi:not(.primary):hover .dl,.kpi:not(.primary):focus-within .dl{color:#bbf7d0}
-.kpi:not(.primary):hover .dl.neg,.kpi:not(.primary):focus-within .dl.neg{color:#fecaca}
-.kpis.cal-kpis .kpi:not(.primary):hover>[data-lucide]{background:rgba(255,255,255,.2);color:#fff}
+/* stat chips are plain at rest and turn teal when hovered / keyboard-focused */
+.kpi:hover,.kpi:focus-within{background:linear-gradient(135deg,var(--brand-500),var(--brand-800));border-color:var(--brand-700);color:#fff;box-shadow:var(--shadow-2),0 10px 22px -8px color-mix(in srgb,var(--brand-700) 55%,transparent)}
+.kpi:hover [data-lucide],.kpi:focus-within [data-lucide]{color:#fff}
+.kpi:hover .lbl,.kpi:focus-within .lbl{color:#e8f4f1}
+.kpi:hover .val,.kpi:focus-within .val{color:#fff}
+.kpi:hover .dl,.kpi:focus-within .dl{color:#bbf7d0}
+.kpi:hover .dl.neg,.kpi:focus-within .dl.neg{color:#fecaca}
 .kpi{transition:transform var(--dur-2,.18s) var(--ease,ease),box-shadow var(--dur-2,.18s) var(--ease,ease),border-color var(--dur-2,.18s),color var(--dur-2,.18s)}
