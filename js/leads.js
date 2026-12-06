@@ -6,13 +6,15 @@
   const RANGES = { all: "All time", today: "Today", yesterday: "Yesterday", "7d": "Last 7 days", "30d": "Last 30 days", month: "This month" };
   const state = { leads: [], tab: "All Leads", selected: null, q: new URLSearchParams(location.search).get("q") || "", f: { project: "", developer: "", source: "", agent: new URLSearchParams(location.search).get("unassigned") ? "__none" : "", priority: "" }, range: "all", page: 1, sig: "", checked: new Set() };
 
-  async function load() {
-    try { state.leads = Scope.leads(await Data.getLeads()); }
+  // cached-first: if this user's leads were loaded a moment ago, paint them now and refresh quietly behind the scenes
+  const warm = Data.cachedLeads();
+  async function load(rows) {
+    try { state.leads = Scope.leads(rows || await Data.getLeads()); }
     catch (e) { page.innerHTML = '<div class="card empty">Could not load leads: ' + esc(e.message) + "</div>"; return false; }
     if (state.selected) state.selected = state.leads.find((l) => l.dbId === state.selected.dbId) || null;
     return true;
   }
-  if (!(await load())) return;
+  if (!(await load(warm))) return;
   if (window.innerWidth > 1200 && state.leads.length) state.selected = state.leads[0];
 
   const inRange = (l) => inRangeTs(l.createdAt, state.range);
@@ -147,4 +149,8 @@
   gs.value = state.q;
   gs.oninput = (e) => { state.q = e.target.value.trim(); state.page = 1; draw(); const l = document.getElementById("lq"); if (l) l.value = gs.value; };
   draw();
+  if (warm) {                                                    // silent update: redraw only when the server's copy really differs
+    const s0 = Data.cacheSig(["leads"]);
+    Data.getLeads().then(async () => { if (Data.cacheSig(["leads"]) !== s0 && !document.querySelector(".overlay.open") && (await load(Data.cachedLeads()))) draw(); }).catch(() => { /* keep what is shown */ });
+  }
 })();

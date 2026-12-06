@@ -9,16 +9,19 @@
   const STEP = 5;                                  // each column shows its 5 newest leads, and 5 more every time it is scrolled to the bottom
   let chart = null;
 
-  async function load() {
+  const warm = Data.cachedLists({ all: false });            // cached-first: paint the copy loaded a moment ago, then refresh quietly
+  async function load(c) {
     try {
-      [state.leads, state.bookings, state.visits] = await Promise.all([Data.getLeads(), Data.getBookings(), Data.getSiteVisits().catch(() => [])]);
+      if (c) ({ leads: state.leads, bookings: state.bookings, visits: state.visits } = c);
+      else [state.leads, state.bookings, state.visits] = await Promise.all([Data.getLeads(), Data.getBookings(), Data.getSiteVisits().catch(() => [])]);
       ({ leads: state.leads, bookings: state.bookings, visits: state.visits } = Scope.apply({ leads: state.leads, bookings: state.bookings, visits: state.visits }));
-      try { state.team = await Data.getTeamCached(); } catch { state.team = []; }
+      if (c) Data.getTeamCached().then((t) => { state.team = t; }).catch(() => { state.team = []; });         // only needed once a bulk action is used
+      else { try { state.team = await Data.getTeamCached(); } catch { state.team = []; } }
     } catch (e) { page.innerHTML = '<div class="card empty">Could not load the pipeline: ' + esc(e.message) + "</div>"; return false; }
     state.sel = new Set([...state.sel].filter((id) => state.leads.some((l) => l.dbId === id)));
     return true;
   }
-  if (!(await load())) return;
+  if (!(await load(warm))) return;
 
   const inRange = (l) => inRangeTs(l.createdAt, state.range);
   const hay = (l) => [l.name, l.mobile, l.email, l.project, l.id, l.agent].join(" ").toLowerCase();
@@ -230,4 +233,8 @@
   document.addEventListener("touchmove", (e) => { if (dnd.s && dnd.s.active) e.preventDefault(); }, { passive: false });    // once a card is picked up, the finger moves the card, not the page
   page.addEventListener("contextmenu", (e) => { if (dnd.s && dnd.s.active) e.preventDefault(); });
   draw();
+  if (warm) {                                                    // silent update: redraw only when the server's copy really differs
+    const s0 = Data.cacheSig();
+    Data.fetchLists().then(async () => { if (Data.cacheSig() !== s0 && !document.querySelector(".overlay.open") && !(dnd.s && dnd.s.active) && (await load(Data.cachedLists({ all: false })))) draw(); }).catch(() => { /* keep what is shown */ });
+  }
 })();
