@@ -512,7 +512,7 @@ async function openBooking(lead, done) {
       if (Object.keys(lp).length) await Data.updateLead(lead.dbId, lp);
       if (changedProject) { try { await Data.addActivity(lead, "Project", "Project changed from " + (lead.project || "(none)") + " to " + f.project + " at booking"); } catch { /* the booking itself is saved */ } }
       try { await Data.addActivity(lead, "Booking", "Booking details: " + f.project + " · " + config + " · " + (f.wing_no ? "Wing " + f.wing_no + ", " : "") + "Flat " + f.flat_no + " · ₹" + value.toLocaleString("en-IN")); } catch { /* the booking itself is saved */ }
-      toast("Booking recorded"); done && done();
+      toast(stay ? "Booking updated" : "🎉 Booking recorded"); if (!stay && window.celebrate) celebrate(); done && done();
     });
   const mod = document.querySelector(".overlay.open .modal") || document; wireConfigs(mod);
   wireCombo(mod, "project", () => props.projects.map((p) => p.name));
