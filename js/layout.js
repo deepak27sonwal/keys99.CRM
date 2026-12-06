@@ -39,6 +39,14 @@ function navHtml(active, role, mgr) {
   });
 }
 
+// phone only: the four pages used all day sit in a bar under the thumb, "More" opens the full menu (same role rules as the sidebar)
+const BOTTOM = ["dashboard", "leads", "pipeline", "visits"], BOTTOM_LABEL = { dashboard: "Home", leads: "Leads", pipeline: "Pipeline", visits: "Visits" };
+function bottomNav(active, role, mgr) {
+  const flat = navFor(role, mgr).flatMap((n) => (Array.isArray(n) ? [n] : n.items)), pick = BOTTOM.map((k) => flat.find((it) => it[3] === k)).filter(Boolean);
+  return html`<nav class="bnav" id="bnav" aria-label="Main">${pick.map(([label, href, icon, key]) => html`<a href="${href}" class="${key === active ? "active" : ""}" ${key === active ? raw('aria-current="page"') : raw("")}><i data-lucide="${icon}"></i><span>${BOTTOM_LABEL[key] || label}</span></a>`)}
+    <button type="button" id="bnMore" aria-label="More menu" aria-controls="sidebar"><i data-lucide="layout-grid"></i><span>More</span></button></nav>`;
+}
+
 const SCOPED = ["dashboard", "leads", "pipeline", "tasks", "visits"];   // pages a manager can narrow to "my team / my leads / one person"
 async function mountShell(active) {
   const root = document.getElementById("root");
@@ -90,12 +98,16 @@ async function mountShell(active) {
         ${me.isManager && SCOPED.includes(active) ? Scope.bar() : raw("")}
         <main id="main"><div id="page">${window.skeletonPage ? skeletonPage() : raw('<div class="empty">Loading…</div>')}</div></main>
       </div>
+      ${bottomNav(active, me.role, me.isManager)}
     </div>`);
   if (me.isManager && SCOPED.includes(active)) Scope.wire(root);
   if (window.Theme) Theme.paint();
   const sb = document.getElementById("sidebar"), bd = document.getElementById("backdrop");
   const toggle = (open) => { sb.classList.toggle("open", open); bd.classList.toggle("open", open); };
   document.getElementById("menuBtn").onclick = () => toggle(!sb.classList.contains("open"));
+  const bm = document.getElementById("bnMore"); if (bm) bm.onclick = () => toggle(!sb.classList.contains("open"));
+  const bn = document.getElementById("bnav");      // the bar steps aside while a field is being typed in (on-screen keyboard)
+  if (bn) { document.addEventListener("focusin", (e) => bn.classList.toggle("kbd", /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !/^(checkbox|radio|button)$/.test(e.target.type || ""))); document.addEventListener("focusout", () => bn.classList.remove("kbd")); }
   bd.onclick = () => { toggle(false); document.getElementById("menuBtn").focus(); };      // same as Escape and the X: focus goes back to the opener
   document.getElementById("sbClose").onclick = () => { toggle(false); document.getElementById("menuBtn").focus(); };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sb.classList.contains("open")) { toggle(false); document.getElementById("menuBtn").focus(); } });
