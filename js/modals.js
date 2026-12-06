@@ -236,19 +236,56 @@ function splitLocation(loc, m) {
 }
 const joinLocation = (f) => [f.locality, f.city].filter(Boolean).join(", ");
 
+// Budget as a range slider: two handles over fixed steps (₹10 L … ₹5 Cr+); saved as text such as "₹ 70L – 1.2Cr" like before.
+const BUDGET_STEPS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 175, 200, 250, 300, 350, 400, 450, 500, 501];     // lakh; the last step is "5 Cr+"
+const budgetText = (v, top) => (top ? "5Cr+" : v >= 100 ? String(Math.round(v) / 100).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") + "Cr" : v + "L");
+const budgetRange = (lo, hi) => { const n = BUDGET_STEPS.length - 1, a = budgetText(BUDGET_STEPS[lo], lo === n), b = budgetText(BUDGET_STEPS[hi], hi === n); return "₹ " + (lo === hi ? a : a + " – " + b); };
+const budgetField = () => html`<label class="full bud-f">Budget range *<span class="bud-show" id="budShow">Drag the handles to set a range</span>
+  <span class="bud-wrap"><span class="bud-track"></span><span class="bud-fill" id="budFill"></span>
+    <input type="range" id="budLo" min="0" max="${BUDGET_STEPS.length - 1}" step="1" value="4" aria-label="Minimum budget"><input type="range" id="budHi" min="0" max="${BUDGET_STEPS.length - 1}" step="1" value="9" aria-label="Maximum budget"></span>
+  <span class="bud-scale"><i>₹10 L</i><i>₹1 Cr</i><i>₹5 Cr+</i></span><input class="bud-val" name="budget" type="text" readonly tabindex="-1" autocomplete="off"></label>`;
+function wireBudget(root) {
+  const lo = root.querySelector("#budLo"), hi = root.querySelector("#budHi"), out = root.querySelector('input[name="budget"]'), show = root.querySelector("#budShow"), fill = root.querySelector("#budFill"); if (!lo || !hi || !out) return;
+  const max = BUDGET_STEPS.length - 1, paint = () => { fill.style.left = (Number(lo.value) / max) * 100 + "%"; fill.style.right = 100 - (Number(hi.value) / max) * 100 + "%"; };
+  const set = (e) => {
+    let a = Number(lo.value), z = Number(hi.value); if (a > z) { if (e && e.target === lo) a = z; else z = a; lo.value = a; hi.value = z; }
+    out.value = budgetRange(a, z); show.textContent = out.value; show.classList.add("on"); paint(); out.dispatchEvent(new Event("input", { bubbles: true }));     // the first touch fills the field; until then it is empty and required
+  };
+  lo.addEventListener("input", set); hi.addEventListener("input", set); paint();
+}
+// Who can be assigned for a project: its team (Projects page), plus members whose own project list names it; with no team set, everyone active.
+function projectAssignees(projectName, props, team, pms) {
+  const active = (team || []).filter((m) => m.status === "Active"), proj = resolveProject(props.projects, projectName);
+  if (!proj) return { list: active, note: String(projectName || "").trim() ? "This project is not registered, so everyone is listed." : "" };
+  const ids = new Set((pms || []).filter((x) => x.project_id === proj.id && !x.paused).map((x) => x.member_id));
+  const mine = active.filter((m) => ids.has(m.id) || (m.projects || []).some((p) => resolveProject(props.projects, p) && resolveProject(props.projects, p).id === proj.id));
+  return mine.length ? { list: mine, note: "" } : { list: active, note: "No team is set for this project yet, so everyone is listed." };
+}
+const LEAD_SOURCES = ["Website", "Meta Ads", "Google Ads", "Referral", "WhatsApp", "Walk-in", "Channel Partner", "Raw Data", "Others"];
 async function openAddLead(done, preset = {}) {
   const m = await Data.mastersCached().catch(() => ({ teams: [], departments: [], cities: [], localities: [], designations: [] }));
   const props = await Data.getPropertyNames().catch(() => ({ projects: [], developers: [] }));
+  const isAdm = !!(window.ME && window.ME.role === "admin");     // only admins choose the owner; an employee's new lead is always theirs
+  let team = [], pms = []; if (isAdm) { [team, pms] = await Promise.all([Data.getTeamCached().catch(() => []), Data.getProjectMembers().catch(() => [])]); }
+  const req = (label, name, value, type, extra = "") => field(label + " *", name, value, type, "required " + extra);
   openModal("Add Lead", html`<div class="form">
-    ${field("Name *", "name", "", "text", "required")}${field("Mobile * (10 digits)", "mobile", "", "tel", 'required pattern="[0-9+ \\-]{10,15}"')}
-    ${field("Email", "email", "", "email")}${field("Requirement", "requirement", "", "text", 'placeholder="Buy • 2 BHK"')}
-    ${field("Budget", "budget", "", "text", 'placeholder="₹ 70L – 1.2Cr"')}${configPicker()}
-    ${comboField("Project", "project", preset.project || "", { placeholder: "Pick a project or type a new one" })}
-    ${comboField("Developer", "developer", preset.developer || "", { placeholder: "Pick a developer or type a new one" })}${locPicker(m, { fallback: field("Location", "location") })}
-    ${selectField("Source", "source", ["Website", "Meta Ads", "Google Ads", "Referral", "WhatsApp", "Walk-in", "Others"])}
-    ${selectField("Status", "status", STATUSES, preset.status || "")}</div>`,
-    async (f) => { if ("city" in f) f.location = joinLocation(f); if (!f.requirement && (f.property_type || f.bhk)) f.requirement = [f.property_type, f.bhk].filter(Boolean).join(" · "); await Data.addLead(f); toast("Lead added"); done && done(); });
-  const mod = document.querySelector(".overlay.open .modal") || document; wireConfigs(mod); wireLocations(mod, m); wireDuplicateCheck(mod);
+    ${req("Name", "name", "", "text")}${req("Mobile (10 digits)", "mobile", "", "tel", 'pattern="[0-9+ \\-]{10,15}"')}
+    ${req("Email", "email", "", "email")}${budgetField()}
+    ${configPicker({ typeLabel: "Property type *", label: "Configuration (BHK) *" })}<small class="f-err full" id="bhkErr" role="alert"></small>
+    ${comboField("Project *", "project", preset.project || "", { placeholder: "Pick a project or type a new one" })}
+    ${comboField("Developer *", "developer", preset.developer || "", { placeholder: "Pick a developer or type a new one" })}
+    ${locPicker(m, { cityLabel: "City *", locLabel: "Locality *", fallback: field("Location *", "location", "", "text", "required") })}
+    ${isAdm ? html`<label class="full" id="asgLab">Assign RM / agent *<select name="assign" data-placeholder="Choose a project first" disabled><option value="">Choose a project first</option></select><small class="asg-note" id="asgNote"></small></label>` : raw("")}
+    <label>Source *<select name="source" data-placeholder="Select source…"><option value="">Select source…</option>${LEAD_SOURCES.map((o) => html`<option>${o}</option>`)}</select></label>
+    ${selectField("Status *", "status", STATUSES, preset.status || "New Leads")}</div>`,
+    async (f) => {
+      if ("city" in f) f.location = joinLocation(f);
+      if (!f.bhk) throw new Error("Choose at least one configuration");
+      f.requirement = [f.property_type, f.bhk].filter(Boolean).join(" · ");     // the old "Requirement" box is gone: it is built from the type and configuration
+      if (isAdm) { const who = team.find((t) => String(t.id) === String(f.assign)); if (!who) throw new Error("Choose who the lead is assigned to"); f.agent = who.name; f.agentEmail = who.email || null; }
+      await Data.addLead(f); toast("Lead added"); done && done();
+    });
+  const mod = document.querySelector(".overlay.open .modal") || document; wireConfigs(mod); wireLocations(mod, m); wireDuplicateCheck(mod); wireBudget(mod);
   // registered projects / developers as searchable pick lists; choosing a registered project fills in its developer (unless one was typed)
   const pj = mod.querySelector('input[name="project"]'), dv = mod.querySelector('input[name="developer"]'), kk = (s) => String(s || "").trim().toLowerCase(); let autoDev = !dv || !dv.value;
   wireCombo(mod, "project", () => props.projects.map((p) => p.name)); wireCombo(mod, "developer", () => props.developers);
@@ -256,6 +293,23 @@ async function openAddLead(done, preset = {}) {
     dv.addEventListener("input", () => { autoDev = !dv.value.trim(); });
     pj.addEventListener("change", () => { const hit = props.projects.find((p) => kk(p.name) === kk(pj.value)); if (hit && hit.developer && (autoDev || !dv.value.trim())) { dv.value = hit.developer; autoDev = true; dv.dispatchEvent(new Event("change", { bubbles: true })); } });
   }
+  // a city with no localities set up cannot demand one
+  const city = mod.querySelector('select[name="city"]'), loc = mod.querySelector('select[name="locality"]');
+  if (city && loc) city.addEventListener("change", () => { loc.dataset.req = loc.options.length > 1 ? "1" : ""; });
+  // the assignee list follows the project
+  const asg = mod.querySelector('select[name="assign"]'), note = mod.querySelector("#asgNote");
+  if (asg && pj) {
+    const fill = () => {
+      const { list, note: why } = projectAssignees(pj.value, props, team, pms), keep = asg.value, has = !!pj.value.trim();
+      asg.innerHTML = `<option value="">${has ? "Select RM / agent…" : "Choose a project first"}</option>` + (has ? list.map((t) => `<option value="${t.id}">${esc(t.name)} · ${esc(t.designation || (t.kind === "rm" ? "Relationship Manager" : "Agent"))}</option>`).join("") : "");
+      if (keep && list.some((t) => String(t.id) === keep)) asg.value = keep;
+      asg.disabled = !has; asg.dataset.placeholder = has ? "Select RM / agent…" : "Choose a project first"; note.textContent = why; if (asg._dd) asg._dd.refresh();
+    };
+    ["input", "change"].forEach((ev) => pj.addEventListener(ev, fill)); fill();
+  }
+  // Configuration has no label/input of its own, so its "required" check runs here before the form's own submit handling
+  const form = mod.closest ? mod.closest("form") || mod : mod, bErr = mod.querySelector("#bhkErr"), bVal = mod.querySelector("#msVal");
+  if (form && bVal) { form.addEventListener("submit", (e) => { if (!bVal.value) { bErr.textContent = "Choose at least one configuration"; mod.querySelector("#msBox").classList.add("bad"); } }, true); mod.querySelector("#msList").addEventListener("change", () => { if (bVal.value) { bErr.textContent = ""; mod.querySelector("#msBox").classList.remove("bad"); } }); }
 }
 // Transfer one or many leads to another team member. Admins can pick anyone; employees can pick other employees that have a login (the database decides).
 async function openTransfer(leads, done) {
@@ -381,11 +435,13 @@ const needsBookingDetails = (from, to) => to === "Booking Done" && !BOOKED.inclu
 // Same project? Mirrors the database: each name is first resolved to a REGISTERED project (exact name wins, else the longest registered name it matches loosely);
 // two names that resolve to different registered projects are different even when one starts with the other ("Oak" vs "Oak Residency").
 // Names that do not resolve fall back to the loose rule (equal, or one is a prefix of the other).
+const projKey = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+// The registered project a typed name belongs to (exact first, then the longer name, then the lower id: the same order as project_for_name), or undefined.
+const resolveProject = (projects, name) => { const k = projKey(name); return (projects || []).map((p) => ({ n: p.name, k: projKey(p.name), id: p.id })).filter((p) => p.k.length >= 3 && k.length >= 3 && (p.k === k || k.startsWith(p.k) || p.k.startsWith(k)))
+    .sort((m, n) => (n.k === k) - (m.k === k) || n.n.length - m.n.length || (m.id ?? 0) - (n.id ?? 0))[0]; };
 function sameRegisteredProject(projects, a, b) {
-  const pk = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, ""), x = pk(a), y = pk(b);
-  const resolve = (k) => (projects || []).map((p) => ({ n: p.name, k: pk(p.name), id: p.id })).filter((p) => p.k.length >= 3 && k.length >= 3 && (p.k === k || k.startsWith(p.k) || p.k.startsWith(k)))
-    .sort((m, n) => (n.k === k) - (m.k === k) || n.n.length - m.n.length || (m.id ?? 0) - (n.id ?? 0))[0];     // exact first, then the longer name, then the lower id: the same order as project_for_name
-  const ra = resolve(x), rb = resolve(y);
+  const x = projKey(a), y = projKey(b);
+  const ra = resolveProject(projects, a), rb = resolveProject(projects, b);
   if (ra && rb) return ra.k === rb.k;
   return x === y || (x.length >= 3 && y.length >= 3 && (x.startsWith(y) || y.startsWith(x)));
 }
