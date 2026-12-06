@@ -19,7 +19,7 @@ const Data = {
         const m = String((o && o.method) || (u && u.method) || "GET").toUpperCase();
         if (r.ok && m !== "GET" && m !== "HEAD") {
           const url = String((u && u.url) || u), t = /\/rest\/v1\/(enquiries|site_visits|bookings|tasks|meetings|post_sales|payment_demands|payments|brokerage_receipts)\b/.exec(url), rpc = /\/rest\/v1\/rpc\/(append_activity|transfer_leads)\b/.exec(url);
-          if (t || rpc) this.noteChange(t && t[1] === "tasks" ? "task" : "lead");
+          if (t || rpc) { this.cacheClear(); this.noteChange(t && t[1] === "tasks" ? "task" : "lead"); }
         }
       } catch { /* never break a request because of the signal */ }
       return r;
@@ -36,7 +36,7 @@ const Data = {
   },
   _listenOtherTabs() {
     if (this._listening) return; this._listening = true;
-    const got = (ks) => { (ks || []).forEach((k) => window.dispatchEvent(new CustomEvent(k === "task" ? "k99:task-changed" : "k99:lead-changed"))); window.dispatchEvent(new CustomEvent("k99:remote-changed")); };
+    const got = (ks) => { this.cacheClear(); (ks || []).forEach((k) => window.dispatchEvent(new CustomEvent(k === "task" ? "k99:task-changed" : "k99:lead-changed"))); window.dispatchEvent(new CustomEvent("k99:remote-changed")); };
     try { if ("BroadcastChannel" in window) { this._chan = new BroadcastChannel("k99-data"); this._chan.onmessage = (e) => { if (e.data && e.data.from !== this._tab) got(e.data.kinds); }; } } catch { this._chan = null; }
     window.addEventListener("storage", (e) => { if (e.key !== "k99.change" || !e.newValue) return; try { const v = JSON.parse(e.newValue); if (v.from !== this._tab) got(v.kinds); } catch { /* ignore */ } });
   },
@@ -62,6 +62,7 @@ const Data = {
     let failed = false;
     try { if (this.client) { const { error } = await this.client.auth.signOut(); failed = !!error; } } catch { failed = true; }
     if (failed) { try { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k)); } catch { /* storage unavailable */ } }   // even if the server cannot be reached or refuses, leave this device signed out
+    this.cacheClear();
     location.replace("login.html");
   },
 
@@ -93,7 +94,37 @@ const Data = {
         answers: r.meta_raw_data && Array.isArray(r.meta_raw_data.answers) ? r.meta_raw_data.answers.filter((x) => x && x.q && x.a) : [] },
     };
   },
-  async getLeads() { return (await this.fetchAll("enquiries")).map((r) => this.fromRow(r)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); },
+  // ---- cached-first lists: the heavy lists (leads, site visits, bookings) are remembered for this user (memory + sessionStorage) so a page can paint at once and
+  // then refresh quietly. Any write, a change from another tab, or signing out clears them; a copy older than 10 minutes is never used.
+  _cm: {}, _gen: 0, CACHE_MAX_AGE: 10 * 60 * 1000,
+  _ck(name) { const m = window.ME; return m && m.uid && m.active ? "k99.c." + m.uid + "." + m.role + "." + name : null; },
+  _cget(name) {
+    const k = this._ck(name); if (!k) return null;
+    let e = this._cm[k];
+    if (!e) { try { const t = sessionStorage.getItem(k); if (t) e = this._cm[k] = JSON.parse(t); } catch { e = null; } }
+    return e && Array.isArray(e.rows) && Date.now() - e.at < this.CACHE_MAX_AGE ? e : null;
+  },
+  _cput(name, rows, gen) {
+    const k = this._ck(name); if (!k || gen !== this._gen) return;       // a write happened while this was loading: do not keep what may already be old
+    const json = JSON.stringify(rows); let h = 5381; for (let i = 0; i < json.length; i++) h = ((h * 33) ^ json.charCodeAt(i)) >>> 0;
+    const e = { at: Date.now(), rows, sig: json.length + ":" + h }; this._cm[k] = e;
+    try { if (json.length < 2.5e6) sessionStorage.setItem(k, JSON.stringify(e)); else sessionStorage.removeItem(k); } catch { try { sessionStorage.removeItem(k); } catch { /* storage unavailable */ } }
+  },
+  cacheClear() {
+    this._gen++; this._cm = {};
+    try { Object.keys(sessionStorage).filter((k) => k.indexOf("k99.c.") === 0).forEach((k) => sessionStorage.removeItem(k)); } catch { /* storage unavailable */ }
+  },
+  _byNewest(rows) { return rows.map((r) => this.fromRow(r)).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)); },
+  cachedLeads() { const e = this._cget("leads"); return e ? this._byNewest(e.rows) : null; },
+  // all three at once (site visits = every kind, as getSiteVisits({all:true}); pass {all:false} for the site-visit-only list)
+  cachedLists(opts) {
+    const l = this._cget("leads"), v = this._cget("visits"), b = this._cget("bookings"); if (!l || !v || !b) return null;
+    const copy = (r) => { try { return structuredClone(r); } catch { return JSON.parse(JSON.stringify(r)); } };       // pages may edit rows in place; the stored copy must stay untouched
+    return { leads: this._byNewest(l.rows), visits: copy(opts && opts.all === false ? v.rows.filter((x) => x.kind !== "video_call") : v.rows), bookings: copy(b.rows) };
+  },
+  async fetchLists() { await Promise.all([this.getLeads(), this.getSiteVisits({ all: true }), this.getBookings()]); },
+  cacheSig(names) { return (names || ["leads", "visits", "bookings"]).map((n) => { const e = this._cget(n); return e ? e.sig : "-"; }).join("|"); },
+  async getLeads() { const g = this._gen, rows = await this.fetchAll("enquiries"); this._cput("leads", rows, g); return this._byNewest(rows); },
   async getLead(id) {
     const n = Number(String(id || "").replace(/^L-/, ""));
     let q = this.client.from("enquiries").select("*");
@@ -118,8 +149,8 @@ const Data = {
     return { related, visits: v.data, bookings: b.data };
   },
   // Site visits and revisits (video calls are left out: they are not visits). Pass { all: true } for every kind (Site Visits page, Calendar, Tasks).
-  async getSiteVisits(opts) { const rows = await this.fetchAll("site_visits"); return opts && opts.all ? rows : rows.filter((v) => v.kind !== "video_call"); },
-  async getBookings() { return this.fetchAll("bookings"); },
+  async getSiteVisits(opts) { const g = this._gen, rows = await this.fetchAll("site_visits"); this._cput("visits", rows, g); return opts && opts.all ? rows : rows.filter((v) => v.kind !== "video_call"); },
+  async getBookings() { const g = this._gen, rows = await this.fetchAll("bookings"); this._cput("bookings", rows, g); return rows; },
 
   async updateLead(dbId, p) {
     const m = { status: "status", followUp: "follow_up", budget: "budget", location: "location", propertyType: "property_type",

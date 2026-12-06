@@ -13,8 +13,9 @@
   let leads = [], visits = [], bookings = [], byId = new Map(), booked = new Set(), V = [];
 
   // ---------- data ----------
-  async function load() {
-    try { [leads, visits, bookings] = await Promise.all([Data.getLeads(), Data.getSiteVisits({ all: true }), Data.getBookings()]); ({ leads, visits, bookings } = Scope.apply({ leads, visits, bookings })); }
+  const warm = Data.cachedLists();                          // cached-first: paint the copy loaded a moment ago, then refresh quietly
+  async function load(c) {
+    try { if (c) ({ leads, visits, bookings } = c); else [leads, visits, bookings] = await Promise.all([Data.getLeads(), Data.getSiteVisits({ all: true }), Data.getBookings()]); ({ leads, visits, bookings } = Scope.apply({ leads, visits, bookings })); }
     catch (e) { page.innerHTML = '<div class="card empty">Could not load site visits: ' + esc(e.message) + "</div>"; return false; }
     byId = new Map(leads.map((l) => [l.dbId, l])); booked = new Set(bookings.map((b) => b.enquiry_id));
     V = visits.map(vm).sort((a, b) => a.start - b.start);
@@ -240,6 +241,10 @@
   const MO_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const weekStart = (d) => startOfDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() - d.getDay()));
   document.getElementById("globalSearch").onkeydown = (e) => { if (e.key === "Enter" && e.target.value.trim()) { state.view = "list"; state.q = e.target.value.trim(); draw(); } };
-  if (!(await load())) return;
+  if (!(await load(warm))) return;
   draw();
+  if (warm) {                                                    // silent update: redraw only when the server's copy really differs
+    const s0 = Data.cacheSig();
+    Data.fetchLists().then(async () => { if (Data.cacheSig() !== s0 && !document.querySelector(".overlay.open") && (await load(Data.cachedLists()))) draw(); }).catch(() => { /* keep what is shown */ });
+  }
 })();
