@@ -270,8 +270,9 @@ async function openAddLead(done, preset = {}) {
   const req = (label, name, value, type, extra = "") => field(label + " *", name, value, type, "required " + extra);
   openModal("Add Lead", html`<div class="form">
     ${req("Name", "name", "", "text")}${req("Mobile (10 digits)", "mobile", "", "tel", 'pattern="[0-9+ \\-]{10,15}"')}
-    ${req("Email", "email", "", "email")}${budgetField()}
+    ${req("Email", "email", "", "email")}
     ${configPicker({ typeLabel: "Property type *", label: "Configuration (BHK) *" })}<small class="f-err full" id="bhkErr" role="alert"></small>
+    ${budgetField()}
     ${comboField("Project *", "project", preset.project || "", { placeholder: "Pick a project or type a new one" })}
     ${comboField("Developer *", "developer", preset.developer || "", { placeholder: "Pick a developer or type a new one" })}
     ${locPicker(m, { cityLabel: "City *", locLabel: "Locality *", fallback: field("Location *", "location", "", "text", "required") })}
