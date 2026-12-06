@@ -19,7 +19,7 @@
   const base = () => state.leads.filter((l) => inRange(l) &&
     (!state.q || [l.name, l.mobile, l.email, l.project, l.developer, l.source, l.id, l.location, l.agent].join(" ").toLowerCase().includes(state.q.toLowerCase())) &&
     (!state.f.project || l.project === state.f.project) && (!state.f.developer || l.developer === state.f.developer) &&
-    (!state.f.source || l.source === state.f.source) && (!state.f.priority || l.priority === state.f.priority) && (!state.f.agent || (state.f.agent === "__none" ? !l.agent && l.status !== "Spam" : l.agent === state.f.agent)));
+    (!state.f.source || (state.f.source === "__manual" ? !!l.addedBy : l.source === state.f.source)) && (!state.f.priority || l.priority === state.f.priority) && (!state.f.agent || (state.f.agent === "__none" ? !l.agent && l.status !== "Spam" : l.agent === state.f.agent)));
   const uniq = (k) => [...new Set(state.leads.map((l) => l[k]).filter(Boolean))].sort();
 
   function stepper(status) {
@@ -75,7 +75,7 @@
     const kpis = [["Total Leads", b.length.toLocaleString("en-IN"), "", "users", 1], ["New Leads", counts["New Leads"] || 0, "", "user-plus"], ["Interested", counts.Interested || 0, "", "clipboard-check"],
       ["Visits", visits, "", "calendar-check"], ["Bookings", booked, "", "handshake"], ["Conversion Rate", b.length ? ((booked / b.length) * 100).toFixed(2) + "%" : "0%", "", "trending-up"]];
     const isAdm = !(window.ME && window.ME.role === "employee"), unN = state.leads.filter((l) => !l.agent && l.status !== "Spam").length;     // leads nobody owns (admins only ever see these)
-    const sel = (key, label) => html`<select class="select" data-f="${key}"><option value="">${label}: All</option>${key === "agent" ? html`<option value="__none" ${state.f.agent === "__none" ? raw("selected") : raw("")}>Unassigned</option>` : raw("")}${uniq(key).map((v) => html`<option ${state.f[key] === v ? raw("selected") : raw("")}>${v}</option>`)}</select>`;
+    const sel = (key, label) => html`<select class="select" data-f="${key}"><option value="">${label}: All</option>${key === "agent" ? html`<option value="__none" ${state.f.agent === "__none" ? raw("selected") : raw("")}>Unassigned</option>` : key === "source" ? html`<option value="__manual" ${state.f.source === "__manual" ? raw("selected") : raw("")}>Manual (added by hand)</option>` : raw("")}${uniq(key).map((v) => html`<option ${state.f[key] === v ? raw("selected") : raw("")}>${v}</option>`)}</select>`;
 
     render(page, html`
       <div class="split"><div class="left">
