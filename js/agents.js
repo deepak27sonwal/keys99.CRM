@@ -137,7 +137,7 @@
       const s = stats.get(leadOwner.get(b.enquiry_id)); if (!s) return;
       if (!bookedSeen.has(b.enquiry_id)) { bookedSeen.add(b.enquiry_id); s.booked++; }       // a lead counts as converted once, however many bookings it has
       s.bookings++; s.value += Number(b.booking_value) || 0; s.commission += Number(b.commission_amount) || 0;
-      if (inMonth(b.booking_date)) { s.bookingsM++; if (!bookedSeenM.has(b.enquiry_id)) { bookedSeenM.add(b.enquiry_id); s.bookedM++; } s.achieved += Number(b.booking_value) || 0; s.commissionM += Number(b.commission_amount) || 0; }
+      if (inMonth(b.booking_date)) { s.bookingsM++; if (!bookedSeenM.has(b.enquiry_id)) { bookedSeenM.add(b.enquiry_id); s.bookedM++; } s.achieved += Number(b.commission_amount) || 0; /* target achievement counts commission earned, not the agreement value */ s.commissionM += Number(b.commission_amount) || 0; }
     });
     state.owner = leadOwner;
   }
