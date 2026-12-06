@@ -80,7 +80,7 @@ function inWords(v) {
 }
 // "2550000.5" -> "25,50,000.5": grouped the Indian way. A leading minus and every typed decimal are kept so validation can reject them (nothing is silently cut or sign-flipped).
 function fmtIN(v) {
-  const raw = String(v == null ? "" : v), neg = /^\s*-/.test(raw), t = raw.replace(/[^\d.]/g, ""), dot = t.indexOf("."), ip = (dot < 0 ? t : t.slice(0, dot)).replace(/^0+(?=\d)/, ""), fp = dot < 0 ? null : t.slice(dot + 1).replace(/\./g, "");
+  const raw = String(v == null ? "" : v), neg = /^\s*-/.test(raw), t = raw.replace(/[^\d.]/g, ""), dot = t.indexOf("."), ip = (dot < 0 ? t : t.slice(0, dot)).replace(/^0+(?=\d)/, ""), fp = dot < 0 ? null : t.slice(dot + 1);     // a second "." stays so validation can reject it
   const g = ip.length > 3 ? ip.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + ip.slice(-3) : ip;
   return (neg ? "-" : "") + g + (fp === null ? "" : "." + fp);
 }
