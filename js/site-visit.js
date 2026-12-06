@@ -54,7 +54,7 @@
       ["Assigned Agent", lead.agent ? html`<span class="row">${avatar(lead.agent, 30)}<b>${lead.agent}</b></span>` : ""], ["Visit Status", html`<span class="badge big b-${v.status}">${v.status === "Completed" ? raw('<i data-lucide="circle-check"></i>') : raw("")}${v.status}</span>`]]));
   }
   function projectCard() {
-    return card("projc", "building-2", "Project: " + (v.project || "—"), html`<div class="vd-proj"><div class="thumb big">${buildingSvg()}</div><ul class="vd-facts">
+    return card("projc", "building-2", "Project: " + (v.project || "—"), html`<div class="vd-proj"><ul class="vd-facts">
       ${lead.location ? html`<li><i data-lucide="map-pin"></i>${lead.location}</li>` : raw("")}${lead.bhk ? html`<li><i data-lucide="building-2"></i>${lead.bhk}</li>` : raw("")}${lead.budget ? html`<li><i data-lucide="indian-rupee"></i>${lead.budget}</li>` : raw("")}
       ${lead.developer ? html`<li><i data-lucide="briefcase"></i>${lead.developer}</li>` : raw("")}</ul></div>
       <a class="btn" style="width:100%;justify-content:center;margin-top:10px" href="leads.html?q=${encodeURIComponent(v.project || "")}">View leads for this project<i data-lucide="arrow-right"></i></a>`);
