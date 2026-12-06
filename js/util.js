@@ -65,6 +65,26 @@ function buildingSvg() {
   return raw(s + "</svg>");
 }
 
+// ---- money typed in digits: Indian grouping and the amount in words ----
+const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"], TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+const below100 = (n) => (n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? "-" + ONES[n % 10] : ""));
+const below1000 = (n) => (n >= 100 ? ONES[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " " + below100(n % 100) : "") : below100(n));
+// "2550000" -> "Twenty-five Lakh Fifty Thousand Rupees Only"; "" when empty, zero or not a number. Up to 99,99,99,99,999 (9,999 crore); decimals read as paise.
+function inWords(v) {
+  const t = String(v == null ? "" : v).replace(/,/g, "").trim(); if (!/^\d+(\.\d+)?$/.test(t)) return "";
+  const [ip, fp = ""] = t.split("."), rupees = Number(ip), paise = Number((fp + "00").slice(0, 2));
+  if (rupees > 99999999999) return "Amount is too large"; if (!rupees && !paise) return "";
+  const parts = [[Math.floor(rupees / 1e7) % 1000, "Crore"], [Math.floor(rupees / 1e5) % 100, "Lakh"], [Math.floor(rupees / 1e3) % 100, "Thousand"]].filter(([n]) => n).map(([n, u]) => below1000(n) + " " + u);
+  if (rupees % 1000) parts.push(below1000(rupees % 1000));
+  return (rupees ? parts.join(" ") + (rupees === 1 ? " Rupee" : " Rupees") : "") + (paise ? (rupees ? " and " : "") + below100(paise) + " Paise" : "") + " Only";
+}
+// "2550000.5" -> "25,50,000.5": digits only (one decimal point, at most 2 decimals), grouped the Indian way
+function fmtIN(v) {
+  const t = String(v == null ? "" : v).replace(/[^\d.]/g, ""), dot = t.indexOf("."), ip = (dot < 0 ? t : t.slice(0, dot)).replace(/^0+(?=\d)/, ""), fp = dot < 0 ? null : t.slice(dot + 1).replace(/\./g, "").slice(0, 2);
+  const g = ip.length > 3 ? ip.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + ip.slice(-3) : ip;
+  return g + (fp === null ? "" : "." + fp);
+}
+
 // ---- formatting & helpers ----
 function fmtMoney(n) {
   n = Number(n) || 0;

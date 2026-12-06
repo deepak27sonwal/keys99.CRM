@@ -144,15 +144,15 @@
   }
   const money = (v) => { const n = Number(v); if (!(n > 0)) throw new Error("Enter an amount greater than 0."); return n; };
   function demandDialog(m, d) {
-    openModal(d ? "Edit demand" : "Add payment demand", html`<div class="form">${field("Demand *", "title", d ? d.title : "Demand " + (m.demands.length + 1), "text", "required", "full")}${field("Amount (₹) *", "amount", d ? d.amount : "", "number", 'required min="1" step="0.01"')}${field("Due date", "due_date", d && d.due ? ymd(d.due) : "", "date")}${field("Notes", "notes", d && d.notes || "", "text", "", "full")}</div>`,
+    openModal(d ? "Edit demand" : "Add payment demand", html`<div class="form">${field("Demand *", "title", d ? d.title : "Demand " + (m.demands.length + 1), "text", "required", "full")}${moneyField("Amount (₹) *", "amount", d ? d.amount : "", { min: 1, required: true })}${field("Due date", "due_date", d && d.due ? ymd(d.due) : "", "date")}${field("Notes", "notes", d && d.notes || "", "text", "", "full")}</div>`,
       async (f) => { const row = { title: f.title, amount: money(f.amount), due_date: f.due_date || null, notes: f.notes || null }; if (d) await Data.psUpdate("payment_demands", d.id, row); else await Data.psInsert("payment_demands", { booking_id: m.id, ...row }); toast("Demand saved"); await refresh(); });
   }
   function paymentDialog(m, d) {
-    openModal("Record payment", html`<div class="form">${field("Amount (₹) *", "amount", d ? d.balance : "", "number", 'required min="1" step="0.01"')}${field("Paid on *", "paid_on", dayKey(new Date()), "date", "required")}${selectField("Mode", "mode", MODES, "NEFT / RTGS")}${field("Reference / cheque no", "ref_no", "")}</div>`,
+    openModal("Record payment", html`<div class="form">${moneyField("Amount (₹) *", "amount", d ? d.balance : "", { min: 1, required: true })}${field("Paid on *", "paid_on", dayKey(new Date()), "date", "required")}${selectField("Mode", "mode", MODES, "NEFT / RTGS")}${field("Reference / cheque no", "ref_no", "")}</div>`,
       async (f) => { await Data.psInsert("payments", { booking_id: m.id, demand_id: d ? d.id : null, amount: money(f.amount), paid_on: f.paid_on, mode: f.mode || null, ref_no: f.ref_no || null }); toast("Payment recorded"); await refresh(); });
   }
   function receiptDialog(m) {
-    openModal("Add brokerage receipt", html`<div class="form">${field("Amount (₹) *", "amount", Math.max(0, m.expected - m.received) || "", "number", 'required min="1" step="0.01"')}${field("Received on *", "received_on", dayKey(new Date()), "date", "required")}${field("Notes", "notes", "", "text", "", "full")}</div>`,
+    openModal("Add brokerage receipt", html`<div class="form">${moneyField("Amount (₹) *", "amount", Math.max(0, m.expected - m.received) || "", { min: 1, required: true })}${field("Received on *", "received_on", dayKey(new Date()), "date", "required")}${field("Notes", "notes", "", "text", "", "full")}</div>`,
       async (f) => { await Data.psInsert("brokerage_receipts", { booking_id: m.id, amount: money(f.amount), received_on: f.received_on, notes: f.notes || null }); toast("Receipt added"); await refresh(); });
   }
 

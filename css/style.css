@@ -1908,3 +1908,4 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .asg-note{display:block;color:var(--muted);font-size:12px;margin-top:3px}.asg-note:empty{display:none}
 .ms.bad{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)}
 .form input:disabled{background:var(--b-f8fafc);color:var(--t-64748b,#64748b);cursor:not-allowed;opacity:.9}
+.money-words{display:block;min-height:0;margin-top:4px;font-size:12px;line-height:1.35;color:var(--t-64748b,#64748b);overflow-wrap:anywhere}.money-words:empty{display:none}
