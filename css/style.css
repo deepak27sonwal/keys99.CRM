@@ -1884,3 +1884,9 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .ps-bk{white-space:nowrap}
 .ps-card .ps-bk.pend,.ps-card[data-pending] .ps-bk{background:#fef3c7;color:#92400e}
 :root[data-theme="dark"] .ps-card[data-pending] .ps-bk{background:rgba(245,158,11,.18);color:#fcd34d}
+
+/* "Manual" tag beside the source chip: the lead was added by hand */
+.src-wrap{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.src-manual{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,#0891b2 14%,var(--card));color:color-mix(in srgb,#0e7490 85%,var(--text));border:1px solid color-mix(in srgb,#0891b2 30%,transparent);white-space:nowrap}
+.src-manual i,.src-manual svg{width:11px;height:11px}
+.kb-bot .src-manual{margin-left:6px}

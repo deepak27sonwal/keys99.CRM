@@ -1747,3 +1747,24 @@ begin
 end $$;
 drop trigger if exists bookings_commission_recheck on public.bookings;
 create trigger bookings_commission_recheck after update of commission_amount on public.bookings for each row when (old.commission_amount is distinct from new.commission_amount) execute function public.commission_amount_changed();
+
+-- Who added a lead by hand (shown as the "Manual" tag and in the history). Null for leads from a form, Meta, the website or an integration.
+alter table public.enquiries add column if not exists added_by text;
+create or replace function public.set_added_by() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.added_by := null;       -- never trust a value sent by the client
+  if auth.uid() is not null then
+    begin
+      new.added_by := coalesce(
+        (select nullif(btrim(t.name), '') from public.team_members t where t.id = public.my_member_id()),
+        nullif(btrim(auth.jwt() ->> 'email'), ''));
+    exception when others then raise warning 'set_added_by skipped: %', sqlerrm;
+    end;
+  end if;
+  return new;
+end $$;
+revoke all on function public.set_added_by() from public, anon, authenticated;
+drop trigger if exists enquiries_a00_added_by on public.enquiries;
+create trigger enquiries_a00_added_by before insert on public.enquiries
+  for each row execute function public.set_added_by();

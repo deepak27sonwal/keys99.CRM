@@ -577,4 +577,6 @@ function priorityChip(l) {
   const name = ["", "Low", "Medium", "High"][n], star = (on) => `<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" class="${on ? "on" : "off"}"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z"/></svg>`;
   return html`<span class="prio-c p${n}" title="${l.priority}" aria-label="${name} priority, ${n} of 3 stars"><span class="stars">${raw(star(true) + star(n > 1) + star(n > 2))}</span>${name}</span>`;
 }
-function sourceChip(l) { const [k, label] = sourceInfo(l); return html`<span class="src src-${k}" title="${l.source || "Website"}"><i></i>${label}</span>`; }
+// "Manual" tag: the lead was typed in by a person (the database records who), not captured from a form, Meta or the website.
+function manualTag(l) { return l && l.addedBy ? html`<span class="src-manual" title="Added manually by ${l.addedBy}"><i data-lucide="pencil"></i>Manual</span>` : raw(""); }
+function sourceChip(l) { const [k, label] = sourceInfo(l); return html`<span class="src-wrap"><span class="src src-${k}" title="${l.source || "Website"}"><i></i>${label}</span>${manualTag(l)}</span>`; }

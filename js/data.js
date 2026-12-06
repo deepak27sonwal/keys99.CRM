@@ -85,7 +85,7 @@ const Data = {
     return {
       id: "L-" + r.id, dbId: r.id, name: r.name || "Unknown", mobile: r.phone || "", email: r.email || "",
       requirement: r.interest || "", budget: r.budget || "", project: r.project || "", developer: r.developer || "",
-      location: r.location || "", agent, agentEmail: typeof r.manager_email === "string" ? r.manager_email : "", status: r.status || "New Leads", followUpTs: r.follow_up, followUp: fmtDate(r.follow_up),
+      location: r.location || "", addedBy: typeof r.added_by === "string" ? r.added_by : "", agent, agentEmail: typeof r.manager_email === "string" ? r.manager_email : "", status: r.status || "New Leads", followUpTs: r.follow_up, followUp: fmtDate(r.follow_up),
       source: r.source || "Website", propertyType: r.property_type || "", bhk: r.bhk || "", priority: r.priority || "",
       notes: r.notes || "", lostReason: r.lost_reason || "", createdAt: r.created_at, acts: Array.isArray(r.activities) ? r.activities : [],
       touched: (r.status && r.status !== "New Leads") || !!r.follow_up || (Array.isArray(r.activities) && r.activities.some((a) => a && /@/.test(a.by || ""))),   // someone has worked on it (status moved, follow-up set, or a person logged something)
