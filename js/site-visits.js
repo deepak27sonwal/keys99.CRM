@@ -3,7 +3,7 @@
   if (!page) return;
   const MIN = 60000, OPEN = ["Scheduled", "Confirmed"], EARLY = ["New Leads", "Contacted", "Interested", "Visit Scheduled"];
   const OUTCOMES = [["Interested", "Interested", "Move to Negotiations"], ["Not Interested", "Not Interested", "Mark as Spam"], ["Need More Time", "Need More Time", "Follow-up Later"], ["No Response", "No Response", "Re-attempt"]];
-  const state = { view: "calendar", mode: "month", day: startOfDay(new Date()), selId: null, range: "month", cFrom: "", cTo: "", cErr: "", q: "", status: "" };
+  const state = { view: "calendar", mode: "month", day: startOfDay(new Date()), selId: null, pop: false, range: "month", cFrom: "", cTo: "", cErr: "", q: "", status: "" };
   const RANGES = { today: "Today", yesterday: "Yesterday", "7d": "Last 7 days", "30d": "Last 30 days", month: "This month", "90d": "Last 3 months", all: "All time", custom: "Custom range…" };
   const ymdOf = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const shortD = (k) => { const d = parseYmd(k); return d ? d.toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric" }) : ""; };
@@ -31,6 +31,9 @@
   const on = (d) => V.filter((v) => dayKey(v.start) === dayKey(d));
   const range = (v, r) => inRangeTs(v.start, r, now());
   const sel = () => V.find((v) => v.id === state.selId) || null;
+  // on a phone the details open in a popup over the page instead of below the lists
+  const mq = window.matchMedia("(max-width:850px)"), mobile = () => mq.matches;
+  const closePop = () => { if (!state.pop) return; state.pop = false; draw(); const back = state.popFrom != null && page.querySelector(`[data-vid="${state.popFrom}"]`); if (back) back.focus(); };     // focus returns to the card that opened it
   const chooseDefault = () => { const d = on(state.day); if (!d.some((v) => v.id === state.selId)) state.selId = d.length ? d[0].id : null; };
 
   // ---------- small renderers ----------
@@ -127,12 +130,17 @@
           ${state.view === "calendar" ? calendar() : state.view === "list" ? listView() : teamView()}</section>
         <section class="card p sv-day"><div class="ch"><i data-lucide="map-pin"></i><h3>Site Visits – ${fmtLongDay(state.day)} (${dl.length})</h3></div>
           ${dl.length ? html`<div class="vlist">${dl.map(visitCard)}</div>` : html`<div class="empty-sm">No site visits on this day. <button class="auth-link" id="scheduleDay">Schedule one</button></div>`}</section>
-        ${details()}${upcomingCard()}</div>`);
+        ${mobile() ? raw("") : details()}${upcomingCard()}</div>
+      ${mobile() && state.pop && sel() ? html`<div class="sv-pop" id="svPop"><div class="sv-pop-box" role="dialog" aria-modal="true" aria-label="Site visit details"><button type="button" class="icon-btn sv-pop-x" id="svPopX" aria-label="Close details"><i data-lucide="x"></i></button>${details()}</div></div>` : raw("")}`);
+    document.body.style.overflow = mobile() && state.pop && sel() ? "hidden" : "";
     if (keep !== null) { const i = document.getElementById("listQ"); if (i) { i.focus(); i.setSelectionRange(keep, keep); } }
     bind();
   }
 
   // ---------- actions ----------
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.pop && !document.querySelector(".overlay.open")) closePop(); });
+  const onBreak = () => { if (!mobile()) state.pop = false; if (V.length || leads.length) draw(); };
+  if (mq.addEventListener) mq.addEventListener("change", onBreak); else if (mq.addListener) mq.addListener(onBreak);     // older Safari
   const refresh = async () => { if (await load()) draw(); };
   Data.onRemote(refresh);
   const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert("Could not save: " + e.message); } };
@@ -182,8 +190,8 @@
       if (n === 0) state.day = startOfDay(new Date()); else if (state.mode === "month") state.day = new Date(d.getFullYear(), d.getMonth() + n, 1); else state.day = new Date(+startOfDay(d) + (state.mode === "week" ? 7 : 1) * n * 86400000 + 3600000 * 0);
       state.day = startOfDay(state.day); draw();
     }));
-    $$("[data-day]").forEach((b) => (b.onclick = () => { const [y, m, d] = b.dataset.day.split("-").map(Number); state.day = new Date(y, m - 1, d); state.selId = null; draw(); }));
-    $$("[data-vid]").forEach((el) => { const go = (e) => { if (e.target.closest("[data-menu]")) return; const v = V.find((x) => x.id === Number(el.dataset.vid)); if (!v) return; state.selId = v.id; state.day = startOfDay(v.start); draw(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") go(e); }; });
+    $$("[data-day]").forEach((b) => (b.onclick = () => { const [y, m, d] = b.dataset.day.split("-").map(Number); state.day = new Date(y, m - 1, d); state.selId = null; state.pop = false; draw(); }));
+    $$("[data-vid]").forEach((el) => { const go = (e) => { if (e.target.closest("[data-menu]")) return; const v = V.find((x) => x.id === Number(el.dataset.vid)); if (!v) return; state.selId = v.id; state.day = startOfDay(v.start); state.pop = mobile(); state.popFrom = v.id; state.focusPop = state.pop; draw(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(e); } }; });
     $$("[data-menu]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu(b, V.find((x) => x.id === Number(b.dataset.menu))); }));
     const lq = $("#listQ"); if (lq) lq.oninput = () => { state.q = lq.value; draw(); };
     const ls = $("#listStatus"); if (ls) ls.onchange = () => { state.status = ls.value; draw(); };
@@ -202,6 +210,19 @@
     $("#syncCal").onclick = ics;
     $("#exportCsv").onclick = () => downloadCsv("keys99-site-visits.csv", ["Date", "Start", "End", "Customer", "Mobile", "Project", "Location", "Agent", "Status", "Outcome", "Converted to booking", "Remarks"],
       V.map((v) => [dayKey(v.start), fmtTime(v.start), fmtTime(v.end), v.name, v.mobile, v.project, v.place, v.agent, v.status, v.outcome, v.converted ? "Yes" : "No", v.remarks]));
+    const px = $("#svPopX"); if (px) px.onclick = closePop;
+    const dlg = $("#svPop .sv-pop-box");
+    if (dlg) {
+      dlg.tabIndex = -1; if (state.focusPop) { state.focusPop = false; (px || dlg).focus(); }     // keyboard users land inside the dialog when it opens
+      dlg.onkeydown = (e) => {     // Tab stays inside the dialog
+        if (e.key !== "Tab") return;
+        const f = [...dlg.querySelectorAll("a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex='-1'])")].filter((x) => x.offsetParent !== null);
+        if (!f.length) return; const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === dlg)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      };
+    }
+    const pv = $("#svPop"); if (pv) pv.onmousedown = (e) => { if (e.target === pv) closePop(); };
     const ev = $("#editVisit"); if (ev) ev.onclick = () => openEditVisit(sel(), refresh);
     const so = $("#saveOutcome"); if (so) so.onclick = () => { const c = page.querySelector("input[name=outcome]:checked"); saveOutcome(sel(), c ? c.value : "", $("#remarks").value); };
   }
