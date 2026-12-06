@@ -3,7 +3,7 @@
   if (!page) return;
   const MIN = 60000, OPEN = ["Scheduled", "Confirmed"], EARLY = ["New Leads", "Contacted", "Interested", "Visit Scheduled"];
   const OUTCOMES = [["Interested", "Interested", "Move to Negotiations"], ["Not Interested", "Not Interested", "Mark as Spam"], ["Need More Time", "Need More Time", "Follow-up Later"], ["No Response", "No Response", "Re-attempt"]];
-  const state = { view: "calendar", mode: "month", day: startOfDay(new Date()), selId: null, pop: false, range: "month", cFrom: "", cTo: "", cErr: "", q: "", status: "" };
+  const state = { view: "calendar", mode: "month", day: startOfDay(new Date()), selId: null, tab: "day", pop: false, range: "month", cFrom: "", cTo: "", cErr: "", q: "", status: "" };
   const RANGES = { today: "Today", yesterday: "Yesterday", "7d": "Last 7 days", "30d": "Last 30 days", month: "This month", "90d": "Last 3 months", all: "All time", custom: "Custom range…" };
   const ymdOf = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const shortD = (k) => { const d = parseYmd(k); return d ? d.toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric" }) : ""; };
@@ -107,10 +107,16 @@
         <button class="btn gold" id="saveOutcome" style="margin-top:10px" ${locked ? raw("disabled") : raw("")}><i data-lucide="check"></i>Save outcome${v.status !== "Completed" ? raw(" &amp; complete visit") : raw("")}</button></div></section>`;
   }
 
-  function upcomingCard() {
-    const up = V.filter((v) => v.start > now() && OPEN.includes(v.status)).slice(0, 4);
-    return html`<section class="card p sv-up"><div class="ch"><i data-lucide="calendar-clock"></i><h3>Upcoming Site Visits</h3><button class="more" id="viewAll" style="background:none;border:0;cursor:pointer">View All<i data-lucide="arrow-right"></i></button></div>
-      ${up.length ? html`<ul class="up-list">${up.map((v) => html`<li class="vs-${v.status}" data-vid="${v.id}" tabindex="0"><i data-lucide="clock"></i><div class="grow"><b>${fmtLongDay(v.start)} · ${fmtTime(v.start)}</b><small>${v.name} | ${place(v)}</small><small class="vc-who ${v.agent === "Unassigned" ? "none" : ""}"><i data-lucide="user-check"></i>${v.agent}</small></div><div class="vc-tags"><span class="badge b-${v.status}">${v.status}</span><span class="kind-chip k-${v.kind}" title="${VISIT_KINDS[v.kind].label}">${VISIT_KINDS[v.kind].tag}</span></div></li>`)}</ul>` : html`<div class="empty-sm">No upcoming site visits.</div>`}</section>`;
+  const upcomingAll = () => V.filter((v) => v.start > now() && OPEN.includes(v.status));
+  // one card, two tabs: the visits on the selected day, and the next upcoming visits
+  function listCard(dl) {
+    const upAll = upcomingAll(), up = upAll.slice(0, 4), tabs = [["day", "map-pin", "Site Visits", dl.length], ["upcoming", "calendar-clock", "Upcoming", upAll.length]];
+    const body = state.tab === "upcoming"
+      ? (up.length ? html`<ul class="up-list">${up.map((v) => html`<li class="vs-${v.status}" data-vid="${v.id}" tabindex="0"><i data-lucide="clock"></i><div class="grow"><b>${fmtLongDay(v.start)} · ${fmtTime(v.start)}</b><small>${v.name} | ${place(v)}</small><small class="vc-who ${v.agent === "Unassigned" ? "none" : ""}"><i data-lucide="user-check"></i>${v.agent}</small></div><div class="vc-tags"><span class="badge b-${v.status}">${v.status}</span><span class="kind-chip k-${v.kind}" title="${VISIT_KINDS[v.kind].label}">${VISIT_KINDS[v.kind].tag}</span></div></li>`)}</ul>
+          <button class="more sv-viewall" id="viewAll" type="button">View All<i data-lucide="arrow-right"></i></button>` : html`<div class="empty-sm">No upcoming site visits.</div>`)
+      : html`<p class="sv-dayhead">${fmtLongDay(state.day)}</p>${dl.length ? html`<div class="vlist">${dl.map(visitCard)}</div>` : html`<div class="empty-sm">No site visits on this day. <button class="auth-link" id="scheduleDay">Schedule one</button></div>`}`;
+    return html`<section class="card p sv-day"><div class="sv-tabs" role="tablist" aria-label="Site visit lists">${tabs.map(([k, ic, l, n]) => html`<button type="button" role="tab" id="svTab-${k}" data-tab="${k}" aria-selected="${state.tab === k ? "true" : "false"}" aria-controls="svPanel" tabindex="${state.tab === k ? "0" : "-1"}" class="${state.tab === k ? "on" : ""}"><i data-lucide="${ic}"></i>${l}<span class="sv-n">${n}</span></button>`)}</div>
+      <div id="svPanel" role="tabpanel" aria-labelledby="svTab-${state.tab}">${body}</div></section>`;
   }
 
   // ---------- page ----------
@@ -128,9 +134,8 @@
       <div class="sv-grid">
         <section class="card p sv-cal"><div class="seg wide">${[["calendar", "calendar-days", "Calendar View"], ["list", "list", "List View"], ["team", "users", "Team View"]].map(([k, ic, l]) => html`<button data-view="${k}" class="${state.view === k ? "on" : ""}"><i data-lucide="${ic}"></i>${l}</button>`)}</div>
           ${state.view === "calendar" ? calendar() : state.view === "list" ? listView() : teamView()}</section>
-        <section class="card p sv-day"><div class="ch"><i data-lucide="map-pin"></i><h3>Site Visits – ${fmtLongDay(state.day)} (${dl.length})</h3></div>
-          ${dl.length ? html`<div class="vlist">${dl.map(visitCard)}</div>` : html`<div class="empty-sm">No site visits on this day. <button class="auth-link" id="scheduleDay">Schedule one</button></div>`}</section>
-        ${mobile() ? raw("") : details()}${upcomingCard()}</div>
+        ${listCard(dl)}
+        ${mobile() ? raw("") : details()}</div>
       ${mobile() && state.pop && sel() ? html`<div class="sv-pop" id="svPop"><div class="sv-pop-box" role="dialog" aria-modal="true" aria-label="Site visit details"><button type="button" class="icon-btn sv-pop-x" id="svPopX" aria-label="Close details"><i data-lucide="x"></i></button>${details()}</div></div>` : raw("")}`);
     document.body.style.overflow = mobile() && state.pop && sel() ? "hidden" : "";
     if (keep !== null) { const i = document.getElementById("listQ"); if (i) { i.focus(); i.setSelectionRange(keep, keep); } }
@@ -190,7 +195,7 @@
       if (n === 0) state.day = startOfDay(new Date()); else if (state.mode === "month") state.day = new Date(d.getFullYear(), d.getMonth() + n, 1); else state.day = new Date(+startOfDay(d) + (state.mode === "week" ? 7 : 1) * n * 86400000 + 3600000 * 0);
       state.day = startOfDay(state.day); draw();
     }));
-    $$("[data-day]").forEach((b) => (b.onclick = () => { const [y, m, d] = b.dataset.day.split("-").map(Number); state.day = new Date(y, m - 1, d); state.selId = null; state.pop = false; draw(); }));
+    $$("[data-day]").forEach((b) => (b.onclick = () => { const [y, m, d] = b.dataset.day.split("-").map(Number); state.day = new Date(y, m - 1, d); state.selId = null; state.pop = false; state.tab = "day"; draw(); }));
     $$("[data-vid]").forEach((el) => { const go = (e) => { if (e.target.closest("[data-menu]")) return; const v = V.find((x) => x.id === Number(el.dataset.vid)); if (!v) return; state.selId = v.id; state.day = startOfDay(v.start); state.pop = mobile(); state.popFrom = v.id; state.focusPop = state.pop; draw(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(e); } }; });
     $$("[data-menu]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu(b, V.find((x) => x.id === Number(b.dataset.menu))); }));
     const lq = $("#listQ"); if (lq) lq.oninput = () => { state.q = lq.value; draw(); };
@@ -202,7 +207,11 @@
     };
     const cf = $("#cFrom"), ct = $("#cTo");
     if (cf && ct) { const apply = () => { const a = parseYmd(cf.value), z = parseYmd(ct.value); state.cFrom = cf.value; state.cTo = ct.value; state.cErr = !a || !z ? "Choose both a From and a To date." : a > z ? "The From date must be on or before the To date." : (z - a) / 864e5 > 800 ? "Please choose a period of 800 days or less." : ""; draw(); }; cf.onchange = apply; ct.onchange = apply; }
-    $("#viewAll").onclick = () => { state.view = "list"; state.status = ""; state.range = "all"; state.cErr = ""; draw(); };     // the Upcoming card ignores the period, so its View All must not hide anything
+    $$("[data-tab]").forEach((b) => {
+      b.onclick = () => { state.tab = b.dataset.tab; draw(); };
+      b.onkeydown = (e) => { const k = { ArrowRight: 1, ArrowLeft: -1, Home: "day", End: "upcoming" }[e.key]; if (k === undefined) return; e.preventDefault(); state.tab = typeof k === "string" ? k : state.tab === "day" ? "upcoming" : "day"; draw(); const t = $("#svTab-" + state.tab); if (t) t.focus(); };
+    });
+    const va = $("#viewAll"); if (va) va.onclick = () => { state.view = "list"; state.status = ""; state.range = "all"; state.cErr = ""; draw(); };     // the Upcoming card ignores the period, so its View All must not hide anything
     $("#schedule").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh);
     $("#scheduleVc").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh, "video_call");
     $("#scheduleRevisit").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh, "revisit");
