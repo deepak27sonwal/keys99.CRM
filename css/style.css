@@ -1972,3 +1972,38 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
   .btn,.icon-btn,.pill,.act,.seg button,.sv-tabs button,.cal-cell,.vcard,.kb-card,.kpi,.up-list li,.pp-card{transition:none}
   .btn:hover,.pill:hover,.kpi:hover,.vcard:hover,.up-list li:hover,.pp-card:hover,.kb-card:hover{transform:none}
 }
+
+/* ===== depth & polish layer ===== layered shadows, a little light on top of cards, glass bars, tabular numbers */
+:root{
+  --r:12px;
+  --shadow-1:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.05);
+  --shadow-2:0 2px 4px rgba(16,24,40,.05),0 8px 20px -6px rgba(16,24,40,.12);
+  --shadow-3:0 4px 8px rgba(16,24,40,.06),0 24px 48px -12px rgba(16,24,40,.22);
+  --glass:rgba(255,255,255,.78);
+  --sheen:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,0) 60%);
+}
+:root[data-theme="dark"]{
+  --shadow-1:0 1px 2px rgba(0,0,0,.45),0 1px 3px rgba(0,0,0,.35);
+  --shadow-2:0 2px 4px rgba(0,0,0,.4),0 10px 24px -6px rgba(0,0,0,.6);
+  --shadow-3:0 4px 8px rgba(0,0,0,.45),0 28px 56px -12px rgba(0,0,0,.75);
+  --glass:rgba(22,33,43,.78);
+  --sheen:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 60%);
+}
+.card,.kpi{border-radius:var(--r);box-shadow:var(--shadow-1)}
+.kpi{background-image:var(--sheen)}
+:root[data-theme="dark"] .card,:root[data-theme="dark"] .kpi{box-shadow:var(--shadow-1),inset 0 1px 0 rgba(255,255,255,.04)}
+.kpi:hover,.kb-card:hover,.vcard:hover,.pp-card:hover{box-shadow:var(--shadow-2)}
+.vcard.sel,.vcard.sel:hover{box-shadow:0 0 0 2px var(--vc),var(--shadow-2)}      /* the selected visit keeps its ring while hovered */
+.modal{box-shadow:var(--shadow-3)}
+.menu-pop,.dd-pop{box-shadow:var(--shadow-3)}
+.toast{box-shadow:var(--shadow-3)}
+.topbar{background:var(--glass);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px)}
+.overlay{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+/* figures line up in columns and do not jitter while counting */
+.kpi .val,.tile b,.tiles4 b,.kpis .val,.mid b,.leads-t td,.pp-t td,.team-t td,.fin td{font-variant-numeric:tabular-nums}
+h1,h2{text-wrap:balance}
+@media(max-width:900px){:root{--shadow-2:0 2px 4px rgba(16,24,40,.05),0 6px 14px -6px rgba(16,24,40,.12)}}
+@media(prefers-reduced-transparency:reduce){
+  .topbar{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .overlay{-webkit-backdrop-filter:none;backdrop-filter:none}
+}
