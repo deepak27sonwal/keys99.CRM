@@ -3,7 +3,13 @@
   if (!page) return;
   const MIN = 60000, OPEN = ["Scheduled", "Confirmed"], EARLY = ["New Leads", "Contacted", "Interested", "Visit Scheduled"];
   const OUTCOMES = [["Interested", "Interested", "Move to Negotiations"], ["Not Interested", "Not Interested", "Mark as Spam"], ["Need More Time", "Need More Time", "Follow-up Later"], ["No Response", "No Response", "Re-attempt"]];
-  const state = { view: "calendar", mode: "month", day: startOfDay(new Date()), selId: null, range: "month", q: "", status: "" };
+  const state = { view: "calendar", mode: "month", day: startOfDay(new Date()), selId: null, range: "month", cFrom: "", cTo: "", cErr: "", q: "", status: "" };
+  const RANGES = { today: "Today", yesterday: "Yesterday", "7d": "Last 7 days", "30d": "Last 30 days", month: "This month", "90d": "Last 3 months", all: "All time", custom: "Custom range…" };
+  const ymdOf = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const shortD = (k) => { const d = parseYmd(k); return d ? d.toLocaleString("en-US", { day: "numeric", month: "short", year: "numeric" }) : ""; };
+  const periodName = () => (state.range === "custom" ? (state.cFrom && state.cTo && !state.cErr ? shortD(state.cFrom) + " – " + shortD(state.cTo) : "Custom range") : RANGES[state.range]);
+  // the period picked at the top drives the dashboard, the List view and the Team view
+  const inPeriod = () => { if (state.range === "custom") setCustomRange(state.cFrom, state.cTo); return V.filter((v) => range(v, state.range)); };
   let leads = [], visits = [], bookings = [], byId = new Map(), booked = new Set(), V = [];
 
   // ---------- data ----------
@@ -65,8 +71,8 @@
   }
 
   function listView() {
-    const q = state.q.toLowerCase(), rows = [...V].reverse().filter((v) => (!state.status || v.status === state.status) && (!q || [v.name, v.mobile, v.project, v.place, v.agent].join(" ").toLowerCase().includes(q)));
-    return html`<div class="cal-bar lv-bar"><h3>All site visits (${rows.length})</h3><div class="row fbar"><div class="search sm fb-s"><i data-lucide="search"></i><input id="listQ" placeholder="Search visits…" value="${state.q}"></div>
+    const q = state.q.toLowerCase(), rows = inPeriod().reverse().filter((v) => (!state.status || v.status === state.status) && (!q || [v.name, v.mobile, v.project, v.place, v.agent].join(" ").toLowerCase().includes(q)));
+    return html`<div class="cal-bar lv-bar"><h3>All site visits (${rows.length}) · ${periodName()}</h3><div class="row fbar"><div class="search sm fb-s"><i data-lucide="search"></i><input id="listQ" placeholder="Search visits…" value="${state.q}"></div>
       <div class="frow"><select class="select" id="listStatus"><option value="">Status: All</option>${VISIT_STATUSES.map((s) => html`<option ${s === state.status ? raw("selected") : raw("")}>${s}</option>`)}</select></div></div></div>
       <div class="table-wrap"><table class="mini-t sv-t"><thead><tr><th>Date &amp; time</th><th>Customer</th><th>Project</th><th>Agent</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.length ? rows.slice(0, 200).map((v) => html`<tr class="${state.selId === v.id ? "sel" : ""}" data-vid="${v.id}" tabindex="0"><td><b>${fmtLongDay(v.start)}</b><small>${range2(v)}</small></td><td>${v.name}<small>${v.mobile}</small></td><td>${place(v)}</td><td>${v.agent}</td>
@@ -74,9 +80,9 @@
   }
 
   function teamView() {
-    const by = new Map(); V.forEach((v) => (by.get(v.agent) || by.set(v.agent, []).get(v.agent)).push(v));
+    const by = new Map(); inPeriod().forEach((v) => (by.get(v.agent) || by.set(v.agent, []).get(v.agent)).push(v));
     const rows = [...by].map(([a, L]) => ({ a, t: L.length, up: L.filter((v) => v.start > now() && OPEN.includes(v.status)).length, c: L.filter((v) => v.status === "Completed").length, x: L.filter((v) => v.status === "Cancelled").length, cv: L.filter((v) => v.converted).length })).sort((p, q) => q.t - p.t);
-    return html`<div class="cal-bar"><h3>Team view</h3></div><div class="table-wrap"><table class="mini-t sv-t"><thead><tr><th>Agent</th><th>Total</th><th>Upcoming</th><th>Completed</th><th>Cancelled</th><th>Converted</th></tr></thead><tbody>
+    return html`<div class="cal-bar"><h3>Team view · ${periodName()}</h3></div><div class="table-wrap"><table class="mini-t sv-t"><thead><tr><th>Agent</th><th>Total</th><th>Upcoming</th><th>Completed</th><th>Cancelled</th><th>Converted</th></tr></thead><tbody>
       ${rows.length ? rows.map((r) => html`<tr><td><div class="row">${avatar(r.a, 28)}<b>${r.a}</b></div></td><td>${r.t}</td><td>${r.up}</td><td>${r.c}</td><td>${r.x}</td><td>${r.cv}${r.t ? html` <small class="inl">(${((r.cv / r.t) * 100).toFixed(0)}%)</small>` : raw("")}</td></tr>`) : html`<tr><td colspan="6" class="empty">No site visits yet.</td></tr>`}</tbody></table></div>`;
   }
 
@@ -98,14 +104,6 @@
         <button class="btn gold" id="saveOutcome" style="margin-top:10px" ${locked ? raw("disabled") : raw("")}><i data-lucide="check"></i>Save outcome${v.status !== "Completed" ? raw(" &amp; complete visit") : raw("")}</button></div></section>`;
   }
 
-  function insights() {
-    const L = V.filter((v) => range(v, state.range)), t = L.length, c = L.filter((v) => v.status === "Completed").length, x = L.filter((v) => v.status === "Cancelled").length;
-    const prog = L.filter((v) => OPEN.includes(v.status) && v.start <= now() && now() <= v.end).length, cv = L.filter((v) => v.converted).length;
-    const tile = (n, l, ic, cls) => html`<div class="tile ${cls || ""}"><i data-lucide="${ic}"></i><b>${n}</b><span>${l}</span></div>`;
-    return html`<section class="card p sv-ins"><div class="ch"><i data-lucide="bar-chart-3"></i><h3>Site Visit Insights</h3><select class="select" id="insRange" style="margin-left:auto">${raw([["today", "Today"], ["yesterday", "Yesterday"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["month", "This Month"], ["all", "All time"]].map(([k, l]) => `<option value="${k}" ${state.range === k ? "selected" : ""}>${esc(l)}</option>`).join(""))}</select></div>
-      <div class="tiles">${tile(t, "Total Visits", "calendar-check")}${tile(c, "Completed", "circle-check", "g")}${tile(prog, "In Progress", "car")}${tile(x, "Cancelled", "circle-x", "r")}${tile(`${cv}`, `Converted${t ? " (" + ((cv / t) * 100).toFixed(1) + "%)" : ""}`, "filter", "o")}</div></section>`;
-  }
-
   function upcomingCard() {
     const up = V.filter((v) => v.start > now() && OPEN.includes(v.status)).slice(0, 4);
     return html`<section class="card p sv-up"><div class="ch"><i data-lucide="calendar-clock"></i><h3>Upcoming Site Visits</h3><button class="more" id="viewAll" style="background:none;border:0;cursor:pointer">View All<i data-lucide="arrow-right"></i></button></div>
@@ -115,20 +113,21 @@
   // ---------- page ----------
   function draw() {
     chooseDefault();
-    const t = V.length, today = V.filter((v) => dayKey(v.start) === dayKey(now())).length, up = V.filter((v) => v.start > now() && OPEN.includes(v.status)).length,
-      c = V.filter((v) => v.status === "Completed").length, x = V.filter((v) => v.status === "Cancelled").length, cv = V.filter((v) => v.converted).length;
+    const L = inPeriod(), t = L.length, up = L.filter((v) => v.start > now() && OPEN.includes(v.status)).length, prog = L.filter((v) => OPEN.includes(v.status) && v.start <= now() && now() <= v.end).length,
+      c = L.filter((v) => v.status === "Completed").length, x = L.filter((v) => v.status === "Cancelled").length, cv = L.filter((v) => v.converted).length;
     const dl = on(state.day);
     const keep = document.activeElement && document.activeElement.id === "listQ" ? document.activeElement.selectionStart : null;
     render(page, html`
       <div class="page-head"><div><h1>Site Visit Management</h1><p class="sub">Plan, track and manage customer site visits, with team, project and conversion tracking.</p></div>
-        <div class="btns"><button class="btn" id="exportCsv"><i data-lucide="download"></i>Export</button><button class="btn" id="syncCal"><i data-lucide="calendar-sync"></i>Sync Calendar</button><button class="btn gold" id="schedule"><i data-lucide="plus"></i>Schedule Site Visit</button><button class="btn gold outline-gold" id="scheduleVc"><i data-lucide="video"></i>Schedule VC</button><button class="btn gold outline-gold" id="scheduleRevisit"><i data-lucide="repeat"></i>Schedule Revisit</button></div></div>
-      <div class="kpis k6">${stat("Total Scheduled", t, "calendar-check", "", true)}${stat("Today", today, "calendar-days")}${stat("Upcoming", up, "hourglass")}${stat("Completed", c, "circle-check", "ic-green")}${stat("Cancelled", x, "circle-x", "ic-red")}${stat(`Converted to Booking${t ? " (" + ((cv / t) * 100).toFixed(1) + "%)" : ""}`, cv, "handshake")}</div>
+        <div class="btns"><div class="range-box"><select class="select" id="svRange" aria-label="Period">${Object.entries(RANGES).map(([k, v]) => html`<option value="${k}" ${k === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select>${state.range === "custom" ? html`<div class="range-custom"><label>From<input type="date" id="cFrom" value="${state.cFrom}" max="${state.cTo || ""}"></label><label>To<input type="date" id="cTo" value="${state.cTo}" min="${state.cFrom || ""}"></label></div>` : raw("")}</div><button class="btn" id="exportCsv"><i data-lucide="download"></i>Export</button><button class="btn" id="syncCal"><i data-lucide="calendar-sync"></i>Sync Calendar</button><button class="btn gold" id="schedule"><i data-lucide="plus"></i>Schedule Site Visit</button><button class="btn gold outline-gold" id="scheduleVc"><i data-lucide="video"></i>Schedule VC</button><button class="btn gold outline-gold" id="scheduleRevisit"><i data-lucide="repeat"></i>Schedule Revisit</button></div></div>
+      ${state.cErr ? html`<p class="f-err" role="alert" style="display:block;margin:0 0 8px">${state.cErr}</p>` : raw("")}
+      <div class="kpis k6" aria-label="Site visits, ${periodName()}">${stat("Total Visits", t, "calendar-check", "", true)}${stat("Upcoming", up, "hourglass")}${stat("In Progress", prog, "car")}${stat("Completed", c, "circle-check", "ic-green")}${stat("Cancelled", x, "circle-x", "ic-red")}${stat(`Converted to Booking${t ? " (" + ((cv / t) * 100).toFixed(1) + "%)" : ""}`, cv, "handshake")}</div>
       <div class="sv-grid">
         <section class="card p sv-cal"><div class="seg wide">${[["calendar", "calendar-days", "Calendar View"], ["list", "list", "List View"], ["team", "users", "Team View"]].map(([k, ic, l]) => html`<button data-view="${k}" class="${state.view === k ? "on" : ""}"><i data-lucide="${ic}"></i>${l}</button>`)}</div>
           ${state.view === "calendar" ? calendar() : state.view === "list" ? listView() : teamView()}</section>
         <section class="card p sv-day"><div class="ch"><i data-lucide="map-pin"></i><h3>Site Visits – ${fmtLongDay(state.day)} (${dl.length})</h3></div>
           ${dl.length ? html`<div class="vlist">${dl.map(visitCard)}</div>` : html`<div class="empty-sm">No site visits on this day. <button class="auth-link" id="scheduleDay">Schedule one</button></div>`}</section>
-        ${details()}${insights()}${upcomingCard()}</div>`);
+        ${details()}${upcomingCard()}</div>`);
     if (keep !== null) { const i = document.getElementById("listQ"); if (i) { i.focus(); i.setSelectionRange(keep, keep); } }
     bind();
   }
@@ -188,7 +187,13 @@
     $$("[data-menu]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu(b, V.find((x) => x.id === Number(b.dataset.menu))); }));
     const lq = $("#listQ"); if (lq) lq.oninput = () => { state.q = lq.value; draw(); };
     const ls = $("#listStatus"); if (ls) ls.onchange = () => { state.status = ls.value; draw(); };
-    $("#insRange").onchange = (e) => { state.range = e.target.value; draw(); };
+    $("#svRange").onchange = (e) => {
+      state.range = e.target.value;
+      if (state.range === "custom" && !state.cFrom) { const t = new Date(); state.cTo = ymdOf(t); t.setDate(t.getDate() - 6); state.cFrom = ymdOf(t); state.cErr = ""; }
+      draw();
+    };
+    const cf = $("#cFrom"), ct = $("#cTo");
+    if (cf && ct) { const apply = () => { const a = parseYmd(cf.value), z = parseYmd(ct.value); state.cFrom = cf.value; state.cTo = ct.value; state.cErr = !a || !z ? "Choose both a From and a To date." : a > z ? "The From date must be on or before the To date." : (z - a) / 864e5 > 800 ? "Please choose a period of 800 days or less." : ""; draw(); }; cf.onchange = apply; ct.onchange = apply; }
     $("#viewAll").onclick = () => { state.view = "list"; state.status = ""; draw(); };
     $("#schedule").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh);
     $("#scheduleVc").onclick = () => openScheduleVisit(leads, { date: dayKey(state.day) }, refresh, "video_call");

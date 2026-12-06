@@ -605,8 +605,8 @@ table{width:100%;border-collapse:collapse}
 .b-Completed{background:var(--b-ccfbf1);color:var(--t-0f766e)}.b-Cancelled{background:var(--b-fee2e2);color:var(--t-b91c1c)}
 .vs-Scheduled{--vc:#f59e0b}.vs-Confirmed{--vc:#16a34a}.vs-Completed{--vc:#0f766e}.vs-Cancelled{--vc:#dc2626}
 .kpi.ic-green [data-lucide]{color:var(--t-16a34a)}.kpi.ic-red [data-lucide]{color:var(--t-dc2626)}
-.sv-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.95fr);grid-template-areas:"cal day det" "ins up det";gap:16px;align-items:start}
-.sv-cal{grid-area:cal}.sv-day{grid-area:day}.sv-det{grid-area:det}.sv-ins{grid-area:ins}.sv-up{grid-area:up}
+.sv-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.95fr);grid-template-areas:"cal day det" "up up det";gap:16px;align-items:start}
+.sv-cal{grid-area:cal}.sv-day{grid-area:day}.sv-det{grid-area:det}.sv-up{grid-area:up}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--b-ffffff)}
 .seg button{padding:6px 12px;border:0;background:var(--b-ffffff);color:var(--t-334155);font-size:13px;display:inline-flex;align-items:center;gap:6px}
 .seg button.on{background:var(--brand-700);color:#fff;font-weight:600}
@@ -678,9 +678,9 @@ table{width:100%;border-collapse:collapse}
 .menu-pop{position:fixed;z-index:130;min-width:190px;background:var(--b-ffffff);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.18);padding:4px;display:flex;flex-direction:column}
 .menu-pop button{display:flex;align-items:center;gap:10px;padding:9px 12px;border:0;background:none;border-radius:6px;text-align:left;font-size:14px}.menu-pop button:hover,.menu-pop button:focus{background:var(--brand-50);outline:none}
 .menu-pop [data-lucide]{width:16px;height:16px;color:var(--bt-500)}
-@media(max-width:1300px){.sv-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"cal day" "det det" "ins up"}}
+@media(max-width:1300px){.sv-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"cal day" "det det" "up up"}}
 @media(max-width:850px){
-  .sv-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"cal" "day" "det" "ins" "up"}
+  .sv-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"cal" "day" "det" "up"}
   .cal-cell{min-height:52px;padding:4px}.cal-chip i{display:none}.cal-chip{padding:1px 6px}
   .wk-grid{grid-template-columns:repeat(7,minmax(86px,1fr));overflow-x:auto}
   .tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
