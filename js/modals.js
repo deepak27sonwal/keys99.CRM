@@ -68,7 +68,19 @@ const todayStr = () => nowLocal().slice(0, 10);
 const labelOf = (el) => { const l = el.closest("label"); const t = l ? [...l.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ") : ""; return t.replace(/\*|\(.*?\)/g, "").replace(/\s+/g, " ").trim() || el.name; };
 // Returns an error message for one control, or "" when it is fine. A date that has not been changed is never complained about (an overdue follow-up must not block saving other edits).
 function fieldError(el, form) {
-  const val = String(el.value || "").trim(), name = el.name, label = labelOf(el), changed = el.dataset.init !== el.value;
+  let val = String(el.value || "").trim(); const name = el.name, label = labelOf(el), changed = el.dataset.init !== el.value;
+  if (el.dataset.money !== undefined) {     // an amount typed with commas: check the plain number
+    val = val.replace(/,/g, ""); if (!val) return el.dataset.req === "1" ? "Enter " + label.toLowerCase() : "";
+    const min = el.dataset.min === undefined ? 0 : Number(el.dataset.min), st = Number(el.dataset.step || 0);
+    if (/^-/.test(val)) return "Amount can't be negative";
+    if (!/^\d+(\.\d*)?$/.test(val) || val.endsWith(".")) return "Enter a valid amount, e.g. 25,50,000";
+    if (/\.\d{3,}$/.test(val)) return "Use at most 2 decimal places";
+    if (st === 1 && val.includes(".") && changed) return "Enter a whole number";     // an older saved amount with paise must not block other edits
+    if (st > 1 && changed && Math.abs(Number(val) / st - Math.round(Number(val) / st)) > 1e-6) return "Use a multiple of " + st;
+    if (inWords(val) === "Amount is too large") return "Amount is too large";
+    if (Number(val) < min) return name === "booking_value" ? "Booking value must be more than 0" : "Amount must be at least " + min;
+    return "";
+  }
   if (!val) return el.dataset.req === "1" ? (el.tagName === "SELECT" ? "Choose " : "Enter ") + label.toLowerCase() : "";
   if (["name", "contact_person", "closing_manager_name", "designation", "team", "developer", "project", "location", "city", "agent"].includes(name)) {
     if (val.length < 2) return label + " needs at least 2 characters";
@@ -130,13 +142,29 @@ function openModal(title, body, onSubmit, submitLabel = "Save") {
     e.preventDefault(); say("");
     const n = vd.validate(); if (n) return say(n === 1 ? "Please fix the highlighted field." : "Please fix the " + n + " highlighted fields.");
     const btn = form.querySelector("[type=submit]"); btn.disabled = true;
-    try { await onSubmit(Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]))); close(); }
+    const money = new Set([...form.querySelectorAll("input[data-money]")].map((i) => i.name));
+    try { await onSubmit(Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, typeof v === "string" ? (money.has(k) ? v.replace(/,/g, "") : v).trim() : v]))); close(); }
     catch (err) { btn.disabled = false; say("Could not save: " + (err.message || err)); }
   };
+  wireMoney(form);
   const first = form.querySelector("input:not([type=hidden]),textarea,.dd-btn,select:not([data-dd-ready])"); if (first) first.focus();
 }
 const field = (label, name, value = "", type = "text", attrs = "", cls = "") =>
   html`<label class="${cls}">${label}<input name="${name}" type="${type}" value="${value}" ${raw(attrs)}></label>`;
+// An amount typed in digits: Indian commas as you type, and the amount in words underneath. attrs may carry min / step (as data-min / data-step); the saved value is the plain number.
+const moneyField = (label, name, value = "", { min = 0, step = 0, required = false, placeholder = "", cls = "" } = {}) =>
+  html`<label class="${cls}">${label}<input name="${name}" type="text" inputmode="decimal" maxlength="24" autocomplete="off" data-money data-min="${min}" ${raw(step ? `data-step="${step}"` : "")} ${raw(required ? "required" : "")} ${raw(placeholder ? `placeholder="${esc(placeholder)}"` : "")} value="${fmtIN(value)}"><small class="money-words" aria-live="polite"></small></label>`;
+function wireMoney(root) {
+  root.querySelectorAll("input[data-money]").forEach((inp) => {
+    const out = inp.closest("label").querySelector(".money-words"), show = () => { if (out) out.textContent = inWords(inp.value); };
+    inp.addEventListener("input", () => {
+      const before = inp.value, pos = inp.selectionStart == null ? before.length : inp.selectionStart, sig = before.slice(0, pos).replace(/[^\d.]/g, "").length, next = fmtIN(before);
+      if (next !== before) { inp.value = next; let n = 0, i = 0; for (; i < next.length && n < sig; i++) if (/[\d.]/.test(next[i])) n++; try { inp.setSelectionRange(i, i); } catch { /* not supported */ } }
+      show();
+    });
+    show();
+  });
+}
 // A pick-or-type field: a text input with a chevron that opens the full list of values already used; anything typed that is not in the list is kept as a new value.
 const comboField = (label, name, value = "", { cls = "", placeholder = "" } = {}) =>
   html`<label class="${cls}">${label}<span class="combo-in"><input name="${name}" type="text" value="${value}" ${raw(placeholder ? `placeholder="${esc(placeholder)}"` : "")} autocomplete="off"><button type="button" class="combo-btn" tabindex="-1" aria-label="Show ${label} list"><i data-lucide="chevron-down"></i></button></span></label>`;
@@ -462,7 +490,7 @@ async function openBooking(lead, done) {
     ${field("Developer", "developer", (old && old.developer) || lead.developer || "")}${field("Booking date & time *", "booked_at", initAt, "datetime-local", "required")}
     ${configPicker({ type: cfg.type, value: cfg.value, label: "Configuration *" })}
     ${field("Wing No", "wing_no", (old && old.wing_no) || "")}${field("Flat No *", "flat_no", (old && old.flat_no) || "", "text", "required")}
-    ${field("Agreement / Consideration value (₹) *", "booking_value", val0, "number", 'required min="1" step="1"', "full")}
+    ${moneyField("Agreement / Consideration value (₹) *", "booking_value", val0, { min: 1, step: 1, required: true, cls: "full" })}
     ${field("Agreement rate (%) *", "agreement_rate", rate0, "number", 'required min="0" max="100" step="0.01"')}${selectField("Commission status", "commission_status", ["Pending", "Received"], (old && old.commission_status) || "Pending")}
     ${field("Project closing manager name", "closing_manager_name", (old && old.closing_manager_name) || "")}${field("Closing manager mobile no", "closing_manager_mobile", (old && old.closing_manager_mobile) || "", "tel", 'pattern="[0-9+ \\-]{10,15}" placeholder="10 digits"')}
     <p class="full muted" style="font-size:12px">Commission = agreement value × agreement rate.</p></div>`,
