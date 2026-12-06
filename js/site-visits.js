@@ -61,7 +61,7 @@
       const by = new Map(); V.filter((v) => v.status !== "Cancelled").forEach((v) => { const k = dayKey(v.start); by.set(k, (by.get(k) || 0) + 1); });
       return html`${toolbar}<div class="cal-grid" role="grid"><div class="cal-wd">${WD.map((w) => html`<span>${w}</span>`)}</div>
         <div class="cal-cells">${cells.map((d) => { const k = dayKey(d), n = by.get(k) || 0; return html`<button class="cal-cell ${d.getMonth() !== m ? "dim" : ""} ${k === dayKey(state.day) ? "sel" : ""} ${k === dayKey(nowD) ? "today" : ""}" data-day="${k}" aria-label="${fmtLongDay(d)}${n ? ", " + n + " visits" : ""}">
-          <span class="cal-d">${d.getDate()}</span>${n ? html`<span class="cal-chip c${Math.min(n, 3)}"><b>${n}</b><i> Visit${n > 1 ? "s" : ""}</i></span>` : raw("")}</button>`; })}</div></div>`;
+          <span class="cal-num">${d.getDate()}</span>${n ? html`<span class="cal-chip c${Math.min(n, 3)}"><b>${n}</b><i> Visit${n > 1 ? "s" : ""}</i></span>` : raw("")}</button>`; })}</div></div>`;
     }
     if (state.mode === "week") {
       const ws = weekStart(d0);
