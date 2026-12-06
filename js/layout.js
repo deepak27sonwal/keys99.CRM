@@ -88,7 +88,7 @@ async function mountShell(active) {
           </div>
         </header>
         ${me.isManager && SCOPED.includes(active) ? Scope.bar() : raw("")}
-        <main id="main"><div id="page"><div class="empty">Loading…</div></div></main>
+        <main id="main"><div id="page">${window.skeletonPage ? skeletonPage() : raw('<div class="empty">Loading…</div>')}</div></main>
       </div>
     </div>`);
   if (me.isManager && SCOPED.includes(active)) Scope.wire(root);

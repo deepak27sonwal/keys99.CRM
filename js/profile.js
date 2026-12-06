@@ -22,7 +22,7 @@
       ${hr.err ? html`<div class="pf-note err" role="alert">Could not load your active hours: ${hr.err}</div>` : raw("")}
       <div class="hr-kpis">${kp.map(([l, m]) => html`<div class="hr-k"><small>${l}</small><b>${hr.loading ? "…" : Hours.fmt(m)}</b></div>`)}</div>
       ${Hours.controls(hr)}
-      ${hr.loading ? html`<p class="muted pf-h">Loading…</p>` : rows.length ? html`<p class="hr-sum"><b>${Hours.fmt(sm.total)}</b> in this period · ${sm.daysActive} active day${sm.daysActive === 1 ? "" : "s"} · average <b>${Hours.fmt(sm.avg)}</b> per active day · longest <b>${Hours.fmt(sm.longest)}</b> (${nice(sm.longestDay)})</p>
+      ${hr.loading ? html`<div class="pf-h">${skelRows(2)}</div>` : rows.length ? html`<p class="hr-sum"><b>${Hours.fmt(sm.total)}</b> in this period · ${sm.daysActive} active day${sm.daysActive === 1 ? "" : "s"} · average <b>${Hours.fmt(sm.avg)}</b> per active day · longest <b>${Hours.fmt(sm.longest)}</b> (${nice(sm.longestDay)})</p>
         <div class="hr-chart"><canvas id="hrChart" role="img" aria-label="Active hours over time"></canvas></div>` : html`<div class="hr-empty"><i data-lucide="timer-off"></i><p>No active time recorded in this period yet.</p></div>`}
       <p class="muted hr-note">A minute counts only while this tab is open and you are using it (mouse, keys, scroll or touch). Idle time is not counted.</p></section>`;
   }

@@ -239,7 +239,7 @@
       ${hr.err ? html`<div class="pf-note err" role="alert">Could not load active hours: ${hr.err}</div>` : raw("")}
       <div class="kpis k4 hr-akpis">${kp.map((k) => kpiCard([k[0], hr.loading ? "…" : k[1], "", k[2], k[3], k[4]]))}</div>
       <div class="card p">${Hours.controls(hr, extra)}<p class="muted" style="font-size:12.5px;margin:2px 0 0">${nice(f)}${f === t ? "" : " – " + nice(t)} · ${per.length} ${per.length === 1 ? "person" : "people"}</p></div>
-      ${hr.loading ? html`<div class="card p"><p class="muted">Loading…</p></div>` : html`
+      ${hr.loading ? html`<div class="card p">${skelRows(3)}</div>` : html`
       <div class="grid g-hours"><section class="card p"><div class="ch"><h3><i data-lucide="bar-chart-3"></i> ${mem ? "Daily history" : "Team active time"}</h3></div><div class="hr-chart"><canvas id="hrTeam" role="img" aria-label="Active hours over time"></canvas></div></section>
         ${mem ? raw("") : html`<section class="card p"><div class="ch"><h3><i data-lucide="users-round"></i> Hours by member</h3></div><div class="hr-chart"><canvas id="hrMembers" role="img" aria-label="Active hours by member"></canvas></div></section>`}</div>
       <div class="card table-wrap"><table class="team-t hr-t"><thead><tr>${["Member", "Team", "Today", "Yesterday", "Period total", "Days active", "Avg / active day", "Last seen"].map((h) => html`<th>${h}</th>`)}</tr></thead><tbody>
@@ -264,7 +264,7 @@
     const box = page.querySelector("#tmHours"); if (!box) return; const u = loginOf(m);
     if (!u) { box.innerHTML = '<small class="muted">No login yet, so no active hours.</small>'; return; }
     let rows = memHrs.get(m.id); const stale = !rows || Date.now() - rows.at > 120000;
-    if (stale) { box.innerHTML = '<small class="muted">Loading…</small>'; try { rows = { at: Date.now(), rows: await Data.getActiveTime(dayKeyOf(-29), dayKeyOf(0), u.user_id) }; memHrs.set(m.id, rows); } catch (e) { box.innerHTML = '<small class="muted">Could not load active hours.</small>'; return; } }
+    if (stale) { box.innerHTML = skelRows(2).__raw; try { rows = { at: Date.now(), rows: await Data.getActiveTime(dayKeyOf(-29), dayKeyOf(0), u.user_id) }; memHrs.set(m.id, rows); } catch (e) { box.innerHTML = '<small class="muted">Could not load active hours.</small>'; return; } }
     const r = rows.rows, sum = (a, b) => r.filter((x) => x.day >= a && x.day <= b).reduce((n, x) => n + x.minutes, 0), td = dayKeyOf(0);
     const cell = (l, v) => `<div><b>${esc(Hours.fmt(v))}</b><small>${l}</small></div>`;
     if (state.selId === m.id && page.querySelector("#tmHours")) page.querySelector("#tmHours").innerHTML = `<div class="tiles4">${cell("Today", sum(td, td))}${cell("Yesterday", sum(dayKeyOf(-1), dayKeyOf(-1)))}${cell("Last 7 days", sum(dayKeyOf(-6), td))}${cell("Last 30 days", sum(dayKeyOf(-29), td))}</div>`;
@@ -326,7 +326,7 @@
           <li class="pj-li"><i data-lucide="folder-kanban"></i><span class="k">Projects</span><span>${(m.projects || []).length ? pj(m.projects, 20) : "None yet"}</span></li><li><i data-lucide="shuffle"></i><span class="k">Last lead</span>${m.last_assigned_at ? relTime(m.last_assigned_at) : "—"}</li>
           <li><i data-lucide="calendar"></i><span class="k">Joined On</span>${m.joined_on ? new Date(m.joined_on + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—"}</li><li><i data-lucide="id-card"></i><span class="k">Employee ID</span>${empId(m)}</li></ul>
         <div class="tm-target"><div><small>Monthly Target</small><b>${tgt ? fmtMoney(tgt) : "Not set"}</b></div><div><small>Achieved</small><b>${fmtMoney(s.achieved)}${tgt ? " (" + fmtPct(pct(s.achieved, tgt)) + ")" : ""}</b></div></div>
-        <h4 class="tm-h">Active hours</h4><div id="tmHours" class="tm-hours"><small class="muted">Loading…</small></div>
+        <h4 class="tm-h">Active hours</h4><div id="tmHours" class="tm-hours">${skelRows(2)}</div>
         <h4 class="tm-h">Performance (This Month)</h4>
         <div class="tiles4"><div><b>${s.leadsM}</b><small>Leads</small></div><div><b>${s.visitsM}</b><small>Site Visits</small></div><div><b>${s.bookingsM}</b><small>Bookings</small></div><div><b>${s.leadsM ? fmtPct(pct(s.bookedM, s.leadsM)) : "—"}</b><small>Conversion</small></div></div>
         <p class="sub" style="margin-top:10px">All time: ${s.leads} leads · ${s.bookings} bookings · ${s.value ? fmtMoney(s.value) : "no deal value"}. <a href="leads.html?q=${encodeURIComponent(m.name)}">View their leads</a></p>
