@@ -158,7 +158,7 @@ const Data = {
     const { error } = await this.client.from("enquiries").insert({
       name: f.name, phone: f.mobile, email: f.email || null, interest: f.requirement || null, budget: f.budget || null,
       project: f.project || null, developer: f.developer || null, location: f.location || null, property_type: f.property_type || null, bhk: f.bhk || null, source: f.source || null, status: f.status || "New Leads",
-      ...(window.ME && window.ME.role === "employee" && window.ME.member ? { manager_name: window.ME.member.name, manager_email: window.ME.member.email || null } : {}),   // an employee's new lead is always theirs
+      ...(window.ME && window.ME.role === "employee" && window.ME.member ? { manager_name: window.ME.member.name, manager_email: window.ME.member.email || null } : f.agent ? { manager_name: f.agent, manager_email: f.agentEmail || null } : {}),   // an employee's new lead is always theirs; an admin picks the owner in the form
     });
     if (error) throw error;
   },

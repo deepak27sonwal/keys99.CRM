@@ -1890,3 +1890,20 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .src-manual{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,#0891b2 14%,var(--card));color:color-mix(in srgb,#0e7490 85%,var(--text));border:1px solid color-mix(in srgb,#0891b2 30%,transparent);white-space:nowrap}
 .src-manual i,.src-manual svg{width:11px;height:11px}
 .kb-bot .src-manual{margin-left:6px}
+
+/* Add Lead: budget range slider, assignee note, configuration error */
+.bud-f{position:relative}
+.bud-show{display:block;font-weight:600;color:var(--muted);font-size:13px;margin:6px 0 2px}.bud-show.on{color:var(--text)}
+.bud-wrap{position:relative;display:block;height:28px;margin:2px 6px 0}
+.bud-track,.bud-fill{position:absolute;top:12px;height:4px;border-radius:2px}
+.bud-track{left:0;right:0;background:var(--line)}.bud-fill{background:var(--brand-700,#0f7a6b)}
+.bud-wrap input[type=range]{position:absolute;left:-6px;width:calc(100% + 12px);top:0;height:28px;margin:0;padding:0;background:none;border:0;box-shadow:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.bud-wrap input[type=range]::-webkit-slider-runnable-track{background:none;height:28px}
+.bud-wrap input[type=range]::-moz-range-track{background:none}
+.bud-wrap input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:20px;height:20px;margin-top:4px;border-radius:50%;background:#fff;border:2px solid var(--brand-700,#0f7a6b);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:grab}
+.bud-wrap input[type=range]::-moz-range-thumb{pointer-events:auto;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--brand-700,#0f7a6b);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:grab}
+.bud-wrap input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid color-mix(in srgb,var(--brand-700,#0f7a6b) 35%,transparent)}
+.bud-scale{display:flex;justify-content:space-between;font-style:normal;font-size:11px;color:var(--muted);margin:0 2px}.bud-scale i{font-style:normal}
+.bud-val{position:absolute;opacity:0;width:1px;height:1px;left:0;bottom:0;pointer-events:none;border:0;padding:0}
+.asg-note{display:block;color:var(--muted);font-size:12px;margin-top:3px}.asg-note:empty{display:none}
+.ms.bad{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)}
