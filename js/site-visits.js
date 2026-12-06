@@ -80,7 +80,7 @@
       <div class="frow"><select class="select" id="listStatus"><option value="">Status: All</option>${VISIT_STATUSES.map((s) => html`<option ${s === state.status ? raw("selected") : raw("")}>${s}</option>`)}</select></div></div></div>
       <div class="table-wrap"><table class="mini-t sv-t"><thead><tr><th>Date &amp; time</th><th>Customer</th><th>Project</th><th>Agent</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.length ? rows.slice(0, 200).map((v) => html`<tr class="${state.selId === v.id ? "sel" : ""}" data-vid="${v.id}" tabindex="0"><td><b>${fmtLongDay(v.start)}</b><small>${range2(v)}</small></td><td>${v.name}<small>${v.mobile}</small></td><td>${place(v)}</td><td>${v.agent}</td>
-        <td><span class="badge b-${v.status}">${v.status}</span></td><td>${kebab(v.id)}</td></tr>`) : html`<tr><td colspan="6" class="empty">No site visits found.</td></tr>`}</tbody></table></div>`;
+        <td><span class="badge b-${v.status}">${v.status}</span></td><td>${kebab(v.id)}</td></tr>`) : html`<tr><td colspan="6" class="empty">${window.emptyState ? emptyState({ icon: "map-pin-off", title: "No site visits here", text: "Nothing scheduled in this period. Pick another period or schedule a visit." }) : "No site visits found."}</td></tr>`}</tbody></table></div>`;
   }
 
   function teamView() {

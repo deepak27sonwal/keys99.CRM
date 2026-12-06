@@ -51,7 +51,7 @@
   function board(L) {
     return html`<div class="kb" role="list" data-fx>${COLS.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((l) => l.status === st && (!cq || hay(l).includes(cq))).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
       return html`<section class="kb-col s-${slug(st)}" data-col="${st}" role="listitem" aria-label="${st}, ${items.length} leads"><header class="kb-h"><b>${st}</b><span>${items.length} Leads</span></header><label class="kb-q"><i data-lucide="search"></i><input type="search" data-cq="${st}" placeholder="Search ${st}…" value="${state.cq[st] || ""}" aria-label="Search in ${st}"></label>
-        <div class="kb-body" data-drop="${st}">${items.length ? items.slice(0, shown).map(card) : html`<div class="kb-empty">No leads here</div>`}${more > 0 ? html`<button class="kb-more" data-more="${st}">Show ${Math.min(STEP, more)} more · showing ${shown} of ${items.length}</button>` : items.length > STEP ? html`<div class="kb-end">Showing all ${items.length}</div>` : raw("")}</div></section>`; })}</div>`;
+        <div class="kb-body" data-drop="${st}">${items.length ? items.slice(0, shown).map(card) : html`<div class="kb-empty"><i data-lucide="inbox"></i>No leads here</div>`}${more > 0 ? html`<button class="kb-more" data-more="${st}">Show ${Math.min(STEP, more)} more · showing ${shown} of ${items.length}</button>` : items.length > STEP ? html`<div class="kb-end">Showing all ${items.length}</div>` : raw("")}</div></section>`; })}</div>`;
   }
   function list(L) {
     const rank = (s) => COLS.indexOf(s), rows = [...L].sort((a, b) => rank(a.status) - rank(b.status));
@@ -138,6 +138,7 @@
     const old = l.status; l.status = status;
     const idx = scoped().filter((x) => x.status === status).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).indexOf(l); state.shown[status] = Math.max(STEP, state.shown[status] || STEP, idx + 1);   // the card you just dropped stays visible
     draw();
+    { const el = page.querySelector(`.kb-card[data-id="${l.dbId}"]`); if (el) el.classList.add("dropped"); }
     try { await Data.updateLead(l.dbId, { status }); toast(l.name + " → " + status); }
     catch (e) { l.status = old; draw(); toast("Could not move the lead: " + (e.message || e)); }
   }

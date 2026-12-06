@@ -99,7 +99,7 @@
             <td data-label="Next Follow-up" class="fu-cell"><span class="fu ${fu.cls}">${fu.out}</span></td>
             <td data-label="Last activity" class="last-act"><i data-lucide="${la.icon}"></i><div><span class="la-label">${la.label}</span><p>${la.text}</p><small>${relTime(la.at)}${la.by ? " · " + la.by : ""}</small></div></td>
             <td data-label="Actions"><div class="acts"><a class="act act-call" href="${telHref(l.mobile)}" data-lead="${l.dbId}" aria-label="Call ${l.name}" title="Call"><i data-lucide="phone"></i><span class="act-t">Call</span></a><a class="act act-wa" href="${waHref(l.mobile)}" data-lead="${l.dbId}" target="_blank" rel="noopener" aria-label="WhatsApp ${l.name}" title="WhatsApp"><i data-lucide="message-circle"></i><span class="act-t">WhatsApp</span></a><button class="act act-edit" data-edit="${l.dbId}" aria-label="Edit ${l.name}" title="Edit"><i data-lucide="pencil"></i><span class="act-t">Edit</span></button><button class="act act-hist" data-hist="${l.dbId}" aria-label="Activity history of ${l.name}" title="Activity history"><i data-lucide="history"></i><span class="act-t">History</span></button></div></td></tr>`; })
-            : html`<tr><td colspan="12" class="empty">No leads found.</td></tr>`}</tbody></table></div>
+            : html`<tr><td colspan="12" class="empty">${window.emptyState ? (state.leads.length ? emptyState({ icon: "search-x", title: "No leads match", text: "Try a different search, period or filter." }) : emptyState({ icon: "users", title: "No leads yet", text: "New enquiries land here automatically. You can also add one yourself.", action: '<button type="button" class="btn primary" id="emptyAdd"><i data-lucide="plus"></i>Add Lead</button>' })) : "No leads found."}</td></tr>`}</tbody></table></div>
         <div class="foot"><span>Showing ${filtered.length ? (state.page - 1) * PAGE + 1 : 0} – ${(state.page - 1) * PAGE + rows.length} of ${filtered.length.toLocaleString("en-IN")} leads</span>
           <div class="pager"><button data-page="${state.page - 1}" ${state.page <= 1 ? raw("disabled") : raw("")} aria-label="Previous"><i data-lucide="chevron-left"></i></button>
             ${pageButtons(state.page, pages).map((p) => (p === "…" ? html`<button disabled>…</button>` : html`<button data-page="${p}" class="${p === state.page ? "active" : ""}">${p}</button>`))}
@@ -138,6 +138,7 @@
     const dn = page.querySelector("#dNote"); if (dn) dn.onclick = () => openNote(state.selected, refresh);
     const df = page.querySelector("#dFollow"); if (df) df.onclick = () => openFollowUp(state.selected, refresh);
     page.querySelector("#addLead").onclick = () => openAddLead(refresh);
+    const ea = page.querySelector("#emptyAdd"); if (ea) ea.onclick = () => openAddLead(refresh);
     page.querySelector("#export").onclick = () => {
       const pick = state.checked.size ? filtered.filter((l) => state.checked.has(l.dbId)) : filtered;
       downloadCsv("keys99-leads.csv", ["Lead ID", "Name", "Mobile", "Email", "Requirement", "Budget", "Project", "Developer", "Location", "Agent", "Status", "Source", "Form", "Priority", "Next follow-up", "Created"],
