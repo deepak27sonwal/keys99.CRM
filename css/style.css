@@ -1909,3 +1909,9 @@ tr.un-row>td:first-child{box-shadow:inset 4px 0 0 #f59e0b}
 .ms.bad{border-color:#dc2626!important;box-shadow:0 0 0 3px rgba(220,38,38,.12)}
 .form input:disabled{background:var(--b-f8fafc);color:var(--t-64748b,#64748b);cursor:not-allowed;opacity:.9}
 .money-words{display:block;min-height:0;margin-top:4px;font-size:12px;line-height:1.35;color:var(--t-64748b,#64748b);overflow-wrap:anywhere}.money-words:empty{display:none}
+.sv-pop{position:fixed;inset:0;z-index:90;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.sv-pop-box{position:relative;width:100%;max-width:560px;max-height:calc(100dvh - 24px);overflow-y:auto;border-radius:14px;background:var(--card)}
+.sv-pop-box .sv-det{margin:0;box-shadow:none;border:0}
+.sv-pop-x{position:absolute;top:8px;right:8px;z-index:2;background:var(--card)}
+.sv-pop-box .sv-det>.ch{padding-right:44px;flex-wrap:wrap}
+@media(min-width:851px){.sv-pop{display:none}}
