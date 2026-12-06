@@ -33,7 +33,7 @@
   const sel = () => V.find((v) => v.id === state.selId) || null;
   // on a phone the details open in a popup over the page instead of below the lists
   const mq = window.matchMedia("(max-width:850px)"), mobile = () => mq.matches;
-  const closePop = () => { if (state.pop) { state.pop = false; draw(); } };
+  const closePop = () => { if (!state.pop) return; state.pop = false; draw(); const back = state.popFrom != null && page.querySelector(`[data-vid="${state.popFrom}"]`); if (back) back.focus(); };     // focus returns to the card that opened it
   const chooseDefault = () => { const d = on(state.day); if (!d.some((v) => v.id === state.selId)) state.selId = d.length ? d[0].id : null; };
 
   // ---------- small renderers ----------
@@ -140,7 +140,7 @@
   // ---------- actions ----------
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.pop && !document.querySelector(".overlay.open")) closePop(); });
   const onBreak = () => { if (!mobile()) state.pop = false; if (V.length || leads.length) draw(); };
-  if (mq.addEventListener) mq.addEventListener("change", onBreak);
+  if (mq.addEventListener) mq.addEventListener("change", onBreak); else if (mq.addListener) mq.addListener(onBreak);     // older Safari
   const refresh = async () => { if (await load()) draw(); };
   Data.onRemote(refresh);
   const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert("Could not save: " + e.message); } };
@@ -191,7 +191,7 @@
       state.day = startOfDay(state.day); draw();
     }));
     $$("[data-day]").forEach((b) => (b.onclick = () => { const [y, m, d] = b.dataset.day.split("-").map(Number); state.day = new Date(y, m - 1, d); state.selId = null; state.pop = false; draw(); }));
-    $$("[data-vid]").forEach((el) => { const go = (e) => { if (e.target.closest("[data-menu]")) return; const v = V.find((x) => x.id === Number(el.dataset.vid)); if (!v) return; state.selId = v.id; state.day = startOfDay(v.start); state.pop = mobile(); draw(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") go(e); }; });
+    $$("[data-vid]").forEach((el) => { const go = (e) => { if (e.target.closest("[data-menu]")) return; const v = V.find((x) => x.id === Number(el.dataset.vid)); if (!v) return; state.selId = v.id; state.day = startOfDay(v.start); state.pop = mobile(); state.popFrom = v.id; state.focusPop = state.pop; draw(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); go(e); } }; });
     $$("[data-menu]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); menu(b, V.find((x) => x.id === Number(b.dataset.menu))); }));
     const lq = $("#listQ"); if (lq) lq.oninput = () => { state.q = lq.value; draw(); };
     const ls = $("#listStatus"); if (ls) ls.onchange = () => { state.status = ls.value; draw(); };
@@ -211,6 +211,17 @@
     $("#exportCsv").onclick = () => downloadCsv("keys99-site-visits.csv", ["Date", "Start", "End", "Customer", "Mobile", "Project", "Location", "Agent", "Status", "Outcome", "Converted to booking", "Remarks"],
       V.map((v) => [dayKey(v.start), fmtTime(v.start), fmtTime(v.end), v.name, v.mobile, v.project, v.place, v.agent, v.status, v.outcome, v.converted ? "Yes" : "No", v.remarks]));
     const px = $("#svPopX"); if (px) px.onclick = closePop;
+    const dlg = $("#svPop .sv-pop-box");
+    if (dlg) {
+      dlg.tabIndex = -1; if (state.focusPop) { state.focusPop = false; (px || dlg).focus(); }     // keyboard users land inside the dialog when it opens
+      dlg.onkeydown = (e) => {     // Tab stays inside the dialog
+        if (e.key !== "Tab") return;
+        const f = [...dlg.querySelectorAll("a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex='-1'])")].filter((x) => x.offsetParent !== null);
+        if (!f.length) return; const first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && (document.activeElement === first || document.activeElement === dlg)) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      };
+    }
     const pv = $("#svPop"); if (pv) pv.onmousedown = (e) => { if (e.target === pv) closePop(); };
     const ev = $("#editVisit"); if (ev) ev.onclick = () => openEditVisit(sel(), refresh);
     const so = $("#saveOutcome"); if (so) so.onclick = () => { const c = page.querySelector("input[name=outcome]:checked"); saveOutcome(sel(), c ? c.value : "", $("#remarks").value); };
