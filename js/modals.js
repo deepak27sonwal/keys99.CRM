@@ -558,7 +558,7 @@ async function openBooking(lead, done, bookingId) {          // bookingId: edit 
   const showNote = () => { if (!note) return; const diff = !same(); note.hidden = !diff; note.textContent = diff ? "The lead's project will change from " + (lead.project || "(none)") + " to " + pj.value.trim() + "." : ""; };
   if (fixed && pj) {
     mod.querySelector("#bkChange").onclick = () => { fixed.hidden = true; edit.hidden = false; pj.focus(); pj.select(); };
-    mod.querySelector("#bkKeep").onclick = () => { pj.value = proj0; showNote(); edit.hidden = true; fixed.hidden = false; };
+    mod.querySelector("#bkKeep").onclick = () => { pj.value = proj0; pj.dispatchEvent(new Event("change", { bubbles: true })); showNote(); edit.hidden = true; fixed.hidden = false; };
     ["input", "change"].forEach((ev) => pj.addEventListener(ev, showNote));
   }
   if (pj && dv) { const d0 = dv.value; bindDeveloper(pj, dv, props.projects); if (!dv.readOnly && !dv.value) dv.value = d0; }   // the booking's own developer is kept until a registered project says otherwise
