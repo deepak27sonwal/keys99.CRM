@@ -2,7 +2,7 @@
   const page = await mountShell("integrations");
   if (!page) return;
   const DAY = 86400000;
-  const state = { sel: "meta", tab: "overview", integrations: [], events: [], saved: {}, metaForms: [], sources: [], projects: [], perm: null, syncMsg: "", formsErr: "", q: "", pg: "", ft: "" };
+  const state = { sel: "meta", tab: "overview", integrations: [], events: [], saved: {}, metaForms: [], sources: [], projects: [], perm: null, syncMsg: "", formsErr: "", q: "", pg: "", ft: "", ds: "", dn: 25 };
 
   // ---------- platform catalogue ----------
   const sampleWA = { object: "whatsapp_business_account", entry: [{ id: "W1", changes: [{ field: "messages", value: { contacts: [{ profile: { name: "Test Lead" }, wa_id: "919876543210" }], messages: [{ from: "919876543210", id: "wamid.TEST", type: "text", text: { body: "Hi, I want to know about 2 BHK options" } }] } }] }] };
@@ -121,12 +121,58 @@
       <td data-label="Status"><span class="chip ${now - new Date(f.last) < 30 * DAY ? "c-ok" : "c-none"}">${now - new Date(f.last) < 30 * DAY ? "Active" : "Idle"}</span></td><td data-label="Leads">${f.n}</td><td data-label="First lead">${fmtDay(f.first)}</td></tr>`)}</tbody></table></div>`
       : html`<div class="empty-sm">No leads have arrived yet. Forms appear here automatically with their lead counts.</div>`;
   }
+  // ---------- insights: per-form lead counts, things that need attention, 14-day activity ----------
+  const formStats = (i) => { const m = new Map(), now = Date.now(); real(evOf(i)).forEach((e) => { const k = norm(e.form_name), r = m.get(k) || { n30: 0, n: 0, last: "" }; r.n++; if (now - new Date(e.received_at) < 30 * DAY) r.n30++; if (e.received_at > r.last) r.last = e.received_at; m.set(k, r); }); return m; };
+  // deliveries only record a form's NAME, so forms that share a name cannot be told apart: show no per-form numbers for them
+  const sharedName = (i) => { const c = new Map(); metaFormsOf(i).forEach((f) => c.set(norm(f.name), (c.get(norm(f.name)) || 0) + 1)); return (f) => c.get(norm(f.name)) > 1; };
+  function alerts(p, i, s) {
+    const out = [], now = Date.now(), meta = p.key === "meta", pn = (n, a, b) => n + " " + (n === 1 ? a : b);
+    const e24 = evOf(i).filter((e) => e.status === "error" && now - new Date(e.received_at) < DAY).length;
+    if (e24) out.push(["bad", "alert-triangle", pn(e24, "delivery failed", "deliveries failed") + " in the last 24 hours", "Leads that could not be saved are listed with the reason.", "errors", "View failures"]);
+    if (meta) {
+      const pages = ((i.config || {}).pages || []), all = metaFormsOf(i), fs = formStats(i);
+      if (!pages.length) out.push(["warn", "plug", "No Facebook Pages connected", "Paste your Facebook token once so the CRM can read your Pages and forms.", "settings", "Add token"]);
+      else if (!all.length) out.push(["warn", "refresh-cw", "Forms have not been read yet", "Press Sync Pages & forms to load every lead form.", "forms", "Open forms"]);
+      const dup = sharedName(i), un = all.filter((f) => !srcOf(f) && !dup(f) && (fs.get(norm(f.name)) || {}).n30 > 0);
+      if (un.length) out.push(["warn", "link", pn(un.length, "form sends", "forms send") + " leads but " + (un.length === 1 ? "is" : "are") + " not connected", "Those leads get no project. Connect each form to a project.", "unconnected", "Connect forms"]);
+    }
+    if (!i.auto_capture) out.push(["warn", "pause-circle", "Auto Lead Capture is off", "Incoming leads are logged but not added to the CRM.", "auto", "Turn on"]);
+    else if (i.status !== "pending" && s.last && now - new Date(s.last) > 7 * DAY) out.push(["warn", "clock", "Quiet for " + Math.floor((now - new Date(s.last)) / DAY) + " days", "No lead has arrived for a week. Check your campaigns, or send a test lead.", "test", "Send test lead"]);
+    return out;
+  }
+  function attention(p, i, s) {
+    const A = alerts(p, i, s);
+    return A.length ? html`<h3 class="sec">Needs attention (${A.length})</h3><div class="att">${A.map(([lv, ic, t, tx, act, lab]) => html`<div class="att-i ${lv}"><i data-lucide="${ic}"></i><div><b>${t}</b><small>${tx}</small></div><button type="button" class="btn sm" data-alert="${act}">${lab}</button></div>`)}</div>`
+      : html`<div class="ban ok att-ok"><i data-lucide="shield-check"></i><div><b>All good</b><small>No failures in the last 24 hours and nothing needs your attention.</small></div></div>`;
+  }
+  function activity(i) {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0); const days = [];
+    for (let d = 13; d >= 0; d--) { const x = new Date(t0); x.setDate(x.getDate() - d); days.push({ k: x.toDateString(), d: x, ok: 0, bad: 0 }); }
+    evOf(i).forEach((e) => { if (e.status === "test") return; const x = days.find((y) => y.k === new Date(e.received_at).toDateString()); if (!x) return; if (e.status === "ok") x.ok++; else if (e.status === "error") x.bad++; });
+    const total = days.reduce((a, d) => a + d.ok, 0), bad = days.reduce((a, d) => a + d.bad, 0), mx = Math.max(1, ...days.map((d) => d.ok + d.bad));
+    if (!total && !bad) return raw("");
+    return html`<h3 class="sec">Last 14 days <small class="muted">${total} captured${bad ? ", " + bad + " failed" : ""}</small></h3>
+      <div class="iact" role="img" aria-label="Leads captured per day over the last 14 days: ${total} captured, ${bad} failed">${days.map((d) => html`<div class="iact-c" title="${d.d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}: ${d.ok} captured${d.bad ? ", " + d.bad + " failed" : ""}"><div class="iact-s"><i class="bad" style="height:${(d.bad / mx) * 100}%"></i><i class="ok" style="height:${(d.ok / mx) * 100}%"></i></div><small>${d.d.getDate()}</small></div>`)}</div>`;
+  }
+  // deliveries: status filter, details, export
+  const dRows = (i) => evOf(i).filter((e) => e.status !== "test").sort((a, b) => new Date(b.received_at) - new Date(a.received_at)).filter((e) => has([e.form_name, e.message, e.form_platform]) && pgOk(i, e.form_name));
+  function deliveries(i, evAll) {
+    const base = dRows(i), C = {}; base.forEach((e) => (C[e.status] = (C[e.status] || 0) + 1));
+    const rows = state.ds ? base.filter((e) => e.status === state.ds) : base, chip = { ok: "c-ok", duplicate: "c-pause", skipped: "c-none", error: "c-err" };
+    const L = [["", "All", base.length], ["ok", "Captured", C.ok || 0], ["duplicate", "Duplicate", C.duplicate || 0], ["skipped", "Skipped", C.skipped || 0], ["error", "Failed", C.error || 0]];
+    return html`<div class="dl-bar"><div class="ft-tabs dl-chips" role="group" aria-label="Filter by result">${L.map(([v, l, n]) => html`<button type="button" class="ft-tab ${state.ds === v ? "active" : ""}" aria-pressed="${state.ds === v}" data-ds="${v}">${l} <span class="ft-n">${n}</span></button>`)}</div>
+      <span class="dl-act"><button type="button" class="btn sm" id="dlRefresh"><i data-lucide="refresh-cw"></i>Refresh</button><button type="button" class="btn sm" id="dlExport" ${rows.length ? raw("") : raw("disabled")}><i data-lucide="download"></i>Export CSV</button></span></div>
+      ${rows.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Time</th><th>Result</th><th>Form</th><th>Details</th><th></th></tr></thead><tbody>${rows.slice(0, state.dn).map((e) => html`<tr><td class="nw" data-label="Time">${fmtDate(e.received_at)}</td><td data-label="Result"><span class="chip ${chip[e.status] || "c-none"}">${e.status}</span></td><td data-label="Form" data-wide>${e.form_name || "—"}</td><td data-label="Details" data-wide>${e.message || ""}</td><td>${e.payload ? html`<button type="button" class="btn sm" data-evp="${e.id}">View data</button>` : raw("")}</td></tr>`)}</tbody></table></div>
+        ${rows.length > state.dn ? html`<div style="text-align:center;margin-top:10px"><button type="button" class="btn" id="dlMore">Show more (${rows.length - state.dn} left)</button></div>` : raw("")}`
+        : base.length ? html`<div class="empty-sm">No deliveries with this result${searching() ? " for your search" : ""}.</div>` : evAll.length && searching() ? noMatch("deliveries") : html`<div class="empty-sm">Nothing received yet.</div>`}`;
+  }
   function overview(p, i, s, k) {
     const banner = i.status === "pending"
       ? html`<div class="ban pend"><i data-lucide="hourglass"></i><div><b>Waiting for the first lead</b><small>Finish setup in <a href="#" data-go="settings">Sync Settings</a>, then send a test lead from ${p.name}.</small></div><button class="btn" id="testConn"><i data-lucide="refresh-cw"></i>Test Connection</button></div>`
       : html`<div class="ban ok"><i data-lucide="circle-check"></i><div><b>${k === "pause" ? "Connected, capture is paused" : "Connected to " + p.name}</b><small>${[(i.config || {}).account && p.account + ": " + i.config.account, (i.config || {}).page && p.page + ": " + i.config.page, s.last && "Last lead " + relTime(s.last)].filter(Boolean).join("  |  ") || "Webhook is active"}</small></div><button class="btn" id="testConn"><i data-lucide="refresh-cw"></i>Test Connection</button></div>`;
     const sync = s.erroring ? ["Error", "Check Lead Forms → Recent deliveries", "err"] : !i.auto_capture ? ["Paused", "Auto capture is off", "pause"] : i.status === "pending" ? ["Waiting", "No leads yet", "pend"] : ["Running Automatically", "", "ok"];
     return html`${banner}<div class="tiles4">${[["users", s.total, "Leads Captured"], ["calendar", s.month, "This Month"], ["refresh-cw", s.last ? relTime(s.last) : "—", "Last Sync"], ["circle-check", sync[0], "Sync Status"]].map(([ic, v, l], n) => html`<div class="t4"><i data-lucide="${ic}"></i><div><b class="${n === 3 ? "s-" + sync[2] : ""}">${v}</b><span>${l}</span></div></div>`)}</div>
+      ${attention(p, i, s)}${activity(i)}
       <h3 class="sec">Selected Lead Forms (${forms(i).length})</h3>${formsTable(i, 6)}
       <div class="ban auto"><i data-lucide="info"></i><div><b>Auto Lead Capture</b><small>Leads from this integration are created automatically in Keys99 CRM with source, campaign and form details.</small></div>
         <label class="switch"><input type="checkbox" id="auto" ${i.auto_capture ? raw("checked") : raw("")} aria-label="Auto Lead Capture"><span></span></label></div>`;
@@ -134,10 +180,11 @@
   // Forms read from Facebook itself (name, status, questions). Filled by "Sync Pages & forms" and by each new lead.
   const srcOf = (f) => state.sources.find((x) => x.kind === "meta_form" && String(x.ref_id) === String(f.form_id));
   const fbTable = (i, rows, total, what, empty) => {
-    const pages = new Map(((i.config || {}).pages || []).map((g) => [g.id, g.name]));
-    return !rows.length && total && searching() ? noMatch(what) : rows.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Form</th><th>Page</th><th>Status</th><th>Project</th><th>Questions</th><th></th></tr></thead><tbody>${rows.map((f) => html`<tr><td data-label="Form" data-wide><b>${f.name || "Form " + f.form_id}</b>${f.name ? "" : html` <small class="muted">(name not available)</small>`}</td>
+    const pages = new Map(((i.config || {}).pages || []).map((g) => [g.id, g.name])), fs = formStats(i), dup = sharedName(i);
+    return !rows.length && total && searching() ? noMatch(what) : rows.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Form</th><th>Page</th><th>Status</th><th>Project</th><th>Leads (30d)</th><th>Last lead</th><th>Questions</th><th></th></tr></thead><tbody>${rows.map((f) => html`<tr><td data-label="Form" data-wide><b>${f.name || "Form " + f.form_id}</b>${f.name ? "" : html` <small class="muted">(name not available)</small>`}</td>
         <td data-label="Page">${pages.get(f.page_id) || f.page_id || "—"}</td><td data-label="Status">${f.status ? html`<span class="chip ${f.status === "ACTIVE" ? "c-ok" : "c-none"}">${f.status.toLowerCase()}</span>` : "—"}</td>
         <td data-label="Project">${(() => { const s = srcOf(f), p = s && state.projects.find((x) => x.id === s.project_id); return p ? html`<a class="chip c-ok fproj" href="projects.html?q=${encodeURIComponent(p.name)}" title="Leads from this form go to ${p.name}">${p.name}</a> <button class="btn sm" data-fconnect="${f.form_id}">Change</button>` : html`<button class="btn sm outline" data-fconnect="${f.form_id}"><i data-lucide="link"></i>Connect</button>`; })()}</td>
+        <td data-label="Leads (30d)">${dup(f) ? html`<span title="Another form has the same name, so its leads cannot be counted separately">—</span>` : (fs.get(norm(f.name)) || {}).n30 || 0}</td><td data-label="Last lead">${!dup(f) && (fs.get(norm(f.name)) || {}).last ? relTime(fs.get(norm(f.name)).last) : "—"}</td>
         <td data-label="Questions">${(f.questions || []).length || "—"}</td><td>${(f.questions || []).length ? html`<button class="btn sm" data-fq="${f.form_id}">View questions</button>` : raw("")}</td></tr>`)}</tbody></table></div>`
       : html`<div class="empty-sm">${empty}</div>`;
   };
@@ -175,7 +222,7 @@
     const chip = { ok: "c-ok", duplicate: "c-pause", skipped: "c-none", error: "c-err" };
     const panel = state.ft === "connected" ? fbTable(i, conn, nAll("c"), "connected forms", "No Facebook forms are connected to a project yet. Open Not connected and press Connect on a form.")
       : state.ft === "notconn" ? html`${non.length ? html`<p class="sub" style="margin-bottom:8px">Leads from these forms get no project until you connect them.</p>` : raw("")}${fbTable(i, non, nAll("n"), "forms that are not connected", allF.length ? "Every Facebook form is connected to a project." : "No forms read yet. Press Sync Pages & forms. If Meta refuses, use Check permissions in Sync Settings to see why.")}`
-      : state.ft === "deliveries" ? (ev.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Time</th><th>Result</th><th>Form</th><th>Details</th></tr></thead><tbody>${ev.slice(0, 25).map((e) => html`<tr><td class="nw" data-label="Time">${fmtDate(e.received_at)}</td><td data-label="Result"><span class="chip ${chip[e.status] || "c-none"}">${e.status}</span></td><td data-label="Form" data-wide>${e.form_name || "—"}</td><td data-label="Details" data-wide>${e.message || ""}</td></tr>`)}</tbody></table></div>` : evAll.length && searching() ? noMatch("deliveries") : html`<div class="empty-sm">Nothing received yet.</div>`)
+      : state.ft === "deliveries" ? deliveries(i, evAll)
       : html`${meta ? html`<p class="sub" style="margin-bottom:8px">Forms that sent leads but are not in your Facebook list (for example deleted or from another account).</p>` : raw("")}${formsTable(i, 0, other)}`;
     return html`${meta ? syncBar(i) : raw("")}<div class="ft-tabs" role="tablist" aria-label="Lead form views">${T.map((t) => html`<button type="button" role="tab" class="ft-tab ${state.ft === t[0] ? "active" : ""}" aria-selected="${state.ft === t[0]}" data-ft="${t[0]}">${t[1]} <span class="ft-n">${cnt(t)}</span></button>`)}</div>
       ${elsewhere.length ? html`<p class="sub ft-hint">Matches elsewhere: ${elsewhere.map((t) => html`<a href="#" data-ft="${t[0]}">${t[1]} (${t[2]})</a> `)}</p>` : raw("")}
@@ -259,11 +306,17 @@
     const tl = page.querySelector(".tabs-line"), at = tl && tl.querySelector(".active"); if (tl && at) tl.scrollLeft = at.offsetLeft - (tl.clientWidth - at.offsetWidth) / 2;   // keep the chosen tab visible on a phone
     const $ = (s) => page.querySelector(s), $$ = (s) => page.querySelectorAll(s), p = P(state.sel), i = integ(state.sel);
     $("#guide").onclick = guide;
-    $$("[data-sel]").forEach((b) => (b.onclick = async () => { state.sel = b.dataset.sel; state.tab = "overview"; state.q = ""; state.pg = ""; state.ft = ""; await loadSecretStatus(); draw(); if (matchMedia("(max-width:1000px)").matches) page.querySelector(".int-detail").scrollIntoView({ behavior: "smooth", block: "start" }); }));
+    $$("[data-sel]").forEach((b) => (b.onclick = async () => { state.sel = b.dataset.sel; state.tab = "overview"; state.q = ""; state.pg = ""; state.ft = ""; state.ds = ""; state.dn = 25; await loadSecretStatus(); draw(); if (matchMedia("(max-width:1000px)").matches) page.querySelector(".int-detail").scrollIntoView({ behavior: "smooth", block: "start" }); }));
     const cn = $("#connect");
     if (cn) cn.onclick = () => showDialog("Connect " + p.name, html`<p>We'll create a private webhook address and secret for ${p.name}. You'll copy them into ${p.name} (or your automation tool) in the next step.</p>`,
       [["Cancel", null], ["Create webhook", async (close) => { const { row, secret } = await Data.createIntegration(p.key); close(); await refresh(); revealSecret(p, row.id, secret, "Connect " + p.name); }, "gold"]]);
     if (!i) return;
+    $$("[data-alert]").forEach((b) => (b.onclick = () => { const a = b.dataset.alert; if (a === "errors") { state.tab = "forms"; state.ft = "deliveries"; state.ds = "error"; state.q = ""; state.pg = ""; } else if (a === "unconnected") { state.tab = "forms"; state.ft = "notconn"; } else if (a === "forms") { state.tab = "forms"; state.ft = ""; } else if (a === "settings") state.tab = "settings"; else if (a === "auto") { const t = $("#auto"); if (t) { t.scrollIntoView({ block: "center" }); t.focus(); } return; } else if (a === "test") { const t = $("#testConn"); if (t) t.click(); else { state.tab = "mapping"; } if (t) return; } draw(); }));
+    $$("[data-ds]").forEach((b) => (b.onclick = () => { state.ds = b.dataset.ds; state.dn = 25; draw(); }));
+    $$("[data-evp]").forEach((b) => (b.onclick = () => { const e = state.events.find((x) => String(x.id) === b.dataset.evp); if (e) showDialog("Delivery details", html`<p class="sub" style="margin-bottom:8px">${fmtDate(e.received_at)} · ${e.status}${e.message ? " · " + e.message : ""}</p><pre class="code-ta ev-pre">${JSON.stringify(e.payload, null, 2)}</pre>`, [["Close", null]]); }));
+    const dm = $("#dlMore"); if (dm) dm.onclick = () => { state.dn += 25; draw(); };
+    const dr = $("#dlRefresh"); if (dr) dr.onclick = guard(async () => { await load(); draw(); toast("Deliveries refreshed"); });
+    const dx = $("#dlExport"); if (dx) dx.onclick = () => { const rows = dRows(i).filter((e) => !state.ds || e.status === state.ds); downloadCsv(p.key + "-deliveries.csv", ["Time", "Result", "Form", "Platform", "Details"], rows.map((e) => [new Date(e.received_at).toLocaleString(), e.status, e.form_name || "", e.form_platform || "", e.message || ""])); toast(rows.length + " deliveries exported"); };
     $$("[data-ft]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); state.ft = b.dataset.ft; draw(); }));
     const ftl = $(".ft-tabs"); if (ftl) ftl.onkeydown = (e) => { if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return; const bs = [...ftl.querySelectorAll("[data-ft]")], k = bs.findIndex((x) => x.dataset.ft === state.ft); const n = bs[(k + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; state.ft = n.dataset.ft; draw(); const nb = $(`[data-ft="${state.ft}"]`); if (nb) nb.focus(); };
     $$("[data-tab]").forEach((b) => (b.onclick = async () => { state.tab = b.dataset.tab; draw(); }));
