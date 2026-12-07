@@ -2131,3 +2131,8 @@ h1,h2{text-wrap:balance}
 @media(min-width:601px){.int-detail .mini-t:not(.map-t){min-width:600px}.int-detail .mini-t td,.int-detail .mini-t th{padding-right:14px}.int-detail .mini-t td:last-child,.int-detail .mini-t th:last-child{padding-right:0;white-space:nowrap}}
 @media(max-width:600px){.int-detail .table-wrap{border:0;padding:0}}
 .int-detail pre,.int-detail .code-ta{max-width:100%;overflow:auto}
+
+/* Add Lead: "locality not listed" helper */
+.loc-add-btn{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:0;background:none;border:0;color:var(--brand-600);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.loc-add-btn:hover{text-decoration:underline}.loc-add-btn[hidden]{display:none}.loc-add-btn svg{width:14px;height:14px}
+.loc-add-row{display:flex;gap:6px;align-items:center;margin-top:6px}.loc-add-row input{flex:1;min-width:0}

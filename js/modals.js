@@ -222,25 +222,48 @@ const masterSelect = (label, name, list, value = "", cls = "") => list.length
       ${value && !list.some((o) => kn(o) === kn(value)) ? html`<option value="${value}" selected>${value} (not in list)</option>` : raw("")}</select></label>`
   : field(label, name, value, "text", "", cls);
 // City + dependent Locality. With no cities set up yet, `fallback` (the old free-text field) is shown instead.
-function locPicker(m, { city = "", locality = "", cityName = "city", locName = "locality", cityLabel = "City", locLabel = "Locality", fallback }) {
+function locPicker(m, { city = "", locality = "", cityName = "city", locName = "locality", cityLabel = "City", locLabel = "Locality", fallback, addLoc = false }) {
   if (!m.cities.length) return fallback;
   const c = m.cities.find((x) => kn(x.name) === kn(city)), locs = c ? m.localities.filter((l) => l.city_id === c.id).map((l) => l.name) : [];
   return html`${masterSelect(cityLabel, cityName, m.cities.map((x) => x.name), city)}
     <label>${locLabel}<select name="${locName}" data-placeholder="${c ? "— None —" : "Choose a city first"}" ${c || locality ? raw("") : raw("disabled")}><option value="">— None —</option>
-      ${locs.map((o) => html`<option value="${o}" ${kn(o) === kn(locality) ? raw("selected") : raw("")}>${o}</option>`)}${locality && !locs.some((o) => kn(o) === kn(locality)) ? html`<option value="${locality}" selected>${locality} (not in list)</option>` : raw("")}</select></label>`;
+      ${locs.map((o) => html`<option value="${o}" ${kn(o) === kn(locality) ? raw("selected") : raw("")}>${o}</option>`)}${locality && !locs.some((o) => kn(o) === kn(locality)) ? html`<option value="${locality}" selected>${locality} (not in list)</option>` : raw("")}</select>
+      ${addLoc ? html`<button type="button" class="loc-add-btn" data-locadd ${c ? raw("") : raw("hidden")}><i data-lucide="plus"></i>Locality not listed? Add it</button>` : raw("")}</label>`;
 }
 // Keeps the Locality list in step with the chosen City inside an open form.
 function wireLocations(root, m, cityName = "city", locName = "locality") {
   const city = root.querySelector(`select[name="${cityName}"]`), loc = root.querySelector(`select[name="${locName}"]`);
   if (!city || !loc) return;
+  const addBtn = root.querySelector("[data-locadd]"), extras = [];          // localities typed for this form only (an employee cannot change the master list)
+  const cityObj = () => m.cities.find((x) => kn(x.name) === kn(city.value));
+  const namesFor = (c) => c ? [...m.localities.filter((l) => l.city_id === c.id).map((l) => l.name), ...extras.filter((x) => x.city_id === c.id).map((x) => x.name)].filter((n, i, a) => a.findIndex((y) => kn(y) === kn(n)) === i).sort((x, y) => x.localeCompare(y)) : [];
   const fill = () => {
-    const c = m.cities.find((x) => kn(x.name) === kn(city.value)), keep = loc.value, locs = c ? m.localities.filter((l) => l.city_id === c.id).map((l) => l.name) : [];
+    const c = cityObj(), keep = loc.value, locs = namesFor(c);
     loc.innerHTML = '<option value="">— None —</option>' + locs.map((o) => `<option value="${esc(o)}">${esc(o)}</option>`).join("");
     if (keep && locs.some((o) => kn(o) === kn(keep))) loc.value = locs.find((o) => kn(o) === kn(keep));
     loc.disabled = !c; loc.dataset.placeholder = c ? "— None —" : "Choose a city first";
     if (loc._dd) loc._dd.refresh();
+    if (addBtn) { addBtn.hidden = !c; const r = root.querySelector(".loc-add-row"); if (r) r.remove(); }
   };
   city.addEventListener("change", fill);
+  if (addBtn) addBtn.addEventListener("click", () => {
+    if (root.querySelector(".loc-add-row")) return root.querySelector(".loc-add-row input").focus();
+    const row = document.createElement("div"); row.className = "loc-add-row";
+    row.innerHTML = '<input type="text" maxlength="80" placeholder="New locality name" aria-label="New locality name" autocomplete="off"><button type="button" class="btn sm gold" data-ok>Add</button><button type="button" class="btn sm" data-no>Cancel</button>';
+    addBtn.after(row); const inp = row.querySelector("input"); inp.focus();
+    const save = async () => {
+      const c = cityObj(), name = inp.value.replace(/\s+/g, " ").trim(); if (!c || !name) { inp.focus(); return; }
+      const have = namesFor(c).find((o) => kn(o) === kn(name));
+      if (!have) {
+        const admin = !!(window.ME && window.ME.role === "admin");
+        if (admin) { const ok = row.querySelector("[data-ok]"); ok.disabled = true; try { await Data.addMasters("localities", [{ name, city_id: c.id }]); m.localities.push({ id: "new-" + Date.now(), city_id: c.id, name }); toast("Locality added to Settings"); } catch (e) { ok.disabled = false; toast("Could not add: " + (e.message || e)); return; } }
+        else { extras.push({ city_id: c.id, name }); toast("Added for this lead. Ask an admin to add it in Settings → Localities for everyone."); }
+      }
+      fill(); const pick = namesFor(c).find((o) => kn(o) === kn(name)); loc.value = pick; loc.dispatchEvent(new Event("change", { bubbles: true })); loc.dataset.req = "1"; if (loc._dd) loc._dd.refresh();
+    };
+    row.querySelector("[data-ok]").onclick = save; row.querySelector("[data-no]").onclick = () => row.remove();
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); save(); } else if (e.key === "Escape") { e.stopPropagation(); row.remove(); addBtn.focus(); } });
+  });
 }
 // Designation depends on the Department: the dropdown lists that department's designations. With no designations set up yet it stays free text.
 function designationPicker(m, { department = "", value = "", placeholder = "" }) {
@@ -295,15 +318,16 @@ async function openAddLead(done, preset = {}) {
   const props = await Data.getPropertyNames().catch(() => ({ projects: [], developers: [] }));
   const isAdm = !!(window.ME && window.ME.role === "admin");     // only admins choose the owner; an employee's new lead is always theirs
   let team = [], pms = []; if (isAdm) { [team, pms] = await Promise.all([Data.getTeamCached().catch(() => []), Data.getProjectMembers().catch(() => [])]); }
-  const req = (label, name, value, type, extra = "") => field(label + " *", name, value, type, "required " + extra);
+  const req = (label, name, value, type, extra = "") => field(label + " *", name, value, type, "required " + extra), kk0 = (x) => String(x || "").trim().toLowerCase();
   openModal("Add Lead", html`<div class="form">
     ${req("Name", "name", "", "text")}${req("Mobile (10 digits)", "mobile", "", "tel", 'pattern="[0-9+ \\-]{10,15}"')}
     ${field("Email", "email", "", "email")}
     ${configPicker({ typeLabel: "Property type *", label: "Configuration (BHK) *" })}<small class="f-err full" id="bhkErr" role="alert"></small>
     ${budgetField()}
-    ${comboField("Project *", "project", preset.project || "", { placeholder: "Pick a project or type a new one" })}
+    ${props.projects.length ? html`<label>Project *<select name="project" data-search data-placeholder="Search and choose a project"><option value="">Select project…</option>${props.projects.map((p) => html`<option value="${p.name}" ${kk0(p.name) === kk0(preset.project) ? raw("selected") : raw("")}>${p.name}</option>`)}${preset.project && !props.projects.some((p) => kk0(p.name) === kk0(preset.project)) ? html`<option value="${preset.project}" selected>${preset.project}</option>` : raw("")}</select></label>`
+      : comboField("Project *", "project", preset.project || "", { placeholder: "No projects registered yet: type a name" })}
     ${comboField("Developer *", "developer", preset.developer || "", { placeholder: "Pick a developer or type a new one" })}
-    ${locPicker(m, { cityLabel: "City *", locLabel: "Locality *", fallback: field("Location *", "location", "", "text", "required") })}
+    ${locPicker(m, { cityLabel: "City *", locLabel: "Locality *", addLoc: true, fallback: field("Location *", "location", "", "text", "required") })}
     ${isAdm ? html`<label class="full" id="asgLab">Assign RM / agent *<select name="assign" data-placeholder="Choose a project first" disabled><option value="">Choose a project first</option></select><small class="asg-note" id="asgNote"></small></label>` : raw("")}
     <label>Source *<select name="source" data-placeholder="Select source…"><option value="">Select source…</option>${LEAD_SOURCES.map((o) => html`<option>${o}</option>`)}</select></label>
     <label>Status<input value="New Leads" disabled readonly aria-readonly="true"><small class="asg-note">New leads always start here.</small></label></div>`,
@@ -317,8 +341,8 @@ async function openAddLead(done, preset = {}) {
     });
   const mod = document.querySelector(".overlay.open .modal") || document; wireConfigs(mod); wireLocations(mod, m); wireDuplicateCheck(mod); wireBudget(mod);
   // registered projects / developers as searchable pick lists; choosing a registered project fills in its developer (unless one was typed)
-  const pj = mod.querySelector('input[name="project"]'), dv = mod.querySelector('input[name="developer"]'), kk = (s) => String(s || "").trim().toLowerCase(); let autoDev = !dv || !dv.value;
-  wireCombo(mod, "project", () => props.projects.map((p) => p.name)); wireCombo(mod, "developer", () => props.developers);
+  const pj = mod.querySelector('[name="project"]'), dv = mod.querySelector('input[name="developer"]'), kk = (s) => String(s || "").trim().toLowerCase(); let autoDev = !dv || !dv.value;
+  if (pj && pj.tagName === "INPUT") wireCombo(mod, "project", () => props.projects.map((p) => p.name)); wireCombo(mod, "developer", () => props.developers);
   if (pj && dv) {
     dv.addEventListener("input", () => { autoDev = !dv.value.trim(); });
     pj.addEventListener("change", () => { const hit = props.projects.find((p) => kk(p.name) === kk(pj.value)); if (hit && hit.developer && (autoDev || !dv.value.trim())) { dv.value = hit.developer; autoDev = true; dv.dispatchEvent(new Event("change", { bubbles: true })); } });
