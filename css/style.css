@@ -2042,3 +2042,33 @@ h1,h2{text-wrap:balance}
 .kpi:hover .dl.neg,.kpi:focus-within .dl.neg{color:#fecaca}
 .kpi{transition:transform var(--dur-2,.18s) var(--ease,ease),box-shadow var(--dur-2,.18s) var(--ease,ease),border-color var(--dur-2,.18s),color var(--dur-2,.18s)}
 .kpi:hover .sub-l,.kpi:focus-within .sub-l{color:#bbf7d0}
+
+/* ===== Reports page ===== */
+.kpis.k4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:700px){.kpis.k4{grid-template-columns:repeat(2,1fr)}}
+.rp-card{padding:6px 14px 14px}.rp-card .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.rp-t{width:100%;border-collapse:collapse;font-size:13.5px}
+.rp-t th,.rp-t td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+.rp-t .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rp-t thead th{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap}
+.rp-t tbody th{font-weight:600}
+.rp-t tfoot th,.rp-t tfoot td{font-weight:800;border-top:2px solid var(--line);border-bottom:0}
+.rp-t tbody tr:hover{background:var(--brand-50)}
+.rp-sort{display:inline-flex;align-items:center;gap:4px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:0}
+.rp-sort [data-lucide]{width:12px;height:12px;opacity:.4}.rp-sort.on{color:var(--text)}.rp-sort.on [data-lucide]{opacity:1}
+.rp-seg{margin:10px 0}
+.rp-note{color:var(--muted);font-size:12.5px;margin:12px 2px 0;line-height:1.5}
+.rp-err{color:var(--red);margin:0 0 10px}
+.rp-fn{display:grid;gap:10px;padding:12px 4px}
+.rp-fr{display:grid;grid-template-columns:130px 1fr 56px;gap:4px 12px;align-items:center}
+.rp-fr small{grid-column:2/4;color:var(--muted)}.rp-fr .neg{color:var(--red)}
+.rp-fl{font-weight:600}.rp-fr b{text-align:right;font-variant-numeric:tabular-nums}
+.rp-fb{height:12px;border-radius:99px;background:var(--b-eef2f1);overflow:hidden}.rp-fb i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--brand-500),var(--brand-800))}
+@media(max-width:700px){.rp-fr{grid-template-columns:96px 1fr 44px}.rp-t{font-size:12.5px}.rp-t th,.rp-t td{padding:8px 5px}}
+@media print{
+  .sidebar,.topbar,.bnav,.sidebar-backdrop,.btns,.tabs-pill,.rp-seg,.th-float,.toast{display:none!important}
+  .app,.main-col,main{display:block!important;padding:0!important;margin:0!important;background:#fff!important}
+  .card,.kpi{box-shadow:none!important;border-color:#ccc!important}
+  .rp-card{overflow:visible}
+  body{background:#fff!important;color:#000!important}
+}
