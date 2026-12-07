@@ -2,7 +2,7 @@
   const page = await mountShell("integrations");
   if (!page) return;
   const DAY = 86400000;
-  const state = { sel: "meta", tab: "overview", integrations: [], events: [], saved: {}, metaForms: [], sources: [], projects: [], perm: null, syncMsg: "", formsErr: "", q: "", pg: "" };
+  const state = { sel: "meta", tab: "overview", integrations: [], events: [], saved: {}, metaForms: [], sources: [], projects: [], perm: null, syncMsg: "", formsErr: "", q: "", pg: "", ft: "" };
 
   // ---------- platform catalogue ----------
   const sampleWA = { object: "whatsapp_business_account", entry: [{ id: "W1", changes: [{ field: "messages", value: { contacts: [{ profile: { name: "Test Lead" }, wa_id: "919876543210" }], messages: [{ from: "919876543210", id: "wamid.TEST", type: "text", text: { body: "Hi, I want to know about 2 BHK options" } }] } }] }] };
@@ -113,8 +113,8 @@
       ${state.tab === "overview" ? overview(p, i, s, k) : state.tab === "forms" ? formsTab(p, i) : state.tab === "mapping" ? mappingTab(p, i) : settingsTab(p, i)}</section>`;
   }
 
-  function formsTable(i, limit) {
-    const all = forms(i), F = all.filter((f) => has([f.name, f.platform]) && pgOk(i, f.name)).slice(0, limit || 99), now = Date.now();
+  function formsTable(i, limit, pred) {
+    const all = forms(i).filter((f) => !pred || pred(f)), F = all.filter((f) => has([f.name, f.platform]) && pgOk(i, f.name)).slice(0, limit || 99), now = Date.now();
     if (!F.length && all.length && searching()) return noMatch("lead forms");
     return F.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Lead Form</th><th>Platform</th><th>Status</th><th>Leads</th><th>First lead</th></tr></thead><tbody>${F.map((f) => html`<tr><td data-label="Lead Form" data-wide><b>${f.name}</b></td><td data-label="Platform"><span class="row">${mini(f.platform)}${f.platform}</span></td>
       <td data-label="Status"><span class="chip ${now - new Date(f.last) < 30 * DAY ? "c-ok" : "c-none"}">${now - new Date(f.last) < 30 * DAY ? "Active" : "Idle"}</span></td><td data-label="Leads">${f.n}</td><td data-label="First lead">${fmtDay(f.first)}</td></tr>`)}</tbody></table></div>`
@@ -130,18 +130,20 @@
       <div class="ban auto"><i data-lucide="info"></i><div><b>Auto Lead Capture</b><small>Leads from this integration are created automatically in Keys99 CRM with source, campaign and form details.</small></div>
         <label class="switch"><input type="checkbox" id="auto" ${i.auto_capture ? raw("checked") : raw("")} aria-label="Auto Lead Capture"><span></span></label></div>`;
   }
-  // Forms read from Facebook itself (name, status, questions). Filled by "Sync forms" and by each new lead.
-  function fbForms(i) {
-    const all = metaFormsOf(i), F = all.filter((f) => fbMatch(f, i)), pages = new Map(((i.config || {}).pages || []).map((g) => [g.id, g.name]));
-    const canSync = ((i.config || {}).pages || []).length > 0;
-    return html`<h3 class="sec">Forms on Facebook (${searching() && F.length !== all.length ? F.length + " of " + all.length : all.length})</h3>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm gold" id="syncForms"><i data-lucide="refresh-cw"></i>Sync Pages &amp; forms</button><small class="muted" id="syncMsg">${state.syncMsg || (canSync ? "Finds new Pages and reads every lead form, so you never need to open Facebook." : "Finds your Pages and forms. Paste your Facebook token once in Sync Settings first.")}</small></div>
-      ${state.formsErr ? html`<div class="ban pend"><i data-lucide="alert-triangle"></i><div><b>Could not load the saved forms</b>${state.formsErr}</div></div>` : raw("")}
-      ${!F.length && all.length ? noMatch("Facebook forms") : F.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Form</th><th>Page</th><th>Status</th><th>Project</th><th>Questions</th><th></th></tr></thead><tbody>${F.map((f) => html`<tr><td data-label="Form" data-wide><b>${f.name || "Form " + f.form_id}</b>${f.name ? "" : html` <small class="muted">(name not available)</small>`}</td>
+  // Forms read from Facebook itself (name, status, questions). Filled by "Sync Pages & forms" and by each new lead.
+  const srcOf = (f) => state.sources.find((x) => x.kind === "meta_form" && String(x.ref_id) === String(f.form_id));
+  const fbTable = (i, rows, total, what, empty) => {
+    const pages = new Map(((i.config || {}).pages || []).map((g) => [g.id, g.name]));
+    return !rows.length && total && searching() ? noMatch(what) : rows.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Form</th><th>Page</th><th>Status</th><th>Project</th><th>Questions</th><th></th></tr></thead><tbody>${rows.map((f) => html`<tr><td data-label="Form" data-wide><b>${f.name || "Form " + f.form_id}</b>${f.name ? "" : html` <small class="muted">(name not available)</small>`}</td>
         <td data-label="Page">${pages.get(f.page_id) || f.page_id || "—"}</td><td data-label="Status">${f.status ? html`<span class="chip ${f.status === "ACTIVE" ? "c-ok" : "c-none"}">${f.status.toLowerCase()}</span>` : "—"}</td>
-        <td data-label="Project">${(() => { const s = state.sources.find((x) => x.kind === "meta_form" && String(x.ref_id) === String(f.form_id)), p = s && state.projects.find((x) => x.id === s.project_id); return p ? html`<a class="chip c-ok fproj" href="projects.html?q=${encodeURIComponent(p.name)}" title="Leads from this form go to ${p.name}">${p.name}</a> <button class="btn sm" data-fconnect="${f.form_id}">Change</button>` : html`<button class="btn sm outline" data-fconnect="${f.form_id}"><i data-lucide="link"></i>Connect</button>`; })()}</td>
+        <td data-label="Project">${(() => { const s = srcOf(f), p = s && state.projects.find((x) => x.id === s.project_id); return p ? html`<a class="chip c-ok fproj" href="projects.html?q=${encodeURIComponent(p.name)}" title="Leads from this form go to ${p.name}">${p.name}</a> <button class="btn sm" data-fconnect="${f.form_id}">Change</button>` : html`<button class="btn sm outline" data-fconnect="${f.form_id}"><i data-lucide="link"></i>Connect</button>`; })()}</td>
         <td data-label="Questions">${(f.questions || []).length || "—"}</td><td>${(f.questions || []).length ? html`<button class="btn sm" data-fq="${f.form_id}">View questions</button>` : raw("")}</td></tr>`)}</tbody></table></div>`
-        : html`<div class="empty-sm">No forms read yet. Press Sync forms. If Meta refuses, use Check permissions in Sync Settings to see why.</div>`}`;
+      : html`<div class="empty-sm">${empty}</div>`;
+  };
+  function syncBar(i) {
+    const canSync = ((i.config || {}).pages || []).length > 0;
+    return html`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm gold" id="syncForms"><i data-lucide="refresh-cw"></i>Sync Pages &amp; forms</button><small class="muted" id="syncMsg">${state.syncMsg || (canSync ? "Finds new Pages and reads every lead form, so you never need to open Facebook." : "Finds your Pages and forms. Paste your Facebook token once in Sync Settings first.")}</small></div>
+      ${state.formsErr ? html`<div class="ban pend"><i data-lucide="alert-triangle"></i><div><b>Could not load the saved forms</b>${state.formsErr}</div></div>` : raw("")}`;
   }
   function permPanel() {
     const R = state.perm; if (!R) return raw("");
@@ -158,10 +160,25 @@
       ${missingAds ? html`<div class="ban pend"><i data-lucide="key-round"></i><div><b>How to fix</b>In the Graph API Explorer add <code>pages_manage_ads</code> (and <code>ads_read</code> for campaign and ad names), generate a user token with all your Pages ticked, press Extend Access Token in the Access Token Debugger, then paste it into “Add Pages” here.</div></div>` : raw("")}</div>`;
   }
   function formsTab(p, i) {
-    const evAll = evOf(i).filter((e) => e.status !== "test").sort((a, b) => new Date(b.received_at) - new Date(a.received_at)), ev = evAll.filter((e) => has([e.form_name, e.message, e.form_platform]) && pgOk(i, e.form_name)).slice(0, 25), nForms = forms(i).length, shownForms = forms(i).filter((f) => has([f.name, f.platform]) && pgOk(i, f.name)).length;
+    const meta = p.key === "meta", evAll = evOf(i).filter((e) => e.status !== "test").sort((a, b) => new Date(b.received_at) - new Date(a.received_at));
+    const ev = evAll.filter((e) => has([e.form_name, e.message, e.form_platform]) && pgOk(i, e.form_name));
+    const allF = meta ? metaFormsOf(i) : [], FM = allF.filter((f) => fbMatch(f, i)), conn = FM.filter((f) => srcOf(f)), non = FM.filter((f) => !srcOf(f));
+    const fbNames = new Set(allF.map((f) => norm(f.name))), other = (f) => !meta || !fbNames.has(norm(f.name));
+    const seenAll = forms(i).filter(other), seen = seenAll.filter((f) => has([f.name, f.platform]) && pgOk(i, f.name));
+    const nAll = (l) => allF.filter((f) => (l === "c" ? srcOf(f) : !srcOf(f))).length;
+    const T = (meta ? [["connected", "Connected", conn.length, nAll("c")], ["notconn", "Not connected", non.length, nAll("n")]] : [])
+      .concat([["deliveries", "Recent deliveries", ev.length, evAll.length], ["other", meta ? "Other forms" : "Lead forms", seen.length, seenAll.length]]);
+    const ids = T.map((t) => t[0]); if (!ids.includes(state.ft)) state.ft = meta ? (nAll("c") || !nAll("n") ? "connected" : "notconn") : "other";
+    const cnt = (t) => searching() && t[2] !== t[3] ? t[2] + " of " + t[3] : String(t[3]);
+    const cur = T.find((t) => t[0] === state.ft), elsewhere = searching() && !cur[2] ? T.filter((t) => t[0] !== cur[0] && t[2]) : [];
     const chip = { ok: "c-ok", duplicate: "c-pause", skipped: "c-none", error: "c-err" };
-    return html`${p.key === "meta" ? fbForms(i) : raw("")}<h3 class="sec">Lead forms (${searching() && shownForms !== nForms ? shownForms + " of " + nForms : nForms})</h3>${formsTable(i)}<h3 class="sec">Recent deliveries</h3>
-      ${ev.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Time</th><th>Result</th><th>Form</th><th>Details</th></tr></thead><tbody>${ev.map((e) => html`<tr><td class="nw" data-label="Time">${fmtDate(e.received_at)}</td><td data-label="Result"><span class="chip ${chip[e.status] || "c-none"}">${e.status}</span></td><td data-label="Form" data-wide>${e.form_name || "—"}</td><td data-label="Details" data-wide>${e.message || ""}</td></tr>`)}</tbody></table></div>` : evAll.length && searching() ? noMatch("deliveries") : html`<div class="empty-sm">Nothing received yet.</div>`}`;
+    const panel = state.ft === "connected" ? fbTable(i, conn, nAll("c"), "connected forms", "No Facebook forms are connected to a project yet. Open Not connected and press Connect on a form.")
+      : state.ft === "notconn" ? html`${non.length ? html`<p class="sub" style="margin-bottom:8px">Leads from these forms get no project until you connect them.</p>` : raw("")}${fbTable(i, non, nAll("n"), "forms that are not connected", allF.length ? "Every Facebook form is connected to a project." : "No forms read yet. Press Sync Pages & forms. If Meta refuses, use Check permissions in Sync Settings to see why.")}`
+      : state.ft === "deliveries" ? (ev.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Time</th><th>Result</th><th>Form</th><th>Details</th></tr></thead><tbody>${ev.slice(0, 25).map((e) => html`<tr><td class="nw" data-label="Time">${fmtDate(e.received_at)}</td><td data-label="Result"><span class="chip ${chip[e.status] || "c-none"}">${e.status}</span></td><td data-label="Form" data-wide>${e.form_name || "—"}</td><td data-label="Details" data-wide>${e.message || ""}</td></tr>`)}</tbody></table></div>` : evAll.length && searching() ? noMatch("deliveries") : html`<div class="empty-sm">Nothing received yet.</div>`)
+      : html`${meta ? html`<p class="sub" style="margin-bottom:8px">Forms that sent leads but are not in your Facebook list (for example deleted or from another account).</p>` : raw("")}${formsTable(i, 0, other)}`;
+    return html`${meta ? syncBar(i) : raw("")}<div class="ft-tabs" role="tablist" aria-label="Lead form views">${T.map((t) => html`<button type="button" role="tab" class="ft-tab ${state.ft === t[0] ? "active" : ""}" aria-selected="${state.ft === t[0]}" data-ft="${t[0]}">${t[1]} <span class="ft-n">${cnt(t)}</span></button>`)}</div>
+      ${elsewhere.length ? html`<p class="sub ft-hint">Matches elsewhere: ${elsewhere.map((t) => html`<a href="#" data-ft="${t[0]}">${t[1]} (${t[2]})</a> `)}</p>` : raw("")}
+      <div role="tabpanel">${panel}</div>`;
   }
   function mappingTab(p, i) {
     const m = (i.config || {}).mapping || {};
@@ -241,11 +258,13 @@
     const tl = page.querySelector(".tabs-line"), at = tl && tl.querySelector(".active"); if (tl && at) tl.scrollLeft = at.offsetLeft - (tl.clientWidth - at.offsetWidth) / 2;   // keep the chosen tab visible on a phone
     const $ = (s) => page.querySelector(s), $$ = (s) => page.querySelectorAll(s), p = P(state.sel), i = integ(state.sel);
     $("#guide").onclick = guide;
-    $$("[data-sel]").forEach((b) => (b.onclick = async () => { state.sel = b.dataset.sel; state.tab = "overview"; state.q = ""; state.pg = ""; await loadSecretStatus(); draw(); if (matchMedia("(max-width:1000px)").matches) page.querySelector(".int-detail").scrollIntoView({ behavior: "smooth", block: "start" }); }));
+    $$("[data-sel]").forEach((b) => (b.onclick = async () => { state.sel = b.dataset.sel; state.tab = "overview"; state.q = ""; state.pg = ""; state.ft = ""; await loadSecretStatus(); draw(); if (matchMedia("(max-width:1000px)").matches) page.querySelector(".int-detail").scrollIntoView({ behavior: "smooth", block: "start" }); }));
     const cn = $("#connect");
     if (cn) cn.onclick = () => showDialog("Connect " + p.name, html`<p>We'll create a private webhook address and secret for ${p.name}. You'll copy them into ${p.name} (or your automation tool) in the next step.</p>`,
       [["Cancel", null], ["Create webhook", async (close) => { const { row, secret } = await Data.createIntegration(p.key); close(); await refresh(); revealSecret(p, row.id, secret, "Connect " + p.name); }, "gold"]]);
     if (!i) return;
+    $$("[data-ft]").forEach((b) => (b.onclick = (e) => { e.preventDefault(); state.ft = b.dataset.ft; draw(); }));
+    const ftl = $(".ft-tabs"); if (ftl) ftl.onkeydown = (e) => { if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return; const bs = [...ftl.querySelectorAll("[data-ft]")], k = bs.findIndex((x) => x.dataset.ft === state.ft); const n = bs[(k + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length]; state.ft = n.dataset.ft; draw(); const nb = $(`[data-ft="${state.ft}"]`); if (nb) nb.focus(); };
     $$("[data-tab]").forEach((b) => (b.onclick = async () => { state.tab = b.dataset.tab; draw(); }));
     // search: Search button / Enter open the Lead Forms tab with the result; on that tab it also filters as you type
     const iq = $("#intQ"), ipg = $("#intPg");
