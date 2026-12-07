@@ -467,11 +467,40 @@ function openNote(lead, done) {
   openModal("Add Note", html`<div class="form"><label class="full">Note *<textarea name="text" rows="4" required></textarea></label></div>`,
     async (f) => { await Data.addNote(lead, f.text.trim()); toast("Note added"); done && done(); });
 }
+// One-tap times for a follow-up / snooze: set the date box and let the holiday note and any listeners react.
+function snoozePresets() {
+  const at = (days, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(h, m, 0, 0); return d; };
+  const nextMon = () => { const d = at(0, 10), add = ((8 - d.getDay()) % 7) || 7; d.setDate(d.getDate() + add); return d; };
+  const inHr = (n) => { const d = new Date(Date.now() + n * 3600e3); d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0); return d; };
+  return [["In 1 hour", inHr(1)], ["Today 6 PM", at(0, 18)], ["Tomorrow 10 AM", at(1, 10)], ["In 2 days", at(2, 10)], ["Next Monday", nextMon()], ["In 1 week", at(7, 10)]].filter(([, d]) => d.getTime() > Date.now() + 60e3);
+}
 function openFollowUp(lead, done) {
-  openModal("Add Follow-up", html`<div class="form">${field("Date & time *", "follow_up", toLocalInput(lead.followUpTs), "datetime-local", "required", "full")}
+  openModal("Add Follow-up", html`<div class="form"><div class="full snooze" role="group" aria-label="Quick times">${snoozePresets().map(([l, d]) => html`<button type="button" class="snz" data-snz="${toLocalInput(d.toISOString())}">${l}</button>`)}</div>
+    ${field("Date & time *", "follow_up", toLocalInput(lead.followUpTs), "datetime-local", "required", "full")}
     <label class="full">Follow-up note (optional)<textarea name="note" rows="3" placeholder="e.g. Share pricing and book a site visit"></textarea></label></div>`,
     async (f) => { await Data.scheduleFollowUp(lead, fromLocalInput(f.follow_up), (f.note || "").trim()); toast("Follow-up scheduled"); done && done(); });
+  const fm = document.querySelector(".overlay.open .modal"), fi = fm && fm.querySelector('[name="follow_up"]');
+  if (fm && fi) fm.querySelectorAll("[data-snz]").forEach((b) => b.addEventListener("click", () => { fi.value = b.dataset.snz; fi.dispatchEvent(new Event("input", { bubbles: true })); fi.dispatchEvent(new Event("change", { bubbles: true })); fm.querySelectorAll("[data-snz]").forEach((x) => x.classList.toggle("on", x === b)); }));
   wireHolidayNote(document.querySelector(".overlay.open .modal"), "follow_up");
+}
+// Ready-made WhatsApp messages: pick one, adjust the text, and it opens in WhatsApp for this lead.
+const WA_TEMPLATES = [
+  ["Introduction", "Hi {name}, this is {agent} from Keys99. Thank you for your interest in {project}. When would be a good time to talk?"],
+  ["Share details", "Hi {name}, sharing the details of {project} as discussed. Happy to answer any questions or arrange a site visit."],
+  ["Site visit invite", "Hi {name}, would you like to visit {project} this weekend? I can arrange a convenient slot for you."],
+  ["Visit reminder", "Hi {name}, a friendly reminder about your site visit to {project}. Please let me know if you need directions."],
+  ["Follow-up", "Hi {name}, just following up on {project}. Do you have any questions I can help with?"],
+  ["Thank you", "Hi {name}, thank you for visiting {project}. Please share your thoughts, and I am happy to help with the next steps."],
+];
+function openWhatsApp(lead) {
+  const first = String(lead.name || "").trim().split(/\s+/)[0] || "there", agent = lead.agent || (window.ME && (window.ME.name || "")) || "your advisor", proj = lead.project || "our project";
+  const fill = (t) => t.replace(/\{name\}/g, first).replace(/\{agent\}/g, agent).replace(/\{project\}/g, proj);
+  openModal("WhatsApp " + (lead.name || ""), html`<div class="form"><div class="full snooze" role="group" aria-label="Message templates">${WA_TEMPLATES.map(([l], n) => html`<button type="button" class="snz ${n === 0 ? "on" : ""}" data-tpl="${n}">${l}</button>`)}</div>
+    <label class="full">Message<textarea name="text" rows="5" maxlength="1000">${fill(WA_TEMPLATES[0][1])}</textarea></label>
+    <small class="full muted">Opens WhatsApp with this text for ${lead.mobile || "this lead"}. You can edit it before sending.</small></div>`,
+    async (f) => { const txt = String(f.text || "").trim(); if (!txt) throw new Error("Write a message first"); if (!lead.mobile || waHref(lead.mobile) === "#") throw new Error("This lead has no mobile number"); window.open(waHref(lead.mobile) + "?text=" + encodeURIComponent(txt), "_blank", "noopener"); }, "Open WhatsApp");
+  const m = document.querySelector(".overlay.open .modal"), ta = m && m.querySelector('[name="text"]');
+  if (m && ta) m.querySelectorAll("[data-tpl]").forEach((b) => b.addEventListener("click", () => { ta.value = fill(WA_TEMPLATES[Number(b.dataset.tpl)][1]); m.querySelectorAll("[data-tpl]").forEach((x) => x.classList.toggle("on", x === b)); ta.focus(); }));
 }
 function openSiteVisit(lead, done) {
   openModal("Schedule Site Visit", html`<div class="form">
