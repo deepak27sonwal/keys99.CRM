@@ -515,9 +515,10 @@ function openWhatsApp(lead) {
   const m = document.querySelector(".overlay.open .modal"), ta = m && m.querySelector('[name="text"]');
   if (m && ta) m.querySelectorAll("[data-tpl]").forEach((b) => b.addEventListener("click", () => { ta.value = fill(WA_TEMPLATES[Number(b.dataset.tpl)][1]); m.querySelectorAll("[data-tpl]").forEach((x) => x.classList.toggle("on", x === b)); ta.focus(); }));
 }
-function openSiteVisit(lead, done) {
+async function openSiteVisit(lead, done) {
+  const names = await projectNames();
   openModal("Schedule Site Visit", html`<div class="form">
-    ${field("Project", "project", lead.project)}${field("Date & time *", "visit_at", "", "datetime-local", "required")}
+    ${names.length ? projectPick(names, lead.project || "", { cls: "" }) : field("Project", "project", lead.project)}${field("Date & time *", "visit_at", "", "datetime-local", "required")}
     ${selectField("Status", "status", ["Scheduled", "Confirmed", "Completed", "Cancelled"])}</div>`,
     async (f) => {
       await Data.addSiteVisit({ enquiry_id: lead.dbId, project: f.project || null, visit_at: fromLocalInput(f.visit_at), status: f.status });
@@ -621,13 +622,20 @@ const stageAfterVisit = (kind, leadStatus) => {
   if (kind === "video_call") return [...EARLY, "Visit Done"].includes(leadStatus) ? "VC Done" : null;
   return EARLY.includes(leadStatus) ? "Visit Done" : null;
 };
-function openScheduleVisit(leads, defaults, done, kind = "site_visit") {
+// Registered project names, and a pick-only searchable Project dropdown for the visit forms (a project that is not registered cannot be typed in; one already on the record is kept).
+const projectNames = async () => { try { return ((await Data.getPropertyNames()).projects || []).map((x) => x.name); } catch { return []; } };
+const projectPick = (names, value, { cls = "full", blank = "— None —", name = "project" } = {}) => {
+  const kk = (x) => String(x || "").trim().toLowerCase(), cur = names.find((n) => kk(n) === kk(value));
+  return html`<label class="${cls}">Project<select name="${name}" data-search data-placeholder="Search and choose a project"><option value="">${blank}</option>${names.map((n) => html`<option value="${n}" ${cur === n ? raw("selected") : raw("")}>${n}</option>`)}${value && !cur ? html`<option value="${value}" selected>${value}</option>` : raw("")}</select></label>`;
+};
+async function openScheduleVisit(leads, defaults, done, kind = "site_visit") {
+  const names = await projectNames();
   const today = dayKey(new Date());
   const opts = leads.map((l) => html`<option value="${l.dbId}">${l.name} · ${l.mobile} · ${l.id}</option>`);
   const K = VISIT_KINDS[kind] || VISIT_KINDS.site_visit;
   openModal(K.title, html`<div class="form">
     <label class="full">Lead *<select name="lead" data-search data-placeholder="Search by name, phone or ID…" required><option value=""></option>${opts}</select></label>
-    ${comboField("Project", "project", "", { cls: "full", placeholder: "Search a project (defaults to the lead's project)" })}
+    ${names.length ? projectPick(names, "", { blank: "Lead's project (default)" }) : comboField("Project", "project", "", { cls: "full", placeholder: "Search a project (defaults to the lead's project)" })}
     ${kind === "video_call" ? field("Meeting link (optional)", "meeting_point", "", "text", 'placeholder="Google Meet / Zoom link"', "full") : raw("")}
     ${timeFields({ date: (defaults && defaults.date) || today, start: "10:00", end: kind === "video_call" ? "10:30" : "11:30", pickup: "" }, kind !== "video_call")}
     ${selectField("Status", "status", VISIT_STATUSES.slice(0, 2), "Scheduled", "full")}</div>`,
@@ -637,12 +645,16 @@ function openScheduleVisit(leads, defaults, done, kind = "site_visit") {
       if (kind === "site_visit" && ["New Leads", "Contacted", "Interested"].includes(lead.status)) await Data.updateLead(lead.dbId, { status: "Visit Scheduled" });     // a VC or revisit does not move the stage until it is completed
       toast(K.toast); done && done();
     });
-  { const mod = document.querySelector(".overlay.open .modal"); Data.getPropertyNames().then((pr) => wireCombo(mod, "project", () => pr.projects.map((x) => x.name))).catch(() => { /* typing a project still works */ }); }
+  { const mod = document.querySelector(".overlay.open .modal"), pj = mod && mod.querySelector('select[name="project"]'), ls = mod && mod.querySelector('select[name="lead"]');
+    if (mod && !pj) wireCombo(mod, "project", () => []);
+    // choosing a lead preselects that lead's own project (when it is a registered one)
+    if (pj && ls) ls.addEventListener("change", () => { const l = leads.find((x) => String(x.dbId) === ls.value), hit = l && names.find((n) => n.trim().toLowerCase() === String(l.project || "").trim().toLowerCase()); pj.value = hit || ""; if (pj._dd) pj._dd.refresh(); }); }
 }
-function openEditVisit(vm, done, onlyTimes) {
+async function openEditVisit(vm, done, onlyTimes) {
+  const names = onlyTimes ? [] : await projectNames();
   const v = vm.raw, dt = toLocalInput(v.visit_at), pick = (ts) => (ts ? toLocalInput(ts).slice(11, 16) : "");
   openModal(onlyTimes ? "Reschedule Visit" : "Edit Site Visit", html`<div class="form">
-    ${onlyTimes ? raw("") : html`${comboField("Project", "project", v.project || "", { cls: "full", placeholder: "Search a project" })}${field("Meeting point", "meeting_point", v.meeting_point || "", "text", 'placeholder="e.g. Project site, Undri, Pune"', "full")}`}
+    ${onlyTimes ? raw("") : html`${names.length ? projectPick(names, v.project || "") : comboField("Project", "project", v.project || "", { cls: "full", placeholder: "Search a project" })}${field("Meeting point", "meeting_point", v.meeting_point || "", "text", 'placeholder="e.g. Project site, Undri, Pune"', "full")}`}
     ${timeFields({ date: dt.slice(0, 10), start: dt.slice(11, 16), end: pick(v.end_at), pickup: pick(v.pickup_at) })}
     ${onlyTimes ? raw("") : selectField("Status", "status", VISIT_STATUSES, v.status, "full")}</div>`,
     async (f) => {
@@ -651,7 +663,7 @@ function openEditVisit(vm, done, onlyTimes) {
       if (!onlyTimes) { patch.project = f.project || null; patch.meeting_point = f.meeting_point || null; if (f.status !== v.status) Object.assign(patch, await Data.visitStatusPatch(v, f.status)); }
       await Data.updateSiteVisit(v.id, patch); toast(onlyTimes ? "Visit rescheduled" : "Visit updated"); done && done();
     });
-  if (!onlyTimes) { const mod = document.querySelector(".overlay.open .modal"); Data.getPropertyNames().then((pr) => wireCombo(mod, "project", () => pr.projects.map((x) => x.name))).catch(() => { /* typing a project still works */ }); }
+  if (!onlyTimes && !names.length) { const mod = document.querySelector(".overlay.open .modal"); if (mod) wireCombo(mod, "project", () => []); }
 }
 
 // Save the after-visit outcome, complete the visit (unless "No Response") and move the lead accordingly.
