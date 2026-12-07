@@ -133,7 +133,7 @@
     const all = metaFormsOf(i), F = all.filter((f) => fbMatch(f, i)), pages = new Map(((i.config || {}).pages || []).map((g) => [g.id, g.name]));
     const canSync = ((i.config || {}).pages || []).length > 0;
     return html`<h3 class="sec">Forms on Facebook (${searching() && F.length !== all.length ? F.length + " of " + all.length : all.length})</h3>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm gold" id="syncForms" ${canSync ? raw("") : raw("disabled")}><i data-lucide="refresh-cw"></i>Sync forms</button><small class="muted" id="syncMsg">${state.syncMsg || (canSync ? "Reads every lead form on your connected Pages." : "Add your Pages first (Sync Settings).")}</small></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm gold" id="syncForms"><i data-lucide="refresh-cw"></i>Sync Pages &amp; forms</button><small class="muted" id="syncMsg">${state.syncMsg || (canSync ? "Finds new Pages and reads every lead form, so you never need to open Facebook." : "Finds your Pages and forms. Paste your Facebook token once in Sync Settings first.")}</small></div>
       ${state.formsErr ? html`<div class="ban pend"><i data-lucide="alert-triangle"></i><div><b>Could not load the saved forms</b>${state.formsErr}</div></div>` : raw("")}
       ${!F.length && all.length ? noMatch("Facebook forms") : F.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Form</th><th>Page</th><th>Status</th><th>Project</th><th>Questions</th><th></th></tr></thead><tbody>${F.map((f) => html`<tr><td data-label="Form" data-wide><b>${f.name || "Form " + f.form_id}</b>${f.name ? "" : html` <small class="muted">(name not available)</small>`}</td>
         <td data-label="Page">${pages.get(f.page_id) || f.page_id || "—"}</td><td data-label="Status">${f.status ? html`<span class="chip ${f.status === "ACTIVE" ? "c-ok" : "c-none"}">${f.status.toLowerCase()}</span>` : "—"}</td>
@@ -177,7 +177,7 @@
       <button class="btn gold" id="saveCfg" style="margin-top:10px"><i data-lucide="check"></i>Save settings</button>
       <h3 class="sec">Webhook</h3><div class="copyrow"><input id="whUrl" readonly value="${url}" aria-label="Webhook URL"><button class="btn sm" data-copy-id="whUrl"><i data-lucide="copy"></i>Copy URL</button></div>
       <p class="sub" style="margin:8px 0">The secret was shown once when you connected, and only a hash is stored. Lost it? <button class="auth-link" id="rotate">Generate a new secret</button> (the old one stops working).</p>
-      ${p.key === "meta" ? html`<h3 class="sec">Facebook Pages</h3><p class="sub" style="margin-bottom:8px">Needed only for Meta's direct webhook (Meta sends just a lead id; a Page token lets us read the lead). Paste a <b>user</b> access token to add <b>all</b> the Pages you granted at once, or a <b>Page</b> token to add one Page. Tokens are stored privately and never shown again.</p>
+      ${p.key === "meta" ? html`<h3 class="sec">Facebook Pages</h3><p class="sub" style="margin-bottom:8px">Needed only for Meta's direct webhook (Meta sends just a lead id; a Page token lets us read the lead). Paste a <b>user</b> access token to add <b>all</b> the Pages you granted at once, or a <b>Page</b> token to add one Page. Tokens are stored privately and never shown again. After a <b>user</b> token is saved once, <b>Sync Pages &amp; forms</b> (Lead Forms tab) finds any new Pages and forms for you, with no need to open Facebook.</p>
         ${(c.pages || []).length ? html`<div class="row-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm gold" id="subAll"><i data-lucide="radio-tower"></i>Subscribe all Pages</button><button class="btn sm" id="chkSubs"><i data-lucide="refresh-cw"></i>Check status</button><button class="btn sm" id="chkPerm"><i data-lucide="shield-check"></i>Check permissions</button></div>
           <small class="muted" id="subMsg" style="display:block;margin-bottom:8px">Meta only sends leads from Pages that are subscribed to your app.</small>
           ${permPanel()}
@@ -282,7 +282,22 @@
       } finally { const bb = $("#subAll"); if (bb) bb.disabled = false; }
     });
     const cp = $("#chkPerm"); if (cp) cp.onclick = guard(async () => { cp.disabled = true; const m = $("#subMsg"); if (m) m.textContent = "Checking each Page's token with Meta…"; try { const r = await Data.captureCall(i.id, { action: "token_check", body: {} }); state.perm = r.ok ? { results: r.results || [] } : { error: r.error || "Could not reach Meta" }; } finally { draw(); } });
-    const sf = $("#syncForms"); if (sf) sf.onclick = guard(async () => { sf.disabled = true; const m = $("#syncMsg"); if (m) m.textContent = "Reading forms from Facebook… this can take a minute."; try { const r = await Data.captureCall(i.id, { action: "sync_forms", body: {} }); if (!r.ok) throw new Error(r.error || "Could not reach Meta"); state.syncMsg = r.forms + " form" + (r.forms === 1 ? "" : "s") + " read from " + r.pages + " Page" + (r.pages === 1 ? "" : "s") + (r.with_questions ? " (" + r.with_questions + " with questions)" : "") + "." + ((r.errors || []).length ? " Meta refused: " + r.errors[0].error + (r.errors.length > 1 ? " (+" + (r.errors.length - 1) + " more)" : "") : ""); state.metaForms = await Data.getMetaForms(); } finally { draw(); } });
+    const sf = $("#syncForms"); if (sf) sf.onclick = guard(async () => {
+      sf.disabled = true; const m = $("#syncMsg"), say = (t) => { if (m) m.textContent = t; }; let note = "", added = [];
+      try {
+        say("Looking for new Pages on Facebook…");
+        const pr = await Data.captureCall(i.id, { action: "sync_pages", body: {} });
+        if (pr.ok) added = pr.added || []; else if (pr.code === "no_user_token" || pr.code === "token_rejected") note = " " + pr.error; else if (!(i.config && (i.config.pages || []).length)) throw new Error(pr.error || "Could not reach Meta");
+        if (added.length) await refresh();
+        say("Reading forms from Facebook… this can take a minute.");
+        const before = new Set(state.metaForms.map((f) => f.form_id)), r = await Data.captureCall(i.id, { action: "sync_forms", body: {} });
+        if (!r.ok) throw new Error(r.error || (note ? note.trim() : "Could not reach Meta"));
+        state.metaForms = await Data.getMetaForms();
+        const newForms = state.metaForms.filter((f) => !before.has(f.form_id)).length, pn = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+        state.syncMsg = (added.length ? pn(added.length, "new Page") + " added (" + added.slice(0, 3).map((x) => x.name).join(", ") + (added.length > 3 ? "…" : "") + "), " : "") + pn(newForms, "new form") + " found; " + pn(r.forms, "form") + " on " + pn(r.pages, "Page") + " in total." + ((r.errors || []).length ? " Meta refused: " + r.errors[0].error + (r.errors.length > 1 ? " (+" + (r.errors.length - 1) + " more)" : "") : "") + note;
+        toast(added.length || newForms ? "Synced: " + pn(added.length, "new Page") + ", " + pn(newForms, "new form") : "Already up to date");
+      } catch (e) { state.syncMsg = (e && e.message) || "Sync failed"; } finally { draw(); }
+    });
     document.querySelectorAll("[data-fconnect]").forEach((b) => (b.onclick = () => {
       const f = state.metaForms.find((x) => x.form_id === b.dataset.fconnect); if (!f) return;
       if (!state.projects.length) return showDialog("Register a project first", html`<p>Forms are connected to projects you have added. Add one on the <a href="projects.html">Projects page</a>, then come back here.</p>`);

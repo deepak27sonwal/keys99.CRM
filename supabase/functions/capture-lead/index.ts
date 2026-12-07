@@ -57,15 +57,29 @@ Deno.serve(async (req) => {
       if (typeof val !== "string" || val.length < 20 || val.length > 1000) return json({ ok: false, error: "Invalid token" }, 400);
       let pages; try { pages = await L.discoverPages(val.trim()); } catch (e) { return json({ ok: false, error: L.scrub((e && e.message) || "Could not verify the token with Meta") }, 400); }
       const now = new Date().toISOString();
+      if (pages.some((p) => p.token !== val.trim())) await sb.from("integration_secrets").upsert({ integration_id: id, name: "user_token", value: val.trim(), updated_at: now });   // a user token: kept (server-side only) so "Sync Pages" can find new Pages later
       for (const p of pages) { const { error } = await sb.from("integration_secrets").upsert({ integration_id: id, name: "page_token:" + p.id, value: p.token, updated_at: now }); if (error) return json({ ok: false, error: "Could not save" }, 500); }
       const { data: cur } = await sb.from("integrations").select("config").eq("id", id).single(), cfg = (cur && cur.config) || {};
       const byId = new Map((cfg.pages || []).map((p) => [p.id, p])); pages.forEach((p) => byId.set(p.id, { id: p.id, name: p.name }));
       await sb.from("integrations").update({ config: { ...cfg, pages: [...byId.values()].slice(0, 300) } }).eq("id", id);
       return json({ ok: true, pages: pages.map(({ id, name }) => ({ id, name })) });
     }
+    if (action === "sync_pages") {                                                   // find Pages added on Facebook since the token was saved, and connect them
+      const { data: ut } = await sb.from("integration_secrets").select("value").eq("integration_id", id).eq("name", "user_token").maybeSingle();
+      if (!ut || !ut.value) return json({ ok: false, code: "no_user_token", error: "To find new Pages from here, paste your Facebook user access token once in Sync Settings (a Page token cannot list other Pages)." }, 400);
+      let pages; try { pages = await L.discoverPages(ut.value); } catch (e) { return json({ ok: false, code: "token_rejected", error: L.scrub((e && e.message) || "Meta did not accept the saved token") + " Paste a fresh token in Sync Settings." }, 400); }
+      const { data: cur } = await sb.from("integrations").select("config").eq("id", id).single(), cfg = (cur && cur.config) || {};
+      const known = new Set((cfg.pages || []).map((p) => p.id)), now = new Date().toISOString();
+      for (const p of pages) { const { error } = await sb.from("integration_secrets").upsert({ integration_id: id, name: "page_token:" + p.id, value: p.token, updated_at: now }); if (error) return json({ ok: false, error: "Could not save" }, 500); }
+      const byId = new Map((cfg.pages || []).map((p) => [p.id, p])); pages.forEach((p) => byId.set(p.id, { id: p.id, name: p.name }));
+      await sb.from("integrations").update({ config: { ...cfg, pages: [...byId.values()].slice(0, 300) } }).eq("id", id);
+      const added = pages.filter((p) => !known.has(p.id)).map(({ id, name }) => ({ id, name }));
+      let subscribed = 0; if (added.length) { const r = await L.mapLimit(pages.filter((p) => !known.has(p.id)), 6, (p) => L.subscribePage(p.id, p.token)); subscribed = r.filter((x) => x && x.ok).length; }   // new Pages start sending leads straight away
+      return json({ ok: true, total: pages.length, added, subscribed });
+    }
     if (action === "clear_secret") {
       const pid = String(body.page_id || "");
-      if (!pid) { await sb.from("integration_secrets").delete().eq("integration_id", id).eq("name", "page_access_token"); return json({ ok: true }); }
+      if (!pid) { await sb.from("integration_secrets").delete().eq("integration_id", id).in("name", ["page_access_token", "user_token"]); return json({ ok: true }); }
       if (!/^\d+$/.test(pid)) return json({ ok: false, error: "Invalid page" }, 400);
       await sb.from("integration_secrets").delete().eq("integration_id", id).eq("name", "page_token:" + pid);
       const { data: cur } = await sb.from("integrations").select("config").eq("id", id).single(), cfg = (cur && cur.config) || {};
