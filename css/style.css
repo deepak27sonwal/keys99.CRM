@@ -2041,3 +2041,4 @@ h1,h2{text-wrap:balance}
 .kpi:hover .dl,.kpi:focus-within .dl{color:#bbf7d0}
 .kpi:hover .dl.neg,.kpi:focus-within .dl.neg{color:#fecaca}
 .kpi{transition:transform var(--dur-2,.18s) var(--ease,ease),box-shadow var(--dur-2,.18s) var(--ease,ease),border-color var(--dur-2,.18s),color var(--dur-2,.18s)}
+.kpi:hover .sub-l,.kpi:focus-within .sub-l{color:#bbf7d0}
