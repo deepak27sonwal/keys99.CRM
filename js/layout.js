@@ -5,7 +5,7 @@ const NAV = [
   ["Calendar", "calendar.html", "calendar-days", "calendar"],
   { group: "Sales", id: "sales", icon: "trending-up", items: [
     ["Leads Management", "leads.html", "user-search", "leads"], ["Customers", "customer.html", "users", "customer"], ["Sales Pipeline", "pipeline.html", "filter", "pipeline"],
-    ["Site Visits", "site-visits.html", "map-pin", "visits"], ["Reports", "reports.html", "bar-chart-3", "reports"], ["My Team", "team.html", "users-round", "team"], ["Bookings & Deals", "bookings.html", "file-signature", "bookings"], ["Tasks & Follow-ups", "tasks.html", "list-checks", "tasks"], ["Commissions", "#", "wallet"]] },
+    ["Site Visits", "site-visits.html", "map-pin", "visits"], ["Reports", "reports.html", "bar-chart-3", "reports"], ["My Team", "team.html", "users-round", "team"], ["Bookings & Deals", "bookings.html", "file-signature", "bookings"], ["Call Now", "call-now.html", "phone-call", "callnow"], ["Tasks & Follow-ups", "tasks.html", "list-checks", "tasks"], ["Commissions", "#", "wallet"]] },
   { group: "Post Sales", id: "postsales", icon: "house", items: [
     ["Pipeline", "ps-pipeline.html", "filter", "ps-pipeline"], ["Overview", "ps-overview.html", "layout-dashboard", "ps-overview"], ["Booked Customers", "ps-customers.html", "users", "ps-customers"],
     ["Agreement Tracking", "ps-agreements.html", "file-text", "ps-agreements"], ["Payment Demands", "ps-demands.html", "receipt", "ps-demands"],
@@ -20,7 +20,7 @@ const NAV = [
 const niceName = (e) => String(e || "").split("@")[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") || "You";
 const navLink = ([label, href, icon, key], active) => html`<a href="${href}" class="${key && key === active ? "active" : ""}" ${key && key === active ? raw('aria-current="page"') : raw("")}><i data-lucide="${icon}"></i>${label}</a>`;
 const PS_KEYS = ["ps-pipeline", "ps-overview", "ps-customers", "ps-agreements", "ps-demands", "ps-payments", "ps-brokerage", "ps-documents", "ps-timeline"];   // Post Sales: admins and reporting managers only
-const EMP_KEYS = ["dashboard", "reports", "bookings", "leads", "customer", "pipeline", "visits", "tasks", "team", "calendar", "profile"], ADMIN_KEYS = ["agents", "integrations", "projects", "developers", "settings"];
+const EMP_KEYS = ["dashboard", "reports", "bookings", "leads", "customer", "pipeline", "visits", "tasks", "callnow", "team", "calendar", "profile"], ADMIN_KEYS = ["agents", "integrations", "projects", "developers", "settings"];
 // employees only get the pages that work on their own leads; everything else is hidden (and blocked by the database anyway)
 // "My Team" is only for people who have someone reporting to them
 const navFor = (role, mgr) => {
@@ -47,7 +47,7 @@ function bottomNav(active, role, mgr) {
     <button type="button" id="bnMore" aria-label="More menu" aria-controls="sidebar"><i data-lucide="layout-grid"></i><span>More</span></button></nav>`;
 }
 
-const SCOPED = ["dashboard", "reports", "bookings", "leads", "pipeline", "tasks", "visits"];   // pages a manager can narrow to "my team / my leads / one person"
+const SCOPED = ["dashboard", "reports", "bookings", "leads", "pipeline", "tasks", "visits", "callnow"];   // pages a manager can narrow to "my team / my leads / one person"
 async function mountShell(active) {
   const root = document.getElementById("root");
   if (!Data.configured) { root.innerHTML = '<div style="padding:40px;font-family:sans-serif">Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in <code>js/config.js</code>.</div>'; return null; }
