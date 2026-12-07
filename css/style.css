@@ -2137,6 +2137,8 @@ h1,h2{text-wrap:balance}
 .loc-add-btn:hover{text-decoration:underline}.loc-add-btn[hidden]{display:none}.loc-add-btn svg{width:14px;height:14px}
 .loc-add-row{display:flex;gap:6px;align-items:center;margin-top:6px}.loc-add-row input{flex:1;min-width:0}
 
+/* a field that is filled in for you (e.g. Developer from the chosen Project) */
+input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,inherit);cursor:not-allowed}
 /* one-tap chips: follow-up times, WhatsApp templates */
 .snooze{display:flex;flex-wrap:wrap;gap:6px}
 .snz{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
