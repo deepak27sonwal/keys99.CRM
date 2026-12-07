@@ -448,10 +448,10 @@ function wireReason(root, current) {
 const NOTE_OUTCOMES = ["Interested", "Call back later", "Not reachable", "Site visit planned", "Negotiating price", "Not interested"];
 // Read-only "last note" card for the edit form: newest timeline note, else the note written when the lead was created.
 function lastNoteBox(lead) {
-  const notes = [...(lead.acts || [])].filter((a) => a.title === "Note").sort((a, b) => new Date(a.at) - new Date(b.at)), last = notes[notes.length - 1];
+  const notes = [...(lead.acts || [])].filter((a) => ["Note", "Follow-up scheduled"].includes(a.title) && a.description).sort((a, b) => new Date(a.at) - new Date(b.at)), last = notes[notes.length - 1];
   const body = last ? last.description : lead.notes;
   return html`<div class="full ln-card"><div class="ln-h">Last note${notes.length > 1 ? html` <span class="muted">· ${notes.length} notes in history</span>` : raw("")}</div>
-    <div class="ln-b">${body || "No notes yet."}</div>${last ? html`<div class="muted ln-m">${fmtDate(last.at)}${last.by ? " • " + last.by : ""}</div>` : raw("")}</div>`;
+    <div class="ln-b">${body || "No notes yet."}</div>${last ? html`<div class="muted ln-m">${fmtDate(last.at)}${last.by ? " • " + last.by : ""}</div>` : lead.notes && lead.createdAt ? html`<div class="muted ln-m">Added with the enquiry · ${fmtDate(lead.createdAt)}${lead.addedBy ? " • " + lead.addedBy : ""}</div>` : raw("")}</div>`;
 }
 async function openEditLead(lead, done) {
   // "Assigned agent" is a pick from the team (Agents & Teams) so the name always matches and the lead's email address follows the person.
@@ -481,9 +481,9 @@ async function openEditLead(lead, done) {
       if (changed && team.length) patch.agentEmail = who ? who.email : null;     // a team member brings their own email; unassigning clears it
       await Data.updateLead(lead.dbId, patch);
       if (changed) { try { await Data.addActivity(lead, "Assigned", f.agent ? "Assigned to " + f.agent + (cur ? " (was " + cur + ")" : "") : "Unassigned (was " + cur + ")"); } catch { /* the assignment itself is saved */ } }
-      const note = String(f.new_note || "").trim();
-      if (note) { try { await Data.addNote(lead, note); } catch { toast("Saved, but the note could not be added — add it again from the lead"); done && done(); return; } }
-      toast(note ? "Saved · note added" : "Saved"); done && done();
+      const note = String(f.new_note || "").trim(); let noteFailed = false;
+      if (note) { try { await Data.addNote(lead, note); } catch { noteFailed = true; } }
+      toast(noteFailed ? "Saved, but the note could not be added — add it again from the lead" : note ? "Saved · note added" : "Saved"); done && done();
       if (toBooking) setTimeout(() => openBooking(lead, done), 0);
     });
   const mod = document.querySelector(".overlay.open .modal") || document;
