@@ -475,10 +475,10 @@ function sameRegisteredProject(projects, a, b) {
   if (ra && rb) return ra.k === rb.k;
   return x === y || (x.length >= 3 && y.length >= 3 && (x.startsWith(y) || y.startsWith(x)));
 }
-async function openBooking(lead, done) {
+async function openBooking(lead, done, bookingId) {          // bookingId: edit that exact booking (a lead can have more than one); otherwise the lead's latest
   const props = await Data.getPropertyNames().catch(() => ({ projects: [], developers: [] }));
   let old = null;     // a lead that was booked before is edited, not duplicated; if we cannot tell, stop instead of risking a second booking row
-  try { old = await Data.getLeadBooking(lead.dbId); } catch (e) { toast("Could not check this lead's existing booking, please try again"); return; }
+  try { old = bookingId ? await Data.getBookingById(bookingId) : await Data.getLeadBooking(lead.dbId); } catch (e) { toast("Could not check this lead's existing booking, please try again"); return; }
   const cfgOf = (txt) => { const m = String(txt || "").split(" · "); return m.length > 1 ? { type: m[0], value: m.slice(1).join(" · ") } : { type: lead.propertyType || "", value: lead.bhk || "" }; };
   const cfg = old && old.configuration ? cfgOf(old.configuration) : { type: lead.propertyType || "", value: lead.bhk || "" };
   const initAt = toLocalInput(old ? bookingTs(old) : new Date());     // what the date & time box starts with, to tell whether it was changed

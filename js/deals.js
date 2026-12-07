@@ -43,7 +43,7 @@
     render(page, html`
       <div class="page-head"><div><h1>Bookings &amp; Deals</h1><p class="sub">Every booking with its deal value and commission.</p></div>
         <div class="btns"><button class="btn" id="dlCsv"><i data-lucide="download"></i>Export CSV</button><button class="btn gold" id="dlAdd"><i data-lucide="plus"></i>Add Booking</button></div></div>
-      <div class="kpis k4">${kpi("Bookings", all.length, "handshake")}${kpi("Deal value", fmtMoney(value), "indian-rupee")}${kpi("Commission", fmtMoney(comm), "wallet")}${kpi("Received", fmtMoney(got), "check-circle-2")}</div>
+      <div class="kpis k4">${kpi("Bookings", all.length, "handshake")}${kpi("Deal value", fmtMoney(value), "indian-rupee")}${kpi("Commission", fmtMoney(comm), "wallet")}${kpi("Fully received", fmtMoney(got), "check-circle-2")}</div>
       <div class="filters dl-f"><div class="search sm"><i data-lucide="search"></i><input id="dlQ" placeholder="Search customer, project, flat, agent…" value="${state.q}"></div>
         ${sel("dlProj", "Project", uniq("project"), state.project)}${sel("dlDev", "Developer", uniq("developer"), state.developer)}${sel("dlComm", "Commission", ["Pending", "Received"], state.comm)}
         <select class="select" id="dlRange" aria-label="Period">${Object.entries(RANGES).map(([key, v]) => html`<option value="${key}" ${key === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select>
@@ -56,7 +56,7 @@
     const pv = page.querySelector("#dlPrev"), nx = page.querySelector("#dlNext"); if (pv) pv.onclick = () => { state.page--; draw(); }; if (nx) nx.onclick = () => { state.page++; draw(); };
     const refresh = async () => { if (await load()) draw(); };
     page.querySelectorAll("#dlAdd,#dlAdd2").forEach((b) => (b.onclick = () => psAddBooking(leads, bookings, refresh)));
-    page.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const r = all.find((x) => String(x.b.id) === b.dataset.edit); if (r && r.l.dbId) openBooking(r.l, refresh); }));
+    page.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const r = all.find((x) => String(x.b.id) === b.dataset.edit); if (r && r.l.dbId) openBooking(r.l, refresh, r.b.id); }));
     page.querySelector("#dlCsv").onclick = () => downloadCsv("keys99-bookings.csv", ["Customer", "Mobile", "Project", "Developer", "Wing", "Flat", "Configuration", "Deal value", "Agreement rate %", "Commission", "Commission status", "Booked on", "Agent"],
       all.map(({ b, l }) => [l.name || "", l.mobile || "", b.project || "", b.developer || "", b.wing_no || "", b.flat_no || "", b.configuration || "", num(b.booking_value), num(b.agreement_rate), num(b.commission_amount), b.commission_status || "Pending", b.booking_date || "", l.agent || ""]));
   }
