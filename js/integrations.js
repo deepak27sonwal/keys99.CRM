@@ -123,6 +123,8 @@
   }
   // ---------- insights: per-form lead counts, things that need attention, 14-day activity ----------
   const formStats = (i) => { const m = new Map(), now = Date.now(); real(evOf(i)).forEach((e) => { const k = norm(e.form_name), r = m.get(k) || { n30: 0, n: 0, last: "" }; r.n++; if (now - new Date(e.received_at) < 30 * DAY) r.n30++; if (e.received_at > r.last) r.last = e.received_at; m.set(k, r); }); return m; };
+  // deliveries only record a form's NAME, so forms that share a name cannot be told apart: show no per-form numbers for them
+  const sharedName = (i) => { const c = new Map(); metaFormsOf(i).forEach((f) => c.set(norm(f.name), (c.get(norm(f.name)) || 0) + 1)); return (f) => c.get(norm(f.name)) > 1; };
   function alerts(p, i, s) {
     const out = [], now = Date.now(), meta = p.key === "meta", pn = (n, a, b) => n + " " + (n === 1 ? a : b);
     const e24 = evOf(i).filter((e) => e.status === "error" && now - new Date(e.received_at) < DAY).length;
@@ -131,7 +133,7 @@
       const pages = ((i.config || {}).pages || []), all = metaFormsOf(i), fs = formStats(i);
       if (!pages.length) out.push(["warn", "plug", "No Facebook Pages connected", "Paste your Facebook token once so the CRM can read your Pages and forms.", "settings", "Add token"]);
       else if (!all.length) out.push(["warn", "refresh-cw", "Forms have not been read yet", "Press Sync Pages & forms to load every lead form.", "forms", "Open forms"]);
-      const un = all.filter((f) => !srcOf(f) && (fs.get(norm(f.name)) || {}).n30 > 0);
+      const dup = sharedName(i), un = all.filter((f) => !srcOf(f) && !dup(f) && (fs.get(norm(f.name)) || {}).n30 > 0);
       if (un.length) out.push(["warn", "link", pn(un.length, "form sends", "forms send") + " leads but " + (un.length === 1 ? "is" : "are") + " not connected", "Those leads get no project. Connect each form to a project.", "unconnected", "Connect forms"]);
     }
     if (!i.auto_capture) out.push(["warn", "pause-circle", "Auto Lead Capture is off", "Incoming leads are logged but not added to the CRM.", "auto", "Turn on"]);
@@ -178,11 +180,11 @@
   // Forms read from Facebook itself (name, status, questions). Filled by "Sync Pages & forms" and by each new lead.
   const srcOf = (f) => state.sources.find((x) => x.kind === "meta_form" && String(x.ref_id) === String(f.form_id));
   const fbTable = (i, rows, total, what, empty) => {
-    const pages = new Map(((i.config || {}).pages || []).map((g) => [g.id, g.name])), fs = formStats(i);
+    const pages = new Map(((i.config || {}).pages || []).map((g) => [g.id, g.name])), fs = formStats(i), dup = sharedName(i);
     return !rows.length && total && searching() ? noMatch(what) : rows.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Form</th><th>Page</th><th>Status</th><th>Project</th><th>Leads (30d)</th><th>Last lead</th><th>Questions</th><th></th></tr></thead><tbody>${rows.map((f) => html`<tr><td data-label="Form" data-wide><b>${f.name || "Form " + f.form_id}</b>${f.name ? "" : html` <small class="muted">(name not available)</small>`}</td>
         <td data-label="Page">${pages.get(f.page_id) || f.page_id || "—"}</td><td data-label="Status">${f.status ? html`<span class="chip ${f.status === "ACTIVE" ? "c-ok" : "c-none"}">${f.status.toLowerCase()}</span>` : "—"}</td>
         <td data-label="Project">${(() => { const s = srcOf(f), p = s && state.projects.find((x) => x.id === s.project_id); return p ? html`<a class="chip c-ok fproj" href="projects.html?q=${encodeURIComponent(p.name)}" title="Leads from this form go to ${p.name}">${p.name}</a> <button class="btn sm" data-fconnect="${f.form_id}">Change</button>` : html`<button class="btn sm outline" data-fconnect="${f.form_id}"><i data-lucide="link"></i>Connect</button>`; })()}</td>
-        <td data-label="Leads (30d)">${(fs.get(norm(f.name)) || {}).n30 || 0}</td><td data-label="Last lead">${(fs.get(norm(f.name)) || {}).last ? relTime(fs.get(norm(f.name)).last) : "—"}</td>
+        <td data-label="Leads (30d)">${dup(f) ? html`<span title="Another form has the same name, so its leads cannot be counted separately">—</span>` : (fs.get(norm(f.name)) || {}).n30 || 0}</td><td data-label="Last lead">${!dup(f) && (fs.get(norm(f.name)) || {}).last ? relTime(fs.get(norm(f.name)).last) : "—"}</td>
         <td data-label="Questions">${(f.questions || []).length || "—"}</td><td>${(f.questions || []).length ? html`<button class="btn sm" data-fq="${f.form_id}">View questions</button>` : raw("")}</td></tr>`)}</tbody></table></div>`
       : html`<div class="empty-sm">${empty}</div>`;
   };
