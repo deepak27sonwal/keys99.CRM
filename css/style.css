@@ -2136,3 +2136,8 @@ h1,h2{text-wrap:balance}
 .loc-add-btn{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:0;background:none;border:0;color:var(--brand-600);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .loc-add-btn:hover{text-decoration:underline}.loc-add-btn[hidden]{display:none}.loc-add-btn svg{width:14px;height:14px}
 .loc-add-row{display:flex;gap:6px;align-items:center;margin-top:6px}.loc-add-row input{flex:1;min-width:0}
+
+/* one-tap chips: follow-up times, WhatsApp templates */
+.snooze{display:flex;flex-wrap:wrap;gap:6px}
+.snz{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.snz:hover{border-color:var(--brand-600);color:var(--bt-700)}.snz.on{background:var(--brand-600);border-color:var(--brand-600);color:#fff}

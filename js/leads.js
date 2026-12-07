@@ -43,7 +43,7 @@
         <div class="box-b"><h4>Lead Progress</h4>${stepper(l.status)}</div>
         <div class="box-b"><h4>Notes</h4><div class="note"><i data-lucide="sticky-note" class="gold-t"></i><div>${lastNote ? lastNote.description : l.notes || "No notes yet."}${lastNote ? html`<div class="muted" style="font-size:12px;margin-top:4px">${fmtDate(lastNote.at)}${lastNote.by ? " • " + lastNote.by : ""}</div>` : raw("")}</div></div></div>
         <a class="btn brand" style="width:100%;justify-content:center" href="customer.html?id=${encodeURIComponent(l.id)}"><i data-lucide="user"></i>View Full Profile</a></div>
-      <div class="drawer-f"><button class="btn outline" id="dNote"><i data-lucide="list-checks"></i>Add Note</button><button class="btn gold" id="dFollow"><i data-lucide="calendar-plus"></i>Add Follow-up</button><button class="btn outline" id="dHist"><i data-lucide="history"></i>History</button><button class="btn outline" id="dTransfer"><i data-lucide="send"></i>${l.agent ? "Transfer" : "Assign"}</button></div></aside>`;
+      <div class="drawer-f"><button class="btn outline" id="dNote"><i data-lucide="list-checks"></i>Add Note</button><button class="btn gold" id="dFollow"><i data-lucide="calendar-plus"></i>Add Follow-up</button><button class="btn outline" id="dWa"><i data-lucide="message-circle"></i>WhatsApp</button><button class="btn outline" id="dHist"><i data-lucide="history"></i>History</button><button class="btn outline" id="dTransfer"><i data-lucide="send"></i>${l.agent ? "Transfer" : "Assign"}</button></div></aside>`;
   }
 
   // Follow-up chip: flags overdue / due-today follow-ups on open leads.
@@ -135,6 +135,7 @@
     const up = page.querySelector("#unPill"); if (up) up.onclick = () => { state.f.agent = state.f.agent === "__none" ? "" : "__none"; state.page = 1; draw(); };
     const dt = page.querySelector("#dTransfer"); if (dt) dt.onclick = () => openTransfer(state.selected, afterTransfer);
     page.querySelector("#transferSel").onclick = () => openTransfer(state.leads.filter((l) => state.checked.has(l.dbId)), afterTransfer);
+    const dw = page.querySelector("#dWa"); if (dw) dw.onclick = () => openWhatsApp(state.selected);
     const dn = page.querySelector("#dNote"); if (dn) dn.onclick = () => openNote(state.selected, refresh);
     const df = page.querySelector("#dFollow"); if (df) df.onclick = () => openFollowUp(state.selected, refresh);
     page.querySelector("#addLead").onclick = () => openAddLead(refresh);

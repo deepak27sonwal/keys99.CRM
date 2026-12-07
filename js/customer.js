@@ -70,7 +70,7 @@
           <button class="btn gold" id="dealBtn"><i data-lucide="handshake"></i>Convert to Deal</button><button class="btn" id="visitBtn"><i data-lucide="calendar"></i>Schedule Visit</button></div></div>
       <div class="top-row">
         <section class="card p id-card">${avatar(lead.name, 110)}<div class="info"><div class="row" style="flex-wrap:wrap"><h2>${lead.name}</h2><span class="st-prio">${badge(lead.status)}${priorityChip(lead)}</span></div>
-          <div class="row"><i data-lucide="phone" class="brand-t" style="width:15px"></i><a href="${telHref(lead.mobile)}" data-lead="${lead.dbId}">${lead.mobile}</a><a href="${waHref(lead.mobile)}" data-lead="${lead.dbId}" target="_blank" rel="noopener" aria-label="WhatsApp"><i data-lucide="message-circle" class="wa-t"></i></a></div>
+          <div class="row"><i data-lucide="phone" class="brand-t" style="width:15px"></i><a href="${telHref(lead.mobile)}" data-lead="${lead.dbId}">${lead.mobile}</a><a href="${waHref(lead.mobile)}" data-lead="${lead.dbId}" target="_blank" rel="noopener" aria-label="WhatsApp"><i data-lucide="message-circle" class="wa-t"></i></a><button type="button" class="icon-btn" id="waTpl" aria-label="WhatsApp message templates" title="WhatsApp templates"><i data-lucide="message-square-text" style="width:15px"></i></button></div>
           ${lead.email ? html`<div class="row"><i data-lucide="mail" class="brand-t" style="width:15px"></i>${lead.email}</div>` : raw("")}
           ${lead.location ? html`<div class="row"><i data-lucide="map-pin" class="brand-t" style="width:15px"></i>${lead.location}</div>` : raw("")}</div></section>
         <section class="card p"><div class="stats">${stats.map(([v, l, ic]) => html`<div class="stat"><i data-lucide="${ic}"></i><div><b>${v}</b><span>${l}</span></div></div>`)}</div>
@@ -86,7 +86,7 @@
     const on = (sel, fn) => { const el = page.querySelector(sel); if (el) el.onclick = fn; };
     page.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; draw(); }));
     on("#transferBtn", () => openTransfer(lead, async (n) => { if (window.ME && window.ME.role === "employee" && n) location.href = "leads.html"; else await done(); }));
-    on("#editBtn", () => openEditLead(lead, done)); on("#editBtn2", () => openEditLead(lead, done)); on("#followBtn", () => openFollowUp(lead, done));
+    on("#editBtn", () => openEditLead(lead, done)); on("#editBtn2", () => openEditLead(lead, done)); on("#followBtn", () => openFollowUp(lead, done)); on("#waTpl", () => openWhatsApp(lead));
     on("#dealBtn", () => openBooking(lead, done)); on("#visitBtn", () => openSiteVisit(lead, done)); on("#visitBtn2", () => openSiteVisit(lead, done)); on("#noteBtn2", () => openNote(lead, done));
     on("#keep", () => toast("Lead stays active")); on("#spam", () => (canMoveStage(lead, "Spam") ? openSpam(lead, done) : toast(LOCK_MSG)));
     on("#reopen", async () => { if (lead.status !== "Spam") return toast("Lead is already active"); await Data.updateLead(lead.dbId, { status: "New Leads", lostReason: "" }); toast("Lead reopened"); done(); });
