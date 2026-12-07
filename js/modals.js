@@ -475,10 +475,10 @@ function sameRegisteredProject(projects, a, b) {
   if (ra && rb) return ra.k === rb.k;
   return x === y || (x.length >= 3 && y.length >= 3 && (x.startsWith(y) || y.startsWith(x)));
 }
-async function openBooking(lead, done) {
+async function openBooking(lead, done, bookingId) {          // bookingId: edit that exact booking (a lead can have more than one); otherwise the lead's latest
   const props = await Data.getPropertyNames().catch(() => ({ projects: [], developers: [] }));
   let old = null;     // a lead that was booked before is edited, not duplicated; if we cannot tell, stop instead of risking a second booking row
-  try { old = await Data.getLeadBooking(lead.dbId); } catch (e) { toast("Could not check this lead's existing booking, please try again"); return; }
+  try { old = bookingId ? await Data.getBookingById(bookingId) : await Data.getLeadBooking(lead.dbId); } catch (e) { toast("Could not check this lead's existing booking, please try again"); return; }
   const cfgOf = (txt) => { const m = String(txt || "").split(" · "); return m.length > 1 ? { type: m[0], value: m.slice(1).join(" · ") } : { type: lead.propertyType || "", value: lead.bhk || "" }; };
   const cfg = old && old.configuration ? cfgOf(old.configuration) : { type: lead.propertyType || "", value: lead.bhk || "" };
   const initAt = toLocalInput(old ? bookingTs(old) : new Date());     // what the date & time box starts with, to tell whether it was changed
@@ -561,7 +561,7 @@ function openScheduleVisit(leads, defaults, done, kind = "site_visit") {
   const K = VISIT_KINDS[kind] || VISIT_KINDS.site_visit;
   openModal(K.title, html`<div class="form">
     <label class="full">Lead *<select name="lead" data-search data-placeholder="Search by name, phone or ID…" required><option value=""></option>${opts}</select></label>
-    ${field("Project", "project", "", "text", 'placeholder="Defaults to the lead\'s project"', "full")}
+    ${comboField("Project", "project", "", { cls: "full", placeholder: "Search a project (defaults to the lead's project)" })}
     ${kind === "video_call" ? field("Meeting link (optional)", "meeting_point", "", "text", 'placeholder="Google Meet / Zoom link"', "full") : raw("")}
     ${timeFields({ date: (defaults && defaults.date) || today, start: "10:00", end: kind === "video_call" ? "10:30" : "11:30", pickup: "" }, kind !== "video_call")}
     ${selectField("Status", "status", VISIT_STATUSES.slice(0, 2), "Scheduled", "full")}</div>`,
@@ -571,11 +571,12 @@ function openScheduleVisit(leads, defaults, done, kind = "site_visit") {
       if (kind === "site_visit" && ["New Leads", "Contacted", "Interested"].includes(lead.status)) await Data.updateLead(lead.dbId, { status: "Visit Scheduled" });     // a VC or revisit does not move the stage until it is completed
       toast(K.toast); done && done();
     });
+  { const mod = document.querySelector(".overlay.open .modal"); Data.getPropertyNames().then((pr) => wireCombo(mod, "project", () => pr.projects.map((x) => x.name))).catch(() => { /* typing a project still works */ }); }
 }
 function openEditVisit(vm, done, onlyTimes) {
   const v = vm.raw, dt = toLocalInput(v.visit_at), pick = (ts) => (ts ? toLocalInput(ts).slice(11, 16) : "");
   openModal(onlyTimes ? "Reschedule Visit" : "Edit Site Visit", html`<div class="form">
-    ${onlyTimes ? raw("") : html`${field("Project", "project", v.project || "", "text", "", "full")}${field("Meeting point", "meeting_point", v.meeting_point || "", "text", 'placeholder="e.g. Project site, Undri, Pune"', "full")}`}
+    ${onlyTimes ? raw("") : html`${comboField("Project", "project", v.project || "", { cls: "full", placeholder: "Search a project" })}${field("Meeting point", "meeting_point", v.meeting_point || "", "text", 'placeholder="e.g. Project site, Undri, Pune"', "full")}`}
     ${timeFields({ date: dt.slice(0, 10), start: dt.slice(11, 16), end: pick(v.end_at), pickup: pick(v.pickup_at) })}
     ${onlyTimes ? raw("") : selectField("Status", "status", VISIT_STATUSES, v.status, "full")}</div>`,
     async (f) => {
@@ -584,6 +585,7 @@ function openEditVisit(vm, done, onlyTimes) {
       if (!onlyTimes) { patch.project = f.project || null; patch.meeting_point = f.meeting_point || null; if (f.status !== v.status) Object.assign(patch, await Data.visitStatusPatch(v, f.status)); }
       await Data.updateSiteVisit(v.id, patch); toast(onlyTimes ? "Visit rescheduled" : "Visit updated"); done && done();
     });
+  if (!onlyTimes) { const mod = document.querySelector(".overlay.open .modal"); Data.getPropertyNames().then((pr) => wireCombo(mod, "project", () => pr.projects.map((x) => x.name))).catch(() => { /* typing a project still works */ }); }
 }
 
 // Save the after-visit outcome, complete the visit (unless "No Response") and move the lead accordingly.

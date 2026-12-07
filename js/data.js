@@ -505,6 +505,10 @@ const Data = {
     if (error) throw error;
   },
   // the latest booking row of a lead (null when none): used to pre-fill and edit instead of duplicating
+  async getBookingById(id) {
+    const { data, error } = await this.client.from("bookings").select("*").eq("id", id).limit(1);
+    if (error) throw error; return (data && data[0]) || null;
+  },
   async getLeadBooking(enquiryId) {
     const { data, error } = await this.client.from("bookings").select("*").eq("enquiry_id", enquiryId).order("id", { ascending: false }).limit(1);
     if (error) throw error; return (data && data[0]) || null;
