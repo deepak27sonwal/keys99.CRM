@@ -69,8 +69,9 @@
   function searchBar(p, i) {
     const pg = p.key === "meta" ? pagesOf(i) : [];
     return html`<div class="int-search" role="search"><div class="search sm"><i data-lucide="search"></i><input id="intQ" type="search" placeholder="${p.key === "meta" ? "Search Facebook Pages or lead forms…" : "Search lead forms…"}" value="${state.q}" aria-label="Search pages and forms" autocomplete="off"></div>
+      <button type="button" class="btn gold" id="intSearch"><i data-lucide="search"></i>Search</button>
       ${pg.length ? html`<select class="select" id="intPg" aria-label="Facebook Page"><option value="">All Pages</option>${pg.map((g) => html`<option value="${g.id}" ${String(g.id) === state.pg ? raw("selected") : raw("")}>${g.name || g.id}</option>`)}</select>` : raw("")}
-      <button type="button" class="btn gold" id="intSearch"><i data-lucide="search"></i>Search</button>${searching() ? html`<button type="button" class="btn" data-clearsearch aria-label="Clear search"><i data-lucide="x"></i>Clear</button>` : raw("")}</div>`;
+      ${searching() ? html`<button type="button" class="btn" data-clearsearch aria-label="Clear search"><i data-lucide="x"></i>Clear</button>` : raw("")}</div>`;
   }
   function statsFor(i) {
     const L = real(evOf(i)), m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);

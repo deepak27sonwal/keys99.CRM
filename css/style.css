@@ -2088,7 +2088,7 @@ h1,h2{text-wrap:balance}
 
 /* ===== Integrations search ===== */
 .int-search{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 14px}.int-search .search{flex:1 1 240px;min-width:0}
-@media(max-width:700px){.int-search{flex-wrap:wrap}.int-search .search{flex:1 1 0;order:1;min-width:0}.int-search #intSearch{flex:0 0 auto;order:2;padding-left:12px;padding-right:12px}.int-search .select,.int-search .dd{flex:1 1 100%;order:3;max-width:none}.int-search .search.sm{max-width:none}.int-search [data-clearsearch]{flex:1 1 100%;order:4}}
+@media(max-width:700px){.int-search{flex-wrap:wrap}.int-search .search{flex:1 1 0;min-width:0}.int-search #intSearch{flex:0 0 auto;padding-left:12px;padding-right:12px}.int-search .select,.int-search .dd{flex:1 1 100%;max-width:none}.int-search .search.sm{max-width:none}.int-search [data-clearsearch]{flex:1 1 100%}}
 
 /* Spinner on a button while its request is running (js/integrations.js guard) */
 .btn.busy{position:relative;pointer-events:none;opacity:.85}
