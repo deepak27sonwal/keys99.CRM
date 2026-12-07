@@ -225,7 +225,8 @@
     state.saved = {}; const i = integ(state.sel);
     if (i && state.sel === "meta") { const r = await Data.captureCall(i.id, { action: "secret_status" }); if (r.ok) (r.saved || []).forEach((n) => (state.saved[n] = true)); }
   }
-  const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert(e.message); } };
+  // wraps a click handler: shows a spinner on the clicked button while it runs, and reports errors
+  const guard = (fn) => async (...a) => { const b = a[0] && a[0].currentTarget instanceof HTMLElement && a[0].currentTarget.matches("button") ? a[0].currentTarget : null; if (b) { b.classList.add("busy"); b.setAttribute("aria-busy", "true"); } try { await fn(...a); } catch (e) { alert(e.message); } finally { if (b) { b.classList.remove("busy"); b.removeAttribute("aria-busy"); } } };
 
   function testResult(p, r) {
     if (!r.ok && !(r.results || []).length) return showDialog("Test failed", html`<div class="ban pend"><i data-lucide="circle-alert"></i><div><b>${r.error || "Something went wrong"}</b></div></div>`);
@@ -288,7 +289,7 @@
         say("Looking for new Pages on Facebook…");
         const pr = await Data.captureCall(i.id, { action: "sync_pages", body: {} });
         if (pr.ok) added = pr.added || []; else if (pr.code === "no_user_token" || pr.code === "token_rejected") note = " " + pr.error; else if (!(i.config && (i.config.pages || []).length)) throw new Error(pr.error || "Could not reach Meta");
-        if (added.length) await refresh();
+        if (added.length) await load();
         say("Reading forms from Facebook… this can take a minute.");
         const before = new Set(state.metaForms.map((f) => f.form_id)), r = await Data.captureCall(i.id, { action: "sync_forms", body: {} });
         if (!r.ok) throw new Error(r.error || (note ? note.trim() : "Could not reach Meta"));
