@@ -2,7 +2,7 @@
   const page = await mountShell("integrations");
   if (!page) return;
   const DAY = 86400000;
-  const state = { sel: "meta", tab: "overview", integrations: [], events: [], saved: {}, metaForms: [], sources: [], projects: [], perm: null, syncMsg: "", formsErr: "" };
+  const state = { sel: "meta", tab: "overview", integrations: [], events: [], saved: {}, metaForms: [], sources: [], projects: [], perm: null, syncMsg: "", formsErr: "", q: "", pg: "" };
 
   // ---------- platform catalogue ----------
   const sampleWA = { object: "whatsapp_business_account", entry: [{ id: "W1", changes: [{ field: "messages", value: { contacts: [{ profile: { name: "Test Lead" }, wa_id: "919876543210" }], messages: [{ from: "919876543210", id: "wamid.TEST", type: "text", text: { body: "Hi, I want to know about 2 BHK options" } }] } }] }] };
@@ -55,6 +55,23 @@
   const integ = (k) => state.integrations.find((i) => i.platform === k);
   const evOf = (i) => state.events.filter((e) => e.integration_id === i.id);
   const real = (L) => L.filter((e) => e.status === "ok");
+  // ---------- search: one box (and a Page filter) for the Facebook Pages and lead forms of the open platform ----------
+  const norm = (x) => String(x == null ? "" : x).toLowerCase();
+  const has = (fields) => { const q = norm(state.q).trim(); return !q || fields.some((x) => norm(x).includes(q)); };
+  const pagesOf = (i) => ((i.config || {}).pages || []).filter((g) => g && g.id);
+  const projOfForm = (f) => { const sr = state.sources.find((x) => x.kind === "meta_form" && String(x.ref_id) === String(f.form_id)), pr = sr && state.projects.find((x) => x.id === sr.project_id); return pr ? pr.name : ""; };
+  const metaFormsOf = (i) => state.metaForms.filter((f) => f.integration_id === i.id).sort((a, b) => String(a.name || "~").localeCompare(String(b.name || "~")));
+  // the Page filter also narrows deliveries and seen forms (they carry only a form name, so match it to that Page's forms)
+  const pgOk = (i, name) => { if (!state.pg) return true; const n = norm(name); return metaFormsOf(i).some((f) => String(f.page_id) === state.pg && norm(f.name) === n); };
+  const fbMatch = (f, i) => { const pn = (pagesOf(i).find((g) => String(g.id) === String(f.page_id)) || {}).name || ""; return (!state.pg || String(f.page_id) === state.pg) && has([f.name, f.form_id, f.page_id, pn, f.status, projOfForm(f)]); };
+  const searching = () => !!state.q.trim() || !!state.pg;
+  const noMatch = (what) => emptyState({ icon: "search-x", title: "No " + what + " match", text: state.q.trim() ? "Nothing matches \u201c" + state.q.trim() + "\u201d" + (state.pg ? " on that Page" : "") + "." : "Nothing on that Page.", action: '<button type="button" class="btn" data-clearsearch><i data-lucide="x"></i>Clear search</button>' });
+  function searchBar(p, i) {
+    const pg = p.key === "meta" ? pagesOf(i) : [];
+    return html`<div class="int-search" role="search"><div class="search sm"><i data-lucide="search"></i><input id="intQ" type="search" placeholder="${p.key === "meta" ? "Search Facebook Pages or lead forms…" : "Search lead forms…"}" value="${state.q}" aria-label="Search pages and forms" autocomplete="off"></div>
+      ${pg.length ? html`<select class="select" id="intPg" aria-label="Facebook Page"><option value="">All Pages</option>${pg.map((g) => html`<option value="${g.id}" ${String(g.id) === state.pg ? raw("selected") : raw("")}>${g.name || g.id}</option>`)}</select>` : raw("")}
+      <button type="button" class="btn gold" id="intSearch"><i data-lucide="search"></i>Search</button>${searching() ? html`<button type="button" class="btn" data-clearsearch aria-label="Clear search"><i data-lucide="x"></i>Clear</button>` : raw("")}</div>`;
+  }
   function statsFor(i) {
     const L = real(evOf(i)), m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
     const recentErr = evOf(i).filter((e) => e.status === "error").sort((a, b) => new Date(b.received_at) - new Date(a.received_at))[0];
@@ -91,12 +108,14 @@
     const tabs = [["overview", "Overview"], ["forms", "Lead Forms"], ["mapping", "Field Mapping"], ["settings", "Sync Settings"]];
     return html`<section class="card p int-detail"><div class="d-head">${icon(p.key, 54)}<div class="grow"><h2>${p.name}</h2><p>${p.long}</p></div><span class="chip c-${k}">${k === "ok" ? raw('<i data-lucide="check"></i>') : raw("")}${txt}</span>
       <button class="icon-btn kebab" id="more" aria-label="More actions"><i data-lucide="more-vertical"></i></button></div>
+      ${searchBar(p, i)}
       <div class="tabs-line" role="tablist">${tabs.map(([t, l]) => html`<button role="tab" aria-selected="${state.tab === t}" data-tab="${t}" class="${state.tab === t ? "active" : ""}">${l}</button>`)}</div>
       ${state.tab === "overview" ? overview(p, i, s, k) : state.tab === "forms" ? formsTab(p, i) : state.tab === "mapping" ? mappingTab(p, i) : settingsTab(p, i)}</section>`;
   }
 
   function formsTable(i, limit) {
-    const F = forms(i).slice(0, limit || 99), now = Date.now();
+    const all = forms(i), F = all.filter((f) => has([f.name, f.platform]) && pgOk(i, f.name)).slice(0, limit || 99), now = Date.now();
+    if (!F.length && all.length && searching()) return noMatch("lead forms");
     return F.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Lead Form</th><th>Platform</th><th>Status</th><th>Leads</th><th>First lead</th></tr></thead><tbody>${F.map((f) => html`<tr><td data-label="Lead Form" data-wide><b>${f.name}</b></td><td data-label="Platform"><span class="row">${mini(f.platform)}${f.platform}</span></td>
       <td data-label="Status"><span class="chip ${now - new Date(f.last) < 30 * DAY ? "c-ok" : "c-none"}">${now - new Date(f.last) < 30 * DAY ? "Active" : "Idle"}</span></td><td data-label="Leads">${f.n}</td><td data-label="First lead">${fmtDay(f.first)}</td></tr>`)}</tbody></table></div>`
       : html`<div class="empty-sm">No leads have arrived yet. Forms appear here automatically with their lead counts.</div>`;
@@ -113,12 +132,12 @@
   }
   // Forms read from Facebook itself (name, status, questions). Filled by "Sync forms" and by each new lead.
   function fbForms(i) {
-    const F = state.metaForms.filter((f) => f.integration_id === i.id).sort((a, b) => String(a.name || "~").localeCompare(String(b.name || "~"))), pages = new Map(((i.config || {}).pages || []).map((g) => [g.id, g.name]));
+    const all = metaFormsOf(i), F = all.filter((f) => fbMatch(f, i)), pages = new Map(((i.config || {}).pages || []).map((g) => [g.id, g.name]));
     const canSync = ((i.config || {}).pages || []).length > 0;
-    return html`<h3 class="sec">Forms on Facebook (${F.length})</h3>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm gold" id="syncForms" ${canSync ? raw("") : raw("disabled")}><i data-lucide="refresh-cw"></i>Sync forms</button><small class="muted" id="syncMsg">${state.syncMsg || (canSync ? "Reads every lead form on your connected Pages." : "Add your Pages first (Sync Settings).")}</small></div>
+    return html`<h3 class="sec">Forms on Facebook (${searching() && F.length !== all.length ? F.length + " of " + all.length : all.length})</h3>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm gold" id="syncForms"><i data-lucide="refresh-cw"></i>Sync Pages &amp; forms</button><small class="muted" id="syncMsg">${state.syncMsg || (canSync ? "Finds new Pages and reads every lead form, so you never need to open Facebook." : "Finds your Pages and forms. Paste your Facebook token once in Sync Settings first.")}</small></div>
       ${state.formsErr ? html`<div class="ban pend"><i data-lucide="alert-triangle"></i><div><b>Could not load the saved forms</b>${state.formsErr}</div></div>` : raw("")}
-      ${F.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Form</th><th>Page</th><th>Status</th><th>Project</th><th>Questions</th><th></th></tr></thead><tbody>${F.map((f) => html`<tr><td data-label="Form" data-wide><b>${f.name || "Form " + f.form_id}</b>${f.name ? "" : html` <small class="muted">(name not available)</small>`}</td>
+      ${!F.length && all.length ? noMatch("Facebook forms") : F.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Form</th><th>Page</th><th>Status</th><th>Project</th><th>Questions</th><th></th></tr></thead><tbody>${F.map((f) => html`<tr><td data-label="Form" data-wide><b>${f.name || "Form " + f.form_id}</b>${f.name ? "" : html` <small class="muted">(name not available)</small>`}</td>
         <td data-label="Page">${pages.get(f.page_id) || f.page_id || "—"}</td><td data-label="Status">${f.status ? html`<span class="chip ${f.status === "ACTIVE" ? "c-ok" : "c-none"}">${f.status.toLowerCase()}</span>` : "—"}</td>
         <td data-label="Project">${(() => { const s = state.sources.find((x) => x.kind === "meta_form" && String(x.ref_id) === String(f.form_id)), p = s && state.projects.find((x) => x.id === s.project_id); return p ? html`<a class="chip c-ok fproj" href="projects.html?q=${encodeURIComponent(p.name)}" title="Leads from this form go to ${p.name}">${p.name}</a> <button class="btn sm" data-fconnect="${f.form_id}">Change</button>` : html`<button class="btn sm outline" data-fconnect="${f.form_id}"><i data-lucide="link"></i>Connect</button>`; })()}</td>
         <td data-label="Questions">${(f.questions || []).length || "—"}</td><td>${(f.questions || []).length ? html`<button class="btn sm" data-fq="${f.form_id}">View questions</button>` : raw("")}</td></tr>`)}</tbody></table></div>`
@@ -139,10 +158,10 @@
       ${missingAds ? html`<div class="ban pend"><i data-lucide="key-round"></i><div><b>How to fix</b>In the Graph API Explorer add <code>pages_manage_ads</code> (and <code>ads_read</code> for campaign and ad names), generate a user token with all your Pages ticked, press Extend Access Token in the Access Token Debugger, then paste it into “Add Pages” here.</div></div>` : raw("")}</div>`;
   }
   function formsTab(p, i) {
-    const ev = evOf(i).filter((e) => e.status !== "test").sort((a, b) => new Date(b.received_at) - new Date(a.received_at)).slice(0, 25);
+    const evAll = evOf(i).filter((e) => e.status !== "test").sort((a, b) => new Date(b.received_at) - new Date(a.received_at)), ev = evAll.filter((e) => has([e.form_name, e.message, e.form_platform]) && pgOk(i, e.form_name)).slice(0, 25), nForms = forms(i).length, shownForms = forms(i).filter((f) => has([f.name, f.platform]) && pgOk(i, f.name)).length;
     const chip = { ok: "c-ok", duplicate: "c-pause", skipped: "c-none", error: "c-err" };
-    return html`${p.key === "meta" ? fbForms(i) : raw("")}<h3 class="sec">Lead forms (${forms(i).length})</h3>${formsTable(i)}<h3 class="sec">Recent deliveries</h3>
-      ${ev.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Time</th><th>Result</th><th>Form</th><th>Details</th></tr></thead><tbody>${ev.map((e) => html`<tr><td class="nw" data-label="Time">${fmtDate(e.received_at)}</td><td data-label="Result"><span class="chip ${chip[e.status] || "c-none"}">${e.status}</span></td><td data-label="Form" data-wide>${e.form_name || "—"}</td><td data-label="Details" data-wide>${e.message || ""}</td></tr>`)}</tbody></table></div>` : html`<div class="empty-sm">Nothing received yet.</div>`}`;
+    return html`${p.key === "meta" ? fbForms(i) : raw("")}<h3 class="sec">Lead forms (${searching() && shownForms !== nForms ? shownForms + " of " + nForms : nForms})</h3>${formsTable(i)}<h3 class="sec">Recent deliveries</h3>
+      ${ev.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Time</th><th>Result</th><th>Form</th><th>Details</th></tr></thead><tbody>${ev.map((e) => html`<tr><td class="nw" data-label="Time">${fmtDate(e.received_at)}</td><td data-label="Result"><span class="chip ${chip[e.status] || "c-none"}">${e.status}</span></td><td data-label="Form" data-wide>${e.form_name || "—"}</td><td data-label="Details" data-wide>${e.message || ""}</td></tr>`)}</tbody></table></div>` : evAll.length && searching() ? noMatch("deliveries") : html`<div class="empty-sm">Nothing received yet.</div>`}`;
   }
   function mappingTab(p, i) {
     const m = (i.config || {}).mapping || {};
@@ -160,7 +179,7 @@
       <button class="btn gold" id="saveCfg" style="margin-top:10px"><i data-lucide="check"></i>Save settings</button>
       <h3 class="sec">Webhook</h3><div class="copyrow"><input id="whUrl" readonly value="${url}" aria-label="Webhook URL"><button class="btn sm" data-copy-id="whUrl"><i data-lucide="copy"></i>Copy URL</button></div>
       <p class="sub" style="margin:8px 0">The secret was shown once when you connected, and only a hash is stored. Lost it? <button class="auth-link" id="rotate">Generate a new secret</button> (the old one stops working).</p>
-      ${p.key === "meta" ? html`<h3 class="sec">Facebook Pages</h3><p class="sub" style="margin-bottom:8px">Needed only for Meta's direct webhook (Meta sends just a lead id; a Page token lets us read the lead). Paste a <b>user</b> access token to add <b>all</b> the Pages you granted at once, or a <b>Page</b> token to add one Page. Tokens are stored privately and never shown again.</p>
+      ${p.key === "meta" ? html`<h3 class="sec">Facebook Pages</h3><p class="sub" style="margin-bottom:8px">Needed only for Meta's direct webhook (Meta sends just a lead id; a Page token lets us read the lead). Paste a <b>user</b> access token to add <b>all</b> the Pages you granted at once, or a <b>Page</b> token to add one Page. Tokens are stored privately and never shown again. After a <b>user</b> token is saved once, <b>Sync Pages &amp; forms</b> (Lead Forms tab) finds any new Pages and forms for you, with no need to open Facebook.</p>
         ${(c.pages || []).length ? html`<div class="row-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm gold" id="subAll"><i data-lucide="radio-tower"></i>Subscribe all Pages</button><button class="btn sm" id="chkSubs"><i data-lucide="refresh-cw"></i>Check status</button><button class="btn sm" id="chkPerm"><i data-lucide="shield-check"></i>Check permissions</button></div>
           <small class="muted" id="subMsg" style="display:block;margin-bottom:8px">Meta only sends leads from Pages that are subscribed to your app.</small>
           ${permPanel()}
@@ -208,7 +227,8 @@
     state.saved = {}; const i = integ(state.sel);
     if (i && state.sel === "meta") { const r = await Data.captureCall(i.id, { action: "secret_status" }); if (r.ok) (r.saved || []).forEach((n) => (state.saved[n] = true)); }
   }
-  const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert(e.message); } };
+  // wraps a click handler: shows a spinner on the clicked button while it runs, and reports errors
+  const guard = (fn) => async (...a) => { const b = a[0] && a[0].currentTarget instanceof HTMLElement && a[0].currentTarget.matches("button") ? a[0].currentTarget : null; if (b) { b.classList.add("busy"); b.setAttribute("aria-busy", "true"); } try { await fn(...a); } catch (e) { alert(e.message); } finally { if (b) { b.classList.remove("busy"); b.removeAttribute("aria-busy"); } } };
 
   function testResult(p, r) {
     if (!r.ok && !(r.results || []).length) return showDialog("Test failed", html`<div class="ban pend"><i data-lucide="circle-alert"></i><div><b>${r.error || "Something went wrong"}</b></div></div>`);
@@ -221,12 +241,18 @@
     const tl = page.querySelector(".tabs-line"), at = tl && tl.querySelector(".active"); if (tl && at) tl.scrollLeft = at.offsetLeft - (tl.clientWidth - at.offsetWidth) / 2;   // keep the chosen tab visible on a phone
     const $ = (s) => page.querySelector(s), $$ = (s) => page.querySelectorAll(s), p = P(state.sel), i = integ(state.sel);
     $("#guide").onclick = guide;
-    $$("[data-sel]").forEach((b) => (b.onclick = async () => { state.sel = b.dataset.sel; state.tab = "overview"; await loadSecretStatus(); draw(); if (matchMedia("(max-width:1000px)").matches) page.querySelector(".int-detail").scrollIntoView({ behavior: "smooth", block: "start" }); }));
+    $$("[data-sel]").forEach((b) => (b.onclick = async () => { state.sel = b.dataset.sel; state.tab = "overview"; state.q = ""; state.pg = ""; await loadSecretStatus(); draw(); if (matchMedia("(max-width:1000px)").matches) page.querySelector(".int-detail").scrollIntoView({ behavior: "smooth", block: "start" }); }));
     const cn = $("#connect");
     if (cn) cn.onclick = () => showDialog("Connect " + p.name, html`<p>We'll create a private webhook address and secret for ${p.name}. You'll copy them into ${p.name} (or your automation tool) in the next step.</p>`,
       [["Cancel", null], ["Create webhook", async (close) => { const { row, secret } = await Data.createIntegration(p.key); close(); await refresh(); revealSecret(p, row.id, secret, "Connect " + p.name); }, "gold"]]);
     if (!i) return;
     $$("[data-tab]").forEach((b) => (b.onclick = async () => { state.tab = b.dataset.tab; draw(); }));
+    // search: Search button / Enter open the Lead Forms tab with the result; on that tab it also filters as you type
+    const iq = $("#intQ"), ipg = $("#intPg");
+    const run = (keepFocus) => { state.q = iq.value; state.tab = "forms"; draw(); if (keepFocus) { const n = $("#intQ"); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } } };
+    if (iq) { $("#intSearch").onclick = () => run(false); iq.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); run(true); } }; iq.oninput = () => { if (state.tab === "forms") run(true); }; }
+    if (ipg) ipg.onchange = () => { state.pg = ipg.value; state.q = iq.value; state.tab = "forms"; draw(); };
+    $$("[data-clearsearch]").forEach((b) => (b.onclick = () => { state.q = ""; state.pg = ""; draw(); const n = $("#intQ"); if (n) n.focus(); }));
     $$("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); state.tab = a.dataset.go; draw(); }));
     const tc = $("#testConn"); if (tc) tc.onclick = guard(async () => { tc.disabled = true; testResult(p, await Data.captureCall(i.id, { test: true, body: p.sample })); tc.disabled = false; await refresh(); });
     const au = $("#auto"); if (au) au.onchange = guard(async () => { await Data.updateIntegration(i.id, { auto_capture: au.checked }); toast(au.checked ? "Auto Lead Capture on" : "Auto Lead Capture off"); await refresh(); });
@@ -259,7 +285,22 @@
       } finally { const bb = $("#subAll"); if (bb) bb.disabled = false; }
     });
     const cp = $("#chkPerm"); if (cp) cp.onclick = guard(async () => { cp.disabled = true; const m = $("#subMsg"); if (m) m.textContent = "Checking each Page's token with Meta…"; try { const r = await Data.captureCall(i.id, { action: "token_check", body: {} }); state.perm = r.ok ? { results: r.results || [] } : { error: r.error || "Could not reach Meta" }; } finally { draw(); } });
-    const sf = $("#syncForms"); if (sf) sf.onclick = guard(async () => { sf.disabled = true; const m = $("#syncMsg"); if (m) m.textContent = "Reading forms from Facebook… this can take a minute."; try { const r = await Data.captureCall(i.id, { action: "sync_forms", body: {} }); if (!r.ok) throw new Error(r.error || "Could not reach Meta"); state.syncMsg = r.forms + " form" + (r.forms === 1 ? "" : "s") + " read from " + r.pages + " Page" + (r.pages === 1 ? "" : "s") + (r.with_questions ? " (" + r.with_questions + " with questions)" : "") + "." + ((r.errors || []).length ? " Meta refused: " + r.errors[0].error + (r.errors.length > 1 ? " (+" + (r.errors.length - 1) + " more)" : "") : ""); state.metaForms = await Data.getMetaForms(); } finally { draw(); } });
+    const sf = $("#syncForms"); if (sf) sf.onclick = guard(async () => {
+      sf.disabled = true; const m = $("#syncMsg"), say = (t) => { if (m) m.textContent = t; }; let note = "", added = [];
+      try {
+        say("Looking for new Pages on Facebook…");
+        const pr = await Data.captureCall(i.id, { action: "sync_pages", body: {} });
+        if (pr.ok) { added = pr.added || []; if ((pr.failed || []).length) note = " " + pr.failed.length + " new Page" + (pr.failed.length === 1 ? "" : "s") + " could not be subscribed (" + pr.failed[0].name + ": " + pr.failed[0].error + "). Use Subscribe all Pages in Sync Settings; leads from them will not arrive until then."; } else if (pr.code === "no_user_token" || pr.code === "token_rejected") note = " " + pr.error; else if (!(i.config && (i.config.pages || []).length)) throw new Error(pr.error || "Could not reach Meta");
+        if (added.length) await load();
+        say("Reading forms from Facebook… this can take a minute.");
+        const before = new Set(state.metaForms.map((f) => f.form_id)), r = await Data.captureCall(i.id, { action: "sync_forms", body: {} });
+        if (!r.ok) throw new Error(r.error || (note ? note.trim() : "Could not reach Meta"));
+        state.metaForms = await Data.getMetaForms();
+        const newForms = state.metaForms.filter((f) => !before.has(f.form_id)).length, pn = (n, w) => n + " " + w + (n === 1 ? "" : "s");
+        state.syncMsg = (added.length ? pn(added.length, "new Page") + " added (" + added.slice(0, 3).map((x) => x.name).join(", ") + (added.length > 3 ? "…" : "") + "), " : "") + pn(newForms, "new form") + " found; " + pn(r.forms, "form") + " on " + pn(r.pages, "Page") + " in total." + ((r.errors || []).length ? " Meta refused: " + r.errors[0].error + (r.errors.length > 1 ? " (+" + (r.errors.length - 1) + " more)" : "") : "") + note;
+        toast(added.length || newForms ? "Synced: " + pn(added.length, "new Page") + ", " + pn(newForms, "new form") : "Already up to date");
+      } catch (e) { state.syncMsg = (e && e.message) || "Sync failed"; } finally { draw(); }
+    });
     document.querySelectorAll("[data-fconnect]").forEach((b) => (b.onclick = () => {
       const f = state.metaForms.find((x) => x.form_id === b.dataset.fconnect); if (!f) return;
       if (!state.projects.length) return showDialog("Register a project first", html`<p>Forms are connected to projects you have added. Add one on the <a href="projects.html">Projects page</a>, then come back here.</p>`);
