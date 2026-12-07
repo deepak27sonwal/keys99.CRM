@@ -74,8 +74,8 @@ Deno.serve(async (req) => {
       const byId = new Map((cfg.pages || []).map((p) => [p.id, p])); pages.forEach((p) => byId.set(p.id, { id: p.id, name: p.name }));
       await sb.from("integrations").update({ config: { ...cfg, pages: [...byId.values()].slice(0, 300) } }).eq("id", id);
       const added = pages.filter((p) => !known.has(p.id)).map(({ id, name }) => ({ id, name }));
-      let subscribed = 0; if (added.length) { const r = await L.mapLimit(pages.filter((p) => !known.has(p.id)), 6, (p) => L.subscribePage(p.id, p.token)); subscribed = r.filter((x) => x && x.ok).length; }   // new Pages start sending leads straight away
-      return json({ ok: true, total: pages.length, added, subscribed });
+      let subscribed = 0, failed = []; if (added.length) { const r = await L.mapLimit(pages.filter((p) => !known.has(p.id)), 6, (p) => L.subscribePage(p.id, p.token)); r.forEach((x, n) => { if (x && x.ok) subscribed++; else failed.push({ id: added[n].id, name: added[n].name, error: (x && x.error) || "Meta refused the subscription" }); }); }   // new Pages start sending leads straight away
+      return json({ ok: true, total: pages.length, added, subscribed, failed });
     }
     if (action === "clear_secret") {
       const pid = String(body.page_id || "");

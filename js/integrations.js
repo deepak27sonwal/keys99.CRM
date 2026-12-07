@@ -61,6 +61,8 @@
   const pagesOf = (i) => ((i.config || {}).pages || []).filter((g) => g && g.id);
   const projOfForm = (f) => { const sr = state.sources.find((x) => x.kind === "meta_form" && String(x.ref_id) === String(f.form_id)), pr = sr && state.projects.find((x) => x.id === sr.project_id); return pr ? pr.name : ""; };
   const metaFormsOf = (i) => state.metaForms.filter((f) => f.integration_id === i.id).sort((a, b) => String(a.name || "~").localeCompare(String(b.name || "~")));
+  // the Page filter also narrows deliveries and seen forms (they carry only a form name, so match it to that Page's forms)
+  const pgOk = (i, name) => { if (!state.pg) return true; const n = norm(name); return metaFormsOf(i).some((f) => String(f.page_id) === state.pg && norm(f.name) === n); };
   const fbMatch = (f, i) => { const pn = (pagesOf(i).find((g) => String(g.id) === String(f.page_id)) || {}).name || ""; return (!state.pg || String(f.page_id) === state.pg) && has([f.name, f.form_id, f.page_id, pn, f.status, projOfForm(f)]); };
   const searching = () => !!state.q.trim() || !!state.pg;
   const noMatch = (what) => emptyState({ icon: "search-x", title: "No " + what + " match", text: state.q.trim() ? "Nothing matches \u201c" + state.q.trim() + "\u201d" + (state.pg ? " on that Page" : "") + "." : "Nothing on that Page.", action: '<button type="button" class="btn" data-clearsearch><i data-lucide="x"></i>Clear search</button>' });
@@ -112,8 +114,8 @@
   }
 
   function formsTable(i, limit) {
-    const all = forms(i), F = all.filter((f) => has([f.name, f.platform])).slice(0, limit || 99), now = Date.now();
-    if (!F.length && all.length && state.q.trim()) return noMatch("lead forms");
+    const all = forms(i), F = all.filter((f) => has([f.name, f.platform]) && pgOk(i, f.name)).slice(0, limit || 99), now = Date.now();
+    if (!F.length && all.length && searching()) return noMatch("lead forms");
     return F.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Lead Form</th><th>Platform</th><th>Status</th><th>Leads</th><th>First lead</th></tr></thead><tbody>${F.map((f) => html`<tr><td data-label="Lead Form" data-wide><b>${f.name}</b></td><td data-label="Platform"><span class="row">${mini(f.platform)}${f.platform}</span></td>
       <td data-label="Status"><span class="chip ${now - new Date(f.last) < 30 * DAY ? "c-ok" : "c-none"}">${now - new Date(f.last) < 30 * DAY ? "Active" : "Idle"}</span></td><td data-label="Leads">${f.n}</td><td data-label="First lead">${fmtDay(f.first)}</td></tr>`)}</tbody></table></div>`
       : html`<div class="empty-sm">No leads have arrived yet. Forms appear here automatically with their lead counts.</div>`;
@@ -156,10 +158,10 @@
       ${missingAds ? html`<div class="ban pend"><i data-lucide="key-round"></i><div><b>How to fix</b>In the Graph API Explorer add <code>pages_manage_ads</code> (and <code>ads_read</code> for campaign and ad names), generate a user token with all your Pages ticked, press Extend Access Token in the Access Token Debugger, then paste it into “Add Pages” here.</div></div>` : raw("")}</div>`;
   }
   function formsTab(p, i) {
-    const evAll = evOf(i).filter((e) => e.status !== "test").sort((a, b) => new Date(b.received_at) - new Date(a.received_at)), ev = evAll.filter((e) => has([e.form_name, e.message, e.form_platform])).slice(0, 25), nForms = forms(i).length, shownForms = forms(i).filter((f) => has([f.name, f.platform])).length;
+    const evAll = evOf(i).filter((e) => e.status !== "test").sort((a, b) => new Date(b.received_at) - new Date(a.received_at)), ev = evAll.filter((e) => has([e.form_name, e.message, e.form_platform]) && pgOk(i, e.form_name)).slice(0, 25), nForms = forms(i).length, shownForms = forms(i).filter((f) => has([f.name, f.platform]) && pgOk(i, f.name)).length;
     const chip = { ok: "c-ok", duplicate: "c-pause", skipped: "c-none", error: "c-err" };
-    return html`${p.key === "meta" ? fbForms(i) : raw("")}<h3 class="sec">Lead forms (${state.q.trim() && shownForms !== nForms ? shownForms + " of " + nForms : nForms})</h3>${formsTable(i)}<h3 class="sec">Recent deliveries</h3>
-      ${ev.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Time</th><th>Result</th><th>Form</th><th>Details</th></tr></thead><tbody>${ev.map((e) => html`<tr><td class="nw" data-label="Time">${fmtDate(e.received_at)}</td><td data-label="Result"><span class="chip ${chip[e.status] || "c-none"}">${e.status}</span></td><td data-label="Form" data-wide>${e.form_name || "—"}</td><td data-label="Details" data-wide>${e.message || ""}</td></tr>`)}</tbody></table></div>` : evAll.length && state.q.trim() ? noMatch("deliveries") : html`<div class="empty-sm">Nothing received yet.</div>`}`;
+    return html`${p.key === "meta" ? fbForms(i) : raw("")}<h3 class="sec">Lead forms (${searching() && shownForms !== nForms ? shownForms + " of " + nForms : nForms})</h3>${formsTable(i)}<h3 class="sec">Recent deliveries</h3>
+      ${ev.length ? html`<div class="table-wrap"><table class="mini-t cards"><thead><tr><th>Time</th><th>Result</th><th>Form</th><th>Details</th></tr></thead><tbody>${ev.map((e) => html`<tr><td class="nw" data-label="Time">${fmtDate(e.received_at)}</td><td data-label="Result"><span class="chip ${chip[e.status] || "c-none"}">${e.status}</span></td><td data-label="Form" data-wide>${e.form_name || "—"}</td><td data-label="Details" data-wide>${e.message || ""}</td></tr>`)}</tbody></table></div>` : evAll.length && searching() ? noMatch("deliveries") : html`<div class="empty-sm">Nothing received yet.</div>`}`;
   }
   function mappingTab(p, i) {
     const m = (i.config || {}).mapping || {};
@@ -288,7 +290,7 @@
       try {
         say("Looking for new Pages on Facebook…");
         const pr = await Data.captureCall(i.id, { action: "sync_pages", body: {} });
-        if (pr.ok) added = pr.added || []; else if (pr.code === "no_user_token" || pr.code === "token_rejected") note = " " + pr.error; else if (!(i.config && (i.config.pages || []).length)) throw new Error(pr.error || "Could not reach Meta");
+        if (pr.ok) { added = pr.added || []; if ((pr.failed || []).length) note = " " + pr.failed.length + " new Page" + (pr.failed.length === 1 ? "" : "s") + " could not be subscribed (" + pr.failed[0].name + ": " + pr.failed[0].error + "). Use Subscribe all Pages in Sync Settings; leads from them will not arrive until then."; } else if (pr.code === "no_user_token" || pr.code === "token_rejected") note = " " + pr.error; else if (!(i.config && (i.config.pages || []).length)) throw new Error(pr.error || "Could not reach Meta");
         if (added.length) await load();
         say("Reading forms from Facebook… this can take a minute.");
         const before = new Set(state.metaForms.map((f) => f.form_id)), r = await Data.captureCall(i.id, { action: "sync_forms", body: {} });
