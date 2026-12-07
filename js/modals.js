@@ -445,6 +445,14 @@ function wireReason(root, current) {
   };
   st.addEventListener("change", sync); sync();
 }
+const NOTE_OUTCOMES = ["Interested", "Call back later", "Not reachable", "Site visit planned", "Negotiating price", "Not interested"];
+// Read-only "last note" card for the edit form: newest timeline note, else the note written when the lead was created.
+function lastNoteBox(lead) {
+  const notes = [...(lead.acts || [])].filter((a) => ["Note", "Follow-up scheduled"].includes(a.title) && a.description).sort((a, b) => new Date(a.at) - new Date(b.at)), last = notes[notes.length - 1];
+  const body = last ? last.description : lead.notes;
+  return html`<div class="full ln-card"><div class="ln-h">Last note${notes.length > 1 ? html` <span class="muted">· ${notes.length} notes in history</span>` : raw("")}</div>
+    <div class="ln-b">${body || "No notes yet."}</div>${last ? html`<div class="muted ln-m">${fmtDate(last.at)}${last.by ? " • " + last.by : ""}</div>` : lead.notes && lead.createdAt ? html`<div class="muted ln-m">Added with the enquiry · ${fmtDate(lead.createdAt)}${lead.addedBy ? " • " + lead.addedBy : ""}</div>` : raw("")}</div>`;
+}
 async function openEditLead(lead, done) {
   // "Assigned agent" is a pick from the team (Agents & Teams) so the name always matches and the lead's email address follows the person.
   let team = []; try { team = await Data.getTeamCached(); } catch { team = []; }
@@ -462,19 +470,28 @@ async function openEditLead(lead, done) {
     ${agentField}${selectField("Priority", "priority", ["", "A (High Priority)", "B (Medium)", "C (Low)"], lead.priority)}
     ${field("Budget", "budget", lead.budget)}${locPicker(m, { city: at.city, locality: at.locality, addLoc: true, fallback: field("Location", "location", lead.location) })}
     ${configPicker({ type: lead.propertyType, value: lead.bhk })}
-    <label class="full">Notes<textarea name="notes" rows="3">${lead.notes}</textarea></label></div>`,
+    ${lastNoteBox(lead)}
+    <label class="full">New note <span class="muted" style="font-weight:400">(optional — what was the outcome of the discussion?)</span><textarea name="new_note" rows="3" placeholder="What did the customer say? Next step?"></textarea></label>
+    <div class="full snooze" role="group" aria-label="Quick outcomes">${NOTE_OUTCOMES.map((o) => html`<button type="button" class="snz" data-outcome="${o}">${o}</button>`)}</div></div>`,
     async (f) => {
       const changed = !emp && k(f.agent) !== k(cur), who = team.find((m) => k(m.name) === k(f.agent));
       const toBooking = needsBookingDetails(lead.status, f.status);     // Booking Done asks for the deal details after the other changes are saved
       if (toBooking) f.status = lead.status;
-      const patch = { status: f.status, ...(f.status === lead.status ? {} : needsReason(f.status) ? { lostReason: f.reason } : needsReason(lead.status) ? { lostReason: "" } : {}), followUp: fromLocalInput(f.follow_up), ...(emp ? {} : { agent: f.agent }), priority: f.priority, budget: f.budget, location: "city" in f ? joinLocation(f) : f.location, propertyType: f.property_type, bhk: f.bhk, notes: f.notes };
+      const patch = { status: f.status, ...(f.status === lead.status ? {} : needsReason(f.status) ? { lostReason: f.reason } : needsReason(lead.status) ? { lostReason: "" } : {}), followUp: fromLocalInput(f.follow_up), ...(emp ? {} : { agent: f.agent }), priority: f.priority, budget: f.budget, location: "city" in f ? joinLocation(f) : f.location, propertyType: f.property_type, bhk: f.bhk };
       if (changed && team.length) patch.agentEmail = who ? who.email : null;     // a team member brings their own email; unassigning clears it
       await Data.updateLead(lead.dbId, patch);
       if (changed) { try { await Data.addActivity(lead, "Assigned", f.agent ? "Assigned to " + f.agent + (cur ? " (was " + cur + ")" : "") : "Unassigned (was " + cur + ")"); } catch { /* the assignment itself is saved */ } }
-      toast("Saved"); done && done();
+      const note = String(f.new_note || "").trim(); let noteFailed = false;
+      if (note) { try { await Data.addNote(lead, note); } catch { noteFailed = true; } }
+      toast(noteFailed ? "Saved, but the note could not be added — add it again from the lead" : note ? "Saved · note added" : "Saved"); done && done();
       if (toBooking) setTimeout(() => openBooking(lead, done), 0);
     });
-  const mod = document.querySelector(".overlay.open .modal") || document; wireConfigs(mod); wireLocations(mod, m); wireReason(mod, lead.status);
+  const mod = document.querySelector(".overlay.open .modal") || document;
+  mod.querySelectorAll("[data-outcome]").forEach((b) => b.addEventListener("click", () => {
+    const t = mod.querySelector('[name="new_note"]'), v = b.dataset.outcome; if (!t) return;
+    t.value = t.value.trim() ? t.value.replace(/\s+$/, "") + ". " + v : v; t.focus();
+  }));
+  wireConfigs(mod); wireLocations(mod, m); wireReason(mod, lead.status);
 }
 function openNote(lead, done) {
   openModal("Add Note", html`<div class="form"><label class="full">Note *<textarea name="text" rows="4" required></textarea></label></div>`,
