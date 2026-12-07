@@ -2143,3 +2143,9 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 .snooze{display:flex;flex-wrap:wrap;gap:6px}
 .snz{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
 .snz:hover{border-color:var(--brand-600);color:var(--bt-700)}.snz.on{background:var(--brand-600);border-color:var(--brand-600);color:#fff}
+
+/* Edit lead: last-note card */
+.ln-card{border:1px solid var(--line);border-left:3px solid var(--brand-600);border-radius:10px;padding:10px 12px;background:var(--card,#fff)}
+.ln-h{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.ln-b{margin-top:4px;white-space:pre-wrap;word-break:break-word;max-height:110px;overflow:auto}
+.ln-m{font-size:12px;margin-top:4px}
