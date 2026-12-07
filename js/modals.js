@@ -313,6 +313,20 @@ function projectAssignees(projectName, props, team, pms) {
   return mine.length ? { list: mine, note: "" } : { list: active, note: "No team is set for this project yet, so everyone is listed." };
 }
 const LEAD_SOURCES = ["Website", "Meta Ads", "Google Ads", "Referral", "WhatsApp", "Walk-in", "Channel Partner", "Raw Data", "Others"];
+// The Developer follows the chosen Project: filled from the registered project and locked (not editable). `strict` = the project can only be picked from the
+// registered list, so the box stays locked and empty until one is chosen; otherwise (a project that is not registered, or one with no developer on record) it stays editable.
+function bindDeveloper(pj, dv, projects, { strict = false } = {}) {
+  if (!pj || !dv) return;
+  const kk = (x) => String(x || "").trim().toLowerCase(), lock = (on, ph) => { dv.readOnly = on; dv.classList.toggle("locked", on); if (ph !== undefined) dv.placeholder = ph; };
+  const sync = () => {
+    const hit = projects.find((p) => kk(p.name) === kk(pj.value));
+    if (hit && hit.developer) { dv.value = hit.developer; lock(true, ""); }
+    else if (strict && !pj.value.trim()) { dv.value = ""; lock(true, "Fills in when you choose a project"); }
+    else { if (dv.readOnly) dv.value = ""; lock(false, hit ? "No developer on record: type one" : "Type the developer"); }
+    dv.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  ["input", "change"].forEach((ev) => pj.addEventListener(ev, sync)); sync();
+}
 async function openAddLead(done, preset = {}) {
   const m = await Data.mastersCached().catch(() => ({ teams: [], departments: [], cities: [], localities: [], designations: [] }));
   const props = await Data.getPropertyNames().catch(() => ({ projects: [], developers: [] }));
@@ -326,7 +340,7 @@ async function openAddLead(done, preset = {}) {
     ${budgetField()}
     ${props.projects.length ? html`<label>Project *<select name="project" data-search data-placeholder="Search and choose a project"><option value="">Select project…</option>${props.projects.map((p) => html`<option value="${p.name}" ${kk0(p.name) === kk0(preset.project) ? raw("selected") : raw("")}>${p.name}</option>`)}${preset.project && !props.projects.some((p) => kk0(p.name) === kk0(preset.project)) ? html`<option value="${preset.project}" selected>${preset.project}</option>` : raw("")}</select></label>`
       : comboField("Project *", "project", preset.project || "", { placeholder: "No projects registered yet: type a name" })}
-    ${comboField("Developer *", "developer", preset.developer || "", { placeholder: "Pick a developer or type a new one" })}
+    ${props.projects.length ? field("Developer *", "developer", preset.developer || "", "text", 'readonly aria-readonly="true"') : comboField("Developer *", "developer", preset.developer || "", { placeholder: "Pick a developer or type a new one" })}
     ${locPicker(m, { cityLabel: "City *", locLabel: "Locality *", addLoc: true, fallback: field("Location *", "location", "", "text", "required") })}
     ${isAdm ? html`<label class="full" id="asgLab">Assign RM / agent *<select name="assign" data-placeholder="Choose a project first" disabled><option value="">Choose a project first</option></select><small class="asg-note" id="asgNote"></small></label>` : raw("")}
     <label>Source *<select name="source" data-placeholder="Select source…"><option value="">Select source…</option>${LEAD_SOURCES.map((o) => html`<option>${o}</option>`)}</select></label>
@@ -335,18 +349,17 @@ async function openAddLead(done, preset = {}) {
       f.status = "New Leads";     // a lead added by hand always starts here; the form shows it read-only
       if ("city" in f) f.location = joinLocation(f);
       if (!f.bhk) throw new Error("Choose at least one configuration");
+      if (!String(f.developer || "").trim()) throw new Error("This project has no developer on record. Type the developer.");
       f.requirement = [f.property_type, f.bhk].filter(Boolean).join(" · ");     // the old "Requirement" box is gone: it is built from the type and configuration
       if (isAdm) { const who = team.find((t) => String(t.id) === String(f.assign)); if (!who) throw new Error("Choose who the lead is assigned to"); f.agent = who.name; f.agentEmail = who.email || null; }
       await Data.addLead(f); toast("Lead added"); done && done();
     });
   const mod = document.querySelector(".overlay.open .modal") || document; wireConfigs(mod); wireLocations(mod, m); wireDuplicateCheck(mod); wireBudget(mod);
-  // registered projects / developers as searchable pick lists; choosing a registered project fills in its developer (unless one was typed)
-  const pj = mod.querySelector('[name="project"]'), dv = mod.querySelector('input[name="developer"]'), kk = (s) => String(s || "").trim().toLowerCase(); let autoDev = !dv || !dv.value;
-  if (pj && pj.tagName === "INPUT") wireCombo(mod, "project", () => props.projects.map((p) => p.name)); wireCombo(mod, "developer", () => props.developers);
-  if (pj && dv) {
-    dv.addEventListener("input", () => { autoDev = !dv.value.trim(); });
-    pj.addEventListener("change", () => { const hit = props.projects.find((p) => kk(p.name) === kk(pj.value)); if (hit && hit.developer && (autoDev || !dv.value.trim())) { dv.value = hit.developer; autoDev = true; dv.dispatchEvent(new Event("change", { bubbles: true })); } });
-  }
+  // the project is picked from the registered list; its developer follows and cannot be edited
+  const pj = mod.querySelector('[name="project"]'), dv = mod.querySelector('input[name="developer"]');
+  if (pj && pj.tagName === "INPUT") wireCombo(mod, "project", () => props.projects.map((p) => p.name));
+  if (dv && !dv.parentElement.querySelector(".combo-btn")) bindDeveloper(pj, dv, props.projects, { strict: pj && pj.tagName === "SELECT" });
+  else if (dv) wireCombo(mod, "developer", () => props.developers);
   // a city with no localities set up cannot demand one
   const city = mod.querySelector('select[name="city"]'), loc = mod.querySelector('select[name="locality"]');
   if (city && loc) city.addEventListener("change", () => { loc.dataset.req = loc.options.length > 1 ? "1" : ""; });
@@ -548,7 +561,7 @@ async function openBooking(lead, done, bookingId) {          // bookingId: edit 
     mod.querySelector("#bkKeep").onclick = () => { pj.value = proj0; showNote(); edit.hidden = true; fixed.hidden = false; };
     ["input", "change"].forEach((ev) => pj.addEventListener(ev, showNote));
   }
-  if (pj && dv) pj.addEventListener("change", () => { const hit = props.projects.find((p) => String(p.name).trim().toLowerCase() === pj.value.trim().toLowerCase()); if (hit && hit.developer && !dv.value.trim()) { dv.value = hit.developer; } });
+  if (pj && dv) { const d0 = dv.value; bindDeveloper(pj, dv, props.projects); if (!dv.readOnly && !dv.value) dv.value = d0; }   // the booking's own developer is kept until a registered project says otherwise
 }
 function openCancelBooking(lead, done) {
   openModal("Cancel booking", html`<div class="form">${selectField("Reason", "reason", STAGE_REASONS["Booking Cancelled"], "", "full")}</div>`,
