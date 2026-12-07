@@ -2123,3 +2123,11 @@ h1,h2{text-wrap:balance}
 .dl-bar .ft-tabs{margin:0}.dl-act{display:flex;gap:8px}
 .ev-pre{max-height:50vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12px}
 @media(max-width:700px){.att-i{flex-wrap:wrap}.att-i .btn{margin-left:32px}.dl-act{width:100%}.dl-act .btn{flex:1}}
+
+/* Integrations: long tables and lists scroll inside their box (both ways) instead of overflowing the page */
+.int-detail .table-wrap,.int-detail .pages{overflow:auto!important;max-height:min(70vh,620px);-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:thin}
+.int-detail .table-wrap{border:1px solid var(--line);border-radius:12px;padding:0 12px}
+.int-detail .table-wrap .mini-t thead th{position:sticky;top:0;z-index:1;background:var(--card,#fff);padding-top:8px;padding-bottom:8px;box-shadow:0 1px 0 var(--line)}
+@media(min-width:601px){.int-detail .mini-t:not(.map-t){min-width:600px}.int-detail .mini-t td,.int-detail .mini-t th{padding-right:14px}.int-detail .mini-t td:last-child,.int-detail .mini-t th:last-child{padding-right:0;white-space:nowrap}}
+@media(max-width:600px){.int-detail .table-wrap{border:0;padding:0}}
+.int-detail pre,.int-detail .code-ta{max-width:100%;overflow:auto}
