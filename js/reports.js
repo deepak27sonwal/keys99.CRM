@@ -21,7 +21,8 @@
   const periodName = () => (state.range === "custom" ? (state.cFrom && state.cTo && !state.cErr ? shortD(state.cFrom) + " – " + shortD(state.cTo) : "Custom range") : RANGES[state.range]);
   const pc = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0);
   const num = (x) => Number(x) || 0;
-  const inP = (ts) => { if (state.range === "custom") setCustomRange(state.cFrom, state.cTo); return inRangeTs(ts, state.range); };
+  const validRange = () => state.range !== "custom" || (!!state.cFrom && !!state.cTo && !state.cErr);       // an incomplete / reversed / too long custom period shows nothing instead of everything
+  const inP = (ts) => { if (!validRange()) return false; if (state.range === "custom") setCustomRange(state.cFrom, state.cTo); return inRangeTs(ts, state.range); };
 
   // ---------- the numbers ----------
   function compute() {
@@ -53,9 +54,9 @@
     // site visits held in the period
     const V = visits.filter((v) => (v.kind || "site_visit") !== "video_call" && inP(v.visit_at)), leadOf = (v) => leadById.get(v.enquiry_id) || {};
     const vg = new Map();
-    V.forEach((v) => { const k = (state.vby === "agent" ? leadOf(v).agent || "Unassigned" : v.project || leadOf(v).project || "No project"), r = vg.get(k) || { key: k, total: 0, open: 0, done: 0, cancelled: 0 }; r.total++; if (v.status === "Completed") r.done++; else if (v.status === "Cancelled") r.cancelled++; else r.open++; vg.set(k, r); });
+    V.forEach((v) => { const k = (state.vby === "agent" ? leadOf(v).agent || "Unassigned" : v.project || leadOf(v).project || "No project"), r = vg.get(k) || { key: k, total: 0, open: 0, late: 0, done: 0, cancelled: 0 }; r.total++; if (v.status === "Completed") r.done++; else if (v.status === "Cancelled") r.cancelled++; else if (new Date(v.visit_at) > new Date()) r.open++; else r.late++;     /* still Scheduled/Confirmed but already past = nobody updated it */ vg.set(k, r); });
     const vrows = [...vg.values()].map((r) => ({ ...r, rate: pc(r.done, r.done + r.cancelled) }));
-    const vt = vrows.reduce((a, r) => ({ total: a.total + r.total, open: a.open + r.open, done: a.done + r.done, cancelled: a.cancelled + r.cancelled }), { total: 0, open: 0, done: 0, cancelled: 0 });
+    const vt = vrows.reduce((a, r) => ({ total: a.total + r.total, open: a.open + r.open, late: a.late + r.late, done: a.done + r.done, cancelled: a.cancelled + r.cancelled }), { total: 0, open: 0, late: 0, done: 0, cancelled: 0 });
     return { L, bySource, byProject, byAgent: agentRows, total: total(byAgent), funnel, out, vrows, vt: { ...vt, rate: pc(vt.done, vt.done + vt.cancelled) } };
   }
 
@@ -64,13 +65,13 @@
     source: [["key", "Source", "t"], ["leads", "Leads", "n"], ["visited", "Visited", "n"], ["v2l", "Visit %", "p"], ["booked", "Booked", "n"], ["conv", "Conversion %", "p"], ["commission", "Commission", "m"]],
     project: [["key", "Project", "t"], ["leads", "Leads", "n"], ["visited", "Visited", "n"], ["v2l", "Visit %", "p"], ["booked", "Booked", "n"], ["conv", "Conversion %", "p"], ["commission", "Commission", "m"]],
     agent: [["key", "Agent", "t"], ["leads", "Leads", "n"], ["visited", "Visited", "n"], ["booked", "Booked", "n"], ["conv", "Conversion %", "p"], ["earned", "Commission earned", "m"], ["target", "Monthly target", "m"], ["ach", "Target achieved", "a"]],
-    visits: [["key", "", "t"], ["total", "Visits", "n"], ["open", "Upcoming", "n"], ["done", "Completed", "n"], ["cancelled", "Cancelled", "n"], ["rate", "Completion %", "p"]],
+    visits: [["key", "", "t"], ["total", "Visits", "n"], ["open", "Upcoming", "n"], ["done", "Completed", "n"], ["cancelled", "Cancelled", "n"], ["late", "Not updated", "n"], ["rate", "Completion %", "p"]],
   };
   const cell = (type, v) => (type === "m" ? (v ? fmtMoney(v) : "₹0") : type === "p" ? v + "%" : type === "a" ? (v == null ? "—" : v + "%") : v);
   const sorted = (rows, cols) => { const { col, dir } = state.sort, c = cols.find((x) => x[0] === col) || cols[1]; const k = c[0], text = c[2] === "t"; return [...rows].sort((a, b) => (text ? String(a[k]).localeCompare(String(b[k])) * dir : ((a[k] == null ? -1 : a[k]) - (b[k] == null ? -1 : b[k])) * dir) || String(a.key).localeCompare(String(b.key))); };
   function table(rows, cols, totals) {
     const { col, dir } = state.sort, cur = col || cols[1][0];
-    if (!rows.length) return emptyState({ icon: "bar-chart-3", title: "Nothing in this period", text: "Pick a longer period to see results." });
+    if (!rows.length) return emptyState({ icon: "bar-chart-3", title: "Nothing to show", text: validRange() ? "Nothing in this period. Pick a longer period to see results." : "Fix the custom dates above to see results." });
     return html`<div class="table-wrap"><table class="rp-t"><thead><tr>${cols.map(([k, label, t]) => html`<th class="${t === "t" ? "" : "num"}" aria-sort="${cur === k ? (dir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="rp-sort ${cur === k ? "on" : ""}" data-sort="${k}">${label}<i data-lucide="${cur === k ? (dir > 0 ? "arrow-up" : "arrow-down") : "arrow-up-down"}"></i></button></th>`)}</tr></thead>
       <tbody>${sorted(rows, cols).map((r) => html`<tr>${cols.map(([k, , t]) => (t === "t" ? html`<th scope="row">${r[k]}</th>` : html`<td class="num">${cell(t, r[k])}</td>`))}</tr>`)}</tbody>
       ${totals ? html`<tfoot><tr><th scope="row">Total</th>${cols.slice(1).map(([k, , t]) => html`<td class="num">${totals[k] == null ? "" : cell(t, totals[k])}</td>`)}</tr></tfoot>` : raw("")}</table></div>`;
@@ -90,7 +91,7 @@
   }
 
   function draw() {
-    const R = compute(), k = (label, val, icon) => html`<div class="kpi"><i data-lucide="${icon}"></i><div><div class="lbl">${label}</div><div class="val">${val}</div></div></div>`;
+    const R = compute(), bad = !validRange(), k = (label, val, icon) => html`<div class="kpi"><i data-lucide="${icon}"></i><div><div class="lbl">${label}</div><div class="val">${val}</div></div></div>`;
     const body = state.tab === "funnel" ? funnelView(R)
       : state.tab === "visits" ? html`<div class="seg rp-seg"><button type="button" data-vby="project" class="${state.vby === "project" ? "on" : ""}">By project</button><button type="button" data-vby="agent" class="${state.vby === "agent" ? "on" : ""}">By agent</button></div>${table(R.vrows.map((r) => r), COLS.visits.map((c, i) => (i ? c : ["key", state.vby === "agent" ? "Agent" : "Project", "t"])), R.vt)}`
       : state.tab === "agent" ? table(R.byAgent, COLS.agent, { ...R.total, earned: R.byAgent.reduce((t, r) => t + r.earned, 0), target: null, ach: null })
@@ -98,19 +99,19 @@
     render(page, html`
       <div class="page-head"><div><h1>Reports</h1><p class="sub">How leads, site visits and bookings performed · ${periodName()}</p></div>
         <div class="btns"><div class="range-box"><select class="select" id="rpRange" aria-label="Period">${Object.entries(RANGES).map(([k2, v]) => html`<option value="${k2}" ${k2 === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select>${state.range === "custom" ? html`<div class="range-custom"><label>From<input type="date" id="cFrom" value="${state.cFrom}" max="${state.cTo || ""}"></label><label>To<input type="date" id="cTo" value="${state.cTo}" min="${state.cFrom || ""}"></label></div>` : raw("")}</div>
-          <button class="btn" id="rpCsv"><i data-lucide="download"></i>Export CSV</button><button class="btn" id="rpPrint"><i data-lucide="printer"></i>Print / PDF</button></div></div>
-      ${state.cErr ? html`<p class="rp-err" role="alert">${state.cErr}</p>` : raw("")}
+          <button class="btn" id="rpCsv" ${bad ? raw("disabled") : raw("")}><i data-lucide="download"></i>Export CSV</button><button class="btn" id="rpPrint"><i data-lucide="printer"></i>Print / PDF</button></div></div>
+      ${state.cErr ? html`<p class="rp-err" role="alert">${state.cErr}</p>` : raw("")}${bad && !state.cErr ? html`<p class="rp-err" role="alert">Choose both a From and a To date.</p>` : raw("")}
       <div class="kpis k4">${k("Leads", R.total.leads, "users")}${k("Site visits done", R.total.visited, "map-pin")}${k("Bookings", R.total.booked, "handshake")}${k("Conversion", R.total.conv + "%", "trending-up")}</div>
       <div class="tabs-pill" role="tablist">${TABS.map(([id, label, ic]) => html`<button type="button" role="tab" class="pill ${state.tab === id ? "active" : ""}" data-tab="${id}" aria-selected="${state.tab === id}"><i data-lucide="${ic}"></i> ${label}</button>`)}</div>
       <section class="card p rp-card" data-fx>${body}</section>
-      <p class="rp-note">Leads, visits and bookings are counted for the leads <b>created</b> in the period. Commission earned and target achieved (By Agent) count bookings <b>made</b> in the period; target % shows for This month / Last month.</p>`);
+      <p class="rp-note">Leads, visits and bookings are counted for the leads <b>created</b> in the period. Commission earned and target achieved (By Agent) count bookings <b>made</b> in the period; target % shows for This month / Last month. <b>Not updated</b> = visits still Scheduled/Confirmed although their time has passed.</p>`);
     page.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; state.sort = { col: null, dir: -1 }; draw(); }));
     page.querySelectorAll("[data-sort]").forEach((b) => (b.onclick = () => { const c = b.dataset.sort; state.sort = { col: c, dir: state.sort.col === c ? -state.sort.dir : c === COLS[state.tab][0][0] ? 1 : -1 }; draw(); }));
     page.querySelectorAll("[data-vby]").forEach((b) => (b.onclick = () => { state.vby = b.dataset.vby; draw(); }));
     page.querySelector("#rpRange").onchange = (e) => { state.range = e.target.value; if (state.range === "custom" && !state.cFrom) { const t = new Date(); state.cTo = ymdOf(t); t.setDate(t.getDate() - 29); state.cFrom = ymdOf(t); state.cErr = ""; } draw(); };
     const cf = page.querySelector("#cFrom"), ct = page.querySelector("#cTo");
     if (cf && ct) { const apply = () => { const a = parseYmd(cf.value), z = parseYmd(ct.value); state.cFrom = cf.value; state.cTo = ct.value; state.cErr = !a || !z ? "Choose both a From and a To date." : a > z ? "The From date must be on or before the To date." : (z - a) / 864e5 > 800 ? "Please choose a period of 800 days or less." : ""; draw(); }; cf.onchange = apply; ct.onchange = apply; }
-    page.querySelector("#rpCsv").onclick = () => { const [n, h, r] = csvOf(R); downloadCsv(n, h, r); };
+    page.querySelector("#rpCsv").onclick = () => { if (!validRange()) return; const [n, h, r] = csvOf(R); downloadCsv(n, h, r); };
     page.querySelector("#rpPrint").onclick = () => window.print();
   }
   Data.onRemote(async () => { if (await load()) draw(); });

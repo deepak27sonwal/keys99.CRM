@@ -47,7 +47,7 @@ function bottomNav(active, role, mgr) {
     <button type="button" id="bnMore" aria-label="More menu" aria-controls="sidebar"><i data-lucide="layout-grid"></i><span>More</span></button></nav>`;
 }
 
-const SCOPED = ["dashboard", "leads", "pipeline", "tasks", "visits"];   // pages a manager can narrow to "my team / my leads / one person"
+const SCOPED = ["dashboard", "reports", "leads", "pipeline", "tasks", "visits"];   // pages a manager can narrow to "my team / my leads / one person"
 async function mountShell(active) {
   const root = document.getElementById("root");
   if (!Data.configured) { root.innerHTML = '<div style="padding:40px;font-family:sans-serif">Supabase is not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY in <code>js/config.js</code>.</div>'; return null; }
