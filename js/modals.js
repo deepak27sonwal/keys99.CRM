@@ -447,7 +447,7 @@ async function openEditLead(lead, done) {
   openModal("Edit " + lead.name, html`<div class="form">
     ${selectField("Status", "status", stageChoices(lead), lead.status)}${isStageLocked(lead) ? html`<p class="full muted" style="font-size:12px;margin:-4px 0 0">Booked leads can only be cancelled or moved to Post Sale.</p>` : raw("")}${reasonField()}${field("Next follow-up", "follow_up", toLocalInput(lead.followUpTs), "datetime-local")}
     ${agentField}${selectField("Priority", "priority", ["", "A (High Priority)", "B (Medium)", "C (Low)"], lead.priority)}
-    ${field("Budget", "budget", lead.budget)}${locPicker(m, { city: at.city, locality: at.locality, fallback: field("Location", "location", lead.location) })}
+    ${field("Budget", "budget", lead.budget)}${locPicker(m, { city: at.city, locality: at.locality, addLoc: true, fallback: field("Location", "location", lead.location) })}
     ${configPicker({ type: lead.propertyType, value: lead.bhk })}
     <label class="full">Notes<textarea name="notes" rows="3">${lead.notes}</textarea></label></div>`,
     async (f) => {
