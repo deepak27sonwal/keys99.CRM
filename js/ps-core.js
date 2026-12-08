@@ -13,6 +13,15 @@ const psDate = (s) => (s ? new Date(String(s).slice(0, 10) + "T00:00:00") : null
 // Which column? First match wins.
 function psStage() { return "Post Sale"; }     // a single column: where a booking is lives in its status
 
+// Total value of a flat = agreement value + stamp duty + registration + GST.
+// Stamp duty is a percentage of the agreement value (7% unless changed), registration is a flat amount (₹30,000 unless changed),
+// GST is 5% when the agreement value is above ₹45 lakh and 1% when it is ₹45 lakh or below.
+const PS_STAMP_PCT = 7, PS_REG_VALUE = 30000, PS_GST_LIMIT = 4500000;
+function psCost(agreement, stampPct = PS_STAMP_PCT, reg = PS_REG_VALUE) {
+  const v = psNum(agreement), pct = Number.isFinite(Number(stampPct)) ? Number(stampPct) : PS_STAMP_PCT, r = Number.isFinite(Number(reg)) ? Number(reg) : PS_REG_VALUE, gstPct = v > PS_GST_LIMIT ? 5 : 1;
+  const stamp = Math.round(v * pct) / 100, gst = Math.round(v * gstPct) / 100, registration = v > 0 ? r : 0;
+  return { agreement: v, stampPct: pct, regSetting: r, stamp, registration, gstPct, gst, total: v + stamp + registration + gst };
+}
 // One model per booking from the raw rows. `leads` are the CRM leads (Data.getLeads), `raw` = { ps, d, p, r } from Data.getPostSales().
 function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const byLead = new Map(leads.map((l) => [l.dbId, l])), by = (rows) => { const m = new Map(); (rows || []).forEach((x) => { (m.get(x.booking_id) || m.set(x.booking_id, []).get(x.booking_id)).push(x); }); return m; };
@@ -29,6 +38,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
       agreement, demands, payments: pays, receipts: recs, demanded: demands.reduce((t, d) => t + d.amount, 0), paid: pays.reduce((t, p) => t + psNum(p.amount), 0),
       expected: psNum(b.commission_amount), received: recs.reduce((t, r) => t + psNum(r.amount), 0), lastPaid: pays.map((p) => p.paid_on).sort().pop() || "" };
     m.lastPay = [...pays].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on)) || y.id - x.id)[0] || null;     // the latest payment (amount and date)
+    m.cost = psCost(m.value, a.stamp_duty_pct == null ? PS_STAMP_PCT : a.stamp_duty_pct, a.registration_value == null ? PS_REG_VALUE : a.registration_value);
     m.stage = psStage(m, today);
     const open = m.demands.filter((d) => d.balance > 0 && d.due).sort((x, y) => x.due - y.due)[0];
     m.nextDemand = open || null;
@@ -45,7 +55,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     const m = { b: {}, id: -lead.dbId, bk: "Details pending", pending: true, lead, name: lead.name, mobile: lead.mobile, agent: lead.agent || "", project: lead.project || "—", developer: lead.developer || "", flat: "", config: "", value: 0,
       bookedTs: (typeof bookedAt === "function" ? bookedAt(lead, bkDates) : new Date(lead.createdAt)) || lead.createdAt, agreement: { status: "Draft pending", due: null, signedOn: null, nextAction: "", nextDue: null },
       demands: [], payments: [], receipts: [], demanded: 0, paid: 0, expected: 0, received: 0, lastPaid: "", lastPay: null, nextDemand: null, nextDue: null, dates: [], overdue: false };
-    m.stage = "Post Sale"; m.chip = "Add booking details"; return m;
+    m.cost = psCost(0); m.stage = "Post Sale"; m.chip = "Add booking details"; return m;
   });
   return real.concat(pending);
 }
