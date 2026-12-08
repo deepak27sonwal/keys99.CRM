@@ -2163,6 +2163,9 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 .cn-acts{display:flex;flex-wrap:wrap;gap:6px}
 @media(max-width:640px){.cn-acts{width:100%}.cn-acts .btn{flex:1 1 calc(50% - 6px);justify-content:center}}
 
+/* Post Sales: first column lists every Post Sale lead; a card that has moved on says where it is now */
+.ps-now{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:6px}
+.ps-now svg{width:13px;height:13px;color:var(--stage,#64748b)}.ps-now b{color:var(--stage,#334155)}
 /* Sales pipeline: Booking Done card button */
 .kb-ps{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;padding:7px 10px;border:1px solid var(--brand-600);border-radius:8px;background:transparent;color:var(--bt-700,var(--brand-600));font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
 .kb-ps:hover{background:var(--brand-600);color:#fff}.kb-ps svg{width:15px;height:15px}
