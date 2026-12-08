@@ -29,7 +29,7 @@
 
   // ---------- pieces ----------
   const kpi = (label, val, sub, icon, cls = "") => html`<div class="kpi ps-kpi ${cls}"><i data-lucide="${icon}"></i><div><div class="val">${val}</div><div class="lbl">${label}</div>${sub ? html`<div class="sub-l">${sub}</div>` : raw("")}</div></div>`;
-  function card(m) {
+  function card(m, col) {
     const done = m.stage === "Completed", bar = m.demanded ? Math.min(100, Math.round((m.paid / m.demanded) * 100)) : 0;
     const lines = {
       "Post Sale": html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${psVal(m)}</b></div><div class="ps-ln"><i data-lucide="calendar"></i>Booked: ${fmtDayTime(m.bookedTs)}</div>`,
@@ -43,12 +43,12 @@
       <div class="kb-top">${avatar(m.name, 34)}<div class="kb-nm"><b>${m.name}</b>${m.mobile ? html`<small><a href="${telHref(m.mobile)}" data-lead="${m.lead.dbId}">${m.mobile}</a></small>` : raw("")}</div><span class="ps-bk">${m.bk}</span></div>
       <div class="ps-proj"><span class="ps-thumb"><i data-lucide="building-2"></i></span><div><b>${m.project}</b><small>${m.flat ? m.flat : "—"}${m.config ? " (" + m.config + ")" : ""}</small></div></div>
       <div class="ps-meta">${m.developer ? html`<span><i data-lucide="building"></i>${m.developer}</span>` : raw("")}<span class="${m.agent ? "" : "none"}"><i data-lucide="user-check"></i>${m.agent || "Unassigned"}</span>${m.b.closing_manager_name ? html`<span><i data-lucide="briefcase"></i>CM: ${m.b.closing_manager_name}</span>` : raw("")}</div>
-      ${lines}${!psSigned(m.agreement.status) && m.agreement.due ? html`<div class="ps-ln"><i data-lucide="file-clock"></i>Agreement due: ${shortD(m.agreement.due)}</div>` : raw("")}${m.lastPay ? html`<div class="ps-ln"><i data-lucide="receipt"></i>Last paid: ${psLastPaid(m)}</div>` : raw("")}<div class="ps-chip st-${sc(m.stage)}">${m.chip}</div>${due}</div>`;
+      ${lines}${!psSigned(m.agreement.status) && m.agreement.due ? html`<div class="ps-ln"><i data-lucide="file-clock"></i>Agreement due: ${shortD(m.agreement.due)}</div>` : raw("")}${m.lastPay ? html`<div class="ps-ln"><i data-lucide="receipt"></i>Last paid: ${psLastPaid(m)}</div>` : raw("")}${col === PS_STAGES[0] && m.stage !== PS_STAGES[0] ? html`<div class="ps-now" style="--stage:${PS_STAGE_COLOR[m.stage]}"><i data-lucide="corner-down-right"></i>Now in <b>${m.stage}</b></div>` : raw("")}<div class="ps-chip st-${sc(m.stage)}">${m.chip}</div>${due}</div>`;
   }
   function board(L) {
-    return html`<div class="kb ps-kb" role="list">${PS_STAGES.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((m) => m.stage === st && (!cq || [m.name, m.mobile, m.project, m.bk, m.flat, m.agent, m.developer].join(" ").toLowerCase().includes(cq))).sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
+    return html`<div class="kb ps-kb" role="list">${PS_STAGES.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((m) => (st === PS_STAGES[0] || m.stage === st) && (!cq || [m.name, m.mobile, m.project, m.bk, m.flat, m.agent, m.developer].join(" ").toLowerCase().includes(cq))).sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
       return html`<section class="kb-col" data-col="${st}" role="listitem" aria-label="${st}, ${items.length} bookings" style="--stage:${PS_STAGE_COLOR[st]}"><header class="kb-h"><b>${st}</b><span>${items.length}</span></header><label class="kb-q"><i data-lucide="search"></i><input type="search" data-cq="${st}" placeholder="Search ${st}…" value="${state.cq[st] || ""}" aria-label="Search in ${st}"></label>
-        <div class="kb-body">${items.length ? items.slice(0, shown).map(card) : html`<div class="kb-empty">No bookings here</div>`}${more > 0 ? html`<button class="kb-more" data-more="${st}">Show ${Math.min(STEP, more)} more (${more} left)</button>` : raw("")}</div></section>`; })}</div>`;
+        <div class="kb-body">${items.length ? items.slice(0, shown).map((m) => card(m, st)) : html`<div class="kb-empty">No bookings here</div>`}${more > 0 ? html`<button class="kb-more" data-more="${st}">Show ${Math.min(STEP, more)} more (${more} left)</button>` : raw("")}</div></section>`; })}</div>`;
   }
   function list(L) {
     const rank = (s) => PS_STAGES.indexOf(s), rows = [...L].sort((a, b) => rank(a.stage) - rank(b.stage));
