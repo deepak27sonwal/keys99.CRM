@@ -2162,3 +2162,7 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 .cn-note svg{width:14px;height:14px;flex:none;margin-top:2px}
 .cn-acts{display:flex;flex-wrap:wrap;gap:6px}
 @media(max-width:640px){.cn-acts{width:100%}.cn-acts .btn{flex:1 1 calc(50% - 6px);justify-content:center}}
+
+/* Sales pipeline: Booking Done card button */
+.kb-ps{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:8px;padding:7px 10px;border:1px solid var(--brand-600);border-radius:8px;background:transparent;color:var(--bt-700,var(--brand-600));font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+.kb-ps:hover{background:var(--brand-600);color:#fff}.kb-ps svg{width:15px;height:15px}
