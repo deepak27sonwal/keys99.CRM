@@ -34,7 +34,8 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     m.nextDemand = open || null;
     m.nextDue = signedFirst(m, open);
     m.dates = [...m.demands.filter((d) => d.balance > 0 && d.due).map((d) => d.due), ...(!psSigned(m.agreement.status) && m.agreement.due ? [m.agreement.due] : []), ...(m.agreement.nextDue ? [m.agreement.nextDue] : [])];     // every date the booking is waiting on (the Pipeline's due filter looks at all of them, like the follow-ups widget)
-    m.overdue = !!m.nextDue && m.nextDue < today;
+    const settled = psSigned(m.agreement.status) && m.demanded > 0 && m.paid >= m.demanded && m.received >= m.expected;     // fully paid and brokerage in: a stale follow-up date is not overdue
+    m.overdue = !settled && !!m.nextDue && m.nextDue < today;
     m.chip = psChip(m);
     return m;
   }).filter(Boolean);
