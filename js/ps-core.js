@@ -1,7 +1,7 @@
 // Post Sales core: which column a booking is in, and the numbers shown on the cards and KPIs.
 // The stage is never stored: it is worked out from the agreement status, the payment demands, the payments and the brokerage receipts, so it can never disagree with them.
-const PS_STAGES = ["Booking Confirmed", "Agreement In Progress", "Payment Demands", "Payment Follow-up", "Brokerage Pending", "Completed"];
-const PS_STAGE_COLOR = { "Booking Confirmed": "#3b82f6", "Agreement In Progress": "#e8a91f", "Payment Demands": "#7c3aed", "Payment Follow-up": "#16a34a", "Brokerage Pending": "#ea8a1f", "Completed": "#0f7a6b" };
+const PS_STAGES = ["Post Sale", "Agreement In Progress", "Payment Demands", "Payment Follow-up", "Brokerage Pending", "Completed"];
+const PS_STAGE_COLOR = { "Post Sale": "#3b82f6", "Agreement In Progress": "#e8a91f", "Payment Demands": "#7c3aed", "Payment Follow-up": "#16a34a", "Brokerage Pending": "#ea8a1f", "Completed": "#0f7a6b" };
 const PS_AGREEMENT = ["Draft pending", "Draft received", "Customer signing", "Signed", "Registered"];
 const psSigned = (status) => status === "Signed" || status === "Registered";
 const psNum = (x) => Number(x) || 0;
@@ -17,7 +17,7 @@ function psStage(m, today = psDay(new Date())) {
   if (signed && m.demands.some((d) => d.balance > 0 && d.due && d.due < today)) return "Payment Follow-up";
   if (signed) return "Payment Demands";
   if (m.agreement.status === "Draft received" || m.agreement.status === "Customer signing") return "Agreement In Progress";
-  return "Booking Confirmed";
+  return "Post Sale";
 }
 
 // One model per booking from the raw rows. `leads` are the CRM leads (Data.getLeads), `raw` = { ps, d, p, r } from Data.getPostSales().
@@ -25,7 +25,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const byLead = new Map(leads.map((l) => [l.dbId, l])), by = (rows) => { const m = new Map(); (rows || []).forEach((x) => { (m.get(x.booking_id) || m.set(x.booking_id, []).get(x.booking_id)).push(x); }); return m; };
   const ps = new Map((raw.ps || []).map((x) => [x.booking_id, x])), dm = by(raw.d), pm = by(raw.p), rm = by(raw.r);
   const real = bookings.map((b) => {
-    const lead = byLead.get(b.enquiry_id); if (!lead || !(typeof BOOKED !== "undefined" ? BOOKED : ["Booking Done", "Post Sale"]).includes(lead.status)) return null;     // only leads that are booked right now (cancelled leads and leads moved back are not Post Sales)
+    const lead = byLead.get(b.enquiry_id); if (!lead || lead.status !== "Post Sale") return null;     // only leads whose status is Post Sale right now (Booking Done leads join once they are moved to Post Sale)
     const a = ps.get(b.id) || {}, pays = pm.get(b.id) || [], recs = rm.get(b.id) || [];
     const demands = (dm.get(b.id) || []).map((d) => { const paid = pays.filter((p) => p.demand_id === d.id).reduce((t, p) => t + psNum(p.amount), 0); return { ...d, amount: psNum(d.amount), due: psDate(d.due_date), paid, balance: Math.max(0, psNum(d.amount) - paid) }; })
       .sort((x, y) => (x.due ? +x.due : 9e15) - (y.due ? +y.due : 9e15) || x.id - y.id);
@@ -47,11 +47,11 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
   }).filter(Boolean);
   // booked leads with no booking record (moved to Booking Done before the details form existed): still listed, so the two counts agree, with a prompt to add the details
   const have = new Set(bookings.map((b) => b.enquiry_id)), bkDates = typeof bookDatesOf === "function" ? bookDatesOf(bookings) : null;
-  const pending = leads.filter((l) => typeof BOOKED !== "undefined" && BOOKED.includes(l.status) && !have.has(l.dbId)).map((lead) => {
+  const pending = leads.filter((l) => l.status === "Post Sale" && !have.has(l.dbId)).map((lead) => {
     const m = { b: {}, id: -lead.dbId, bk: "Details pending", pending: true, lead, name: lead.name, mobile: lead.mobile, agent: lead.agent || "", project: lead.project || "—", developer: lead.developer || "", flat: "", config: "", value: 0,
       bookedTs: (typeof bookedAt === "function" ? bookedAt(lead, bkDates) : new Date(lead.createdAt)) || lead.createdAt, agreement: { status: "Draft pending", due: null, signedOn: null, nextAction: "", nextDue: null },
       demands: [], payments: [], receipts: [], demanded: 0, paid: 0, expected: 0, received: 0, lastPaid: "", lastPay: null, nextDemand: null, nextDue: null, dates: [], overdue: false };
-    m.stage = "Booking Confirmed"; m.chip = "Add booking details"; return m;
+    m.stage = "Post Sale"; m.chip = "Add booking details"; return m;
   });
   return real.concat(pending);
 }
@@ -60,7 +60,7 @@ function signedFirst(m, open) { if (psSigned(m.agreement.status) && open) return
 function psChip(m) {
   if (m.stage === "Completed") return "Post Sales Closed";
   if (m.agreement.nextAction) return m.agreement.nextAction;
-  return { "Booking Confirmed": "Agreement draft pending", "Agreement In Progress": m.agreement.status === "Customer signing" ? "Agreement signing" : "Agreement draft received",
+  return { "Post Sale": "Agreement draft pending", "Agreement In Progress": m.agreement.status === "Customer signing" ? "Agreement signing" : "Agreement draft received",
     "Payment Demands": m.nextDemand ? "Next Due " + fmtMoney(m.nextDemand.balance) : "Raise the first demand", "Payment Follow-up": "Follow up for payment", "Brokerage Pending": "Brokerage approval pending" }[m.stage];
 }
 // the seven KPI numbers
@@ -117,7 +117,7 @@ function psDownload(name, rows) {
 function psAddBooking(leads, bookings, refresh) {
   const have = new Set(bookings.map((b) => b.enquiry_id)), pickable = leads.filter((l) => l.status !== "Booking Cancelled" && !have.has(l.dbId));
   openModal("Add Booking (Post Sale)", html`<div class="form"><label class="full">Lead *<select name="lead" data-search data-placeholder="Search by name, phone or ID…" required><option value=""></option>${pickable.map((l) => html`<option value="${l.dbId}">${l.name} · ${l.mobile} · ${l.id}</option>`)}</select></label>
-    <p class="full muted" style="font-size:12px">Pick the customer who booked; the booking details form opens next.</p></div>`,
+    <p class="full muted" style="font-size:12px">Pick the customer who booked; the booking details form opens next. The booking shows in Post Sales once the lead is moved to the Post Sale status.</p></div>`,
     async (f) => { const lead = leads.find((l) => String(l.dbId) === f.lead); if (!lead) throw new Error("Choose a lead."); setTimeout(() => openBooking(lead, refresh), 0); }, "Continue");
 }
 

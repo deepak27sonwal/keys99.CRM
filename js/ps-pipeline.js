@@ -32,7 +32,7 @@
   function card(m) {
     const done = m.stage === "Completed", bar = m.demanded ? Math.min(100, Math.round((m.paid / m.demanded) * 100)) : 0;
     const lines = {
-      "Booking Confirmed": html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${psVal(m)}</b></div><div class="ps-ln"><i data-lucide="calendar"></i>Booked: ${fmtDayTime(m.bookedTs)}</div>`,
+      "Post Sale": html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${psVal(m)}</b></div><div class="ps-ln"><i data-lucide="calendar"></i>Booked: ${fmtDayTime(m.bookedTs)}</div>`,
       "Agreement In Progress": html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${psVal(m)}</b></div><div class="ps-ln"><i data-lucide="file-text"></i>Agreement: ${m.agreement.status}</div>`,
       "Payment Demands": html`<div class="ps-ln"><i data-lucide="layers"></i>Demands: <b>${m.demands.length}</b> (${fmtMoney(m.demanded)})</div><div class="ps-ln"><i data-lucide="wallet"></i>Paid: <b>${fmtMoney(m.paid)}</b> (${bar}%)</div><div class="ps-bar"><i style="width:${bar}%"></i></div>`,
       "Payment Follow-up": html`<div class="ps-ln"><i data-lucide="layers"></i>Demand: <b>${fmtMoney(m.demanded)}</b></div><div class="ps-ln"><i data-lucide="wallet"></i>Paid: <b>${fmtMoney(m.paid)}</b> (${bar}%)</div><div class="ps-bar"><i style="width:${bar}%"></i></div>`,
@@ -62,7 +62,7 @@
     const keep = document.activeElement && document.activeElement.id === "psq" ? document.activeElement.selectionStart : null;
     render(page, html`
       ${Scope.isMgr() ? Scope.bar() : raw("")}
-      <div class="page-head ps-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="layers"></i></span><div><h1>Post Sales Pipeline</h1><p class="sub">Track customer journey from booking to agreement, payment and brokerage closure.</p></div></div>
+      <div class="page-head ps-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="layers"></i></span><div><h1>Post Sales Pipeline</h1><p class="sub">Leads moved to Post Sale, tracked through agreement, payment and brokerage closure.</p></div></div>
         <div class="btns"><button class="btn gold" id="psAdd"><i data-lucide="plus"></i>Add Booking (Post Sale)</button></div></div>
       <div class="kpis k7 ps-kpis">${kpi("Total Bookings", K.total, "", "users")}${kpi("Agreements Completed", K.signed, "(" + K.signedPct + "%)", "file-check")}${kpi("Agreement Pending", K.pending, "", "file-clock")}
         ${kpi("Demands Raised", K.demandCount, fmtMoney(K.demanded), "layers")}${kpi("Payments Received", K.payCount, fmtMoney(K.paid) + " (" + K.paidPct + "%)", "indian-rupee")}${kpi("Brokerage Expected", fmtMoney(K.expected), "", "handshake")}${kpi("Brokerage Received", fmtMoney(K.received), "(" + K.recPct + "%)", "wallet")}</div>
