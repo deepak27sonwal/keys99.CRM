@@ -80,7 +80,7 @@
     page.querySelectorAll("[data-more]").forEach((b) => (b.onclick = () => { state.shown[b.dataset.more] = (state.shown[b.dataset.more] || STEP) + STEP; draw(); }));
     page.querySelector("#psAdd").onclick = addBooking;
     page.querySelectorAll("[data-pshist]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const m = M.find((x) => x.id === Number(b.dataset.pshist)); if (m) openPsHistory(m); }));
-    page.querySelectorAll("[data-bk]").forEach((c) => { const open = (e) => { if (e.target.closest("a,button")) return; openPanel(Number(c.dataset.bk)); }; c.onclick = open; c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e); } }; });
+    page.querySelectorAll("[data-bk]").forEach((c) => { const open = (e) => { if (e.target.closest("a,button")) return; openPanel(Number(c.dataset.bk)); }; c.onclick = open; c.onkeydown = (e) => { if (e.target.closest("a,button")) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e); } }; });
   }
   const refresh = async () => { if (await load()) { draw(); if (state.sel != null) renderPanel(); } };
   Data.onRemote(refresh);
