@@ -3,7 +3,7 @@
 (async function () {
   const page = await mountShell("ps-customers");
   if (!page) return;
-  const PER = 10, STATUS = ["Active", "Payment Ongoing", "Completed"];
+  const PER = 10, STATUS = ["Active", "Payment Ongoing"];
   const url = new URLSearchParams(location.search); let saved = ""; try { saved = localStorage.getItem("k99.pscview") || ""; } catch { /* not saved */ }
   const state = { view: url.get("view") === "customer" || (!url.get("view") && saved === "customer") ? "customer" : "booking", page: 1, q: "", project: "", developer: "", status: "", from: "", to: "", sel: new Set(), open: new Set(), rowOpen: new Set(), dateOpen: false };
   let leads = [], bookings = [], psRaw = {}, M = [];
@@ -31,7 +31,7 @@
   const kpi = (label, val, icon, cls) => html`<div class="kpi ps-kpi ${cls}"><i data-lucide="${icon}"></i><div><div class="lbl">${label}</div><div class="val">${val}</div></div></div>`;
   const statusChip = (m) => html`<span class="ps-chip st-${sc(psStatus(m))}">${psStatus(m)}</span>`;
   const progress = (pct) => html`<div class="pc-prog"><div class="ps-bar"><i style="width:${pct}%"></i></div><b>${pct}%</b></div>`;
-  const nextCell = (m) => (m.stage === "Completed" ? html`<span class="muted">—</span>` : html`<div class="pc-next"><b>${m.chip}</b>${m.nextDue ? html`<small class="${m.overdue ? "ps-over" : ""}">Due: ${shortD(m.nextDue)}</small>` : raw("")}</div>`);
+  const nextCell = (m) => (html`<div class="pc-next"><b>${m.chip}</b>${m.nextDue ? html`<small class="${m.overdue ? "ps-over" : ""}">Due: ${shortD(m.nextDue)}</small>` : raw("")}</div>`);
   function pager(total) {
     const pages = Math.max(1, Math.ceil(total / PER)), cur = Math.min(state.page, pages), from = total ? (cur - 1) * PER + 1 : 0, to = Math.min(total, cur * PER);
     const nums = []; const add = (n) => nums.push(n); if (pages <= 7) for (let i = 1; i <= pages; i++) add(i); else { add(1); if (cur > 3) add("…"); for (let i = Math.max(2, cur - 1); i <= Math.min(pages - 1, cur + 1); i++) add(i); if (cur < pages - 2) add("…"); add(pages); }
@@ -58,7 +58,7 @@
         <a class="btn gold" href="customer.html?id=${c.leadId}">View Customer <i data-lucide="arrow-right"></i></a><button type="button" class="icon-btn pc-tg" data-tg="${c.key}" aria-expanded="${open}" aria-label="${open ? "Hide" : "Show"} bookings of ${c.name}"><i data-lucide="${open ? "chevron-up" : "chevron-right"}"></i></button></div>
         ${open ? html`<div class="table-wrap pc-sub"><table class="leads-t pl-t ps-t pc-st"><thead><tr><th>#</th><th>Booking No.</th><th>Project &amp; Unit</th><th>Sale Value</th><th>Agreement</th><th>Payment Progress</th><th>Brokerage</th><th>Status</th><th>Next Action / Due</th></tr></thead><tbody>${c.models.map((m, i) => html`<tr class="lead-row" data-bk="${m.id}"><td data-label="#">${i + 1}</td><td data-label="Booking No."><span class="ps-bk">${m.bk}</span></td>
           <td data-label="Project &amp; Unit"><div class="ps-proj"><span class="ps-thumb"><i data-lucide="building-2"></i></span><div><b>${m.project}</b><small>${m.flat}${m.config ? " (" + m.config + ")" : ""}</small><small class="pc-meta">${m.agent || "Unassigned"}</small></div></div></td><td data-label="Sale Value">${psVal(m)}</td>
-          <td data-label="Agreement"><span class="ps-chip st-${psSigned(m.agreement.status) ? "completed" : "agreement-in-progress"}">${psSigned(m.agreement.status) ? "Signed" : m.agreement.status}</span></td><td data-label="Payment Progress">${progress(psProgress(m))}</td>
+          <td data-label="Agreement"><span class="ps-chip st-${psSigned(m.agreement.status) ? "completed" : "agreement-in-progress"}">${m.agreement.status}</span></td><td data-label="Payment Progress">${progress(psProgress(m))}</td>
           <td data-label="Brokerage">${fmtMoney(m.expected - m.received > 0 ? m.expected - m.received : m.received)}<small class="${m.expected - m.received > 0 ? "ps-over" : "muted"}"> (${m.expected - m.received > 0 ? (m.received > 0 ? "Pending" : "Outstanding") : "Received"})</small></td><td data-label="Status">${statusChip(m)}</td><td data-label="Next action">${nextCell(m)}</td></tr>`)}</tbody></table></div>` : raw("")}</section>`; }) : html`<div class="card p empty-sm">No customers match.</div>`}${pager(C.length)}</div>`;
   }
   function side(L) {
@@ -69,8 +69,8 @@
   function draw() {
     const customer = state.view === "customer", L = customer ? null : bookingPool(), C = customer ? customerPool() : null, models = customer ? C.flatMap((c) => c.models) : L;
     const narrow = matchMedia("(max-width:600px)").matches, sel = (key, label, opts) => html`<select class="select" data-f="${key}" data-search aria-label="${label}"><option value="">${narrow ? label : label + ": All"}</option>${opts.map((o) => html`<option value="${o}" ${o === state[key] ? raw("selected") : raw("")}>${o}</option>`)}</select>`;
-    const kb = customer ? [kpi("Total Customers", C.length, "users", "k1"), kpi("Total Bookings", models.length, "layers", "k2"), kpi("Active Customers", C.filter((c) => c.active).length, "user-check", "k3"), kpi("Agreement Signed", models.filter((m) => psSigned(m.agreement.status)).length, "file-check", "k4"), kpi("Payment Ongoing", models.filter((m) => psStatus(m) === "Payment Ongoing").length, "credit-card", "k5"), kpi("Brokerage Pending", models.filter((m) => m.stage === "Brokerage Pending").length, "handshake", "k6")]
-      : [kpi("Total Bookings", models.length, "users", "k1"), kpi("Active (Post Sales)", models.filter((m) => m.stage !== "Completed").length, "check-circle-2", "k2"), kpi("Agreement Signed", models.filter((m) => psSigned(m.agreement.status)).length, "file-check", "k3"), kpi("Payment Ongoing", models.filter((m) => psStatus(m) === "Payment Ongoing").length, "credit-card", "k4"), kpi("Brokerage Pending", models.filter((m) => m.stage === "Brokerage Pending").length, "handshake", "k5"), kpi("Due Actions", models.filter((m) => m.overdue).length, "clock", "k6")];
+    const kb = customer ? [kpi("Total Customers", C.length, "users", "k1"), kpi("Total Bookings", models.length, "layers", "k2"), kpi("Active Customers", C.filter((c) => c.active).length, "user-check", "k3"), kpi("Agreement Signed", models.filter((m) => psSigned(m.agreement.status)).length, "file-check", "k4"), kpi("Payment Ongoing", models.filter((m) => psStatus(m) === "Payment Ongoing").length, "credit-card", "k5"), kpi("Brokerage Pending", models.filter((m) => m.expected > m.received).length, "handshake", "k6")]
+      : [kpi("Total Bookings", models.length, "users", "k1"), kpi("Active (Post Sales)", models.length, "check-circle-2", "k2"), kpi("Agreement Signed", models.filter((m) => psSigned(m.agreement.status)).length, "file-check", "k3"), kpi("Payment Ongoing", models.filter((m) => psStatus(m) === "Payment Ongoing").length, "credit-card", "k4"), kpi("Brokerage Pending", models.filter((m) => m.expected > m.received).length, "handshake", "k5"), kpi("Due Actions", models.filter((m) => m.overdue).length, "clock", "k6")];
     const keep = document.activeElement && document.activeElement.id === "pcq" ? document.activeElement.selectionStart : null;
     render(page, html`
       ${Scope.isMgr() ? Scope.bar() : raw("")}

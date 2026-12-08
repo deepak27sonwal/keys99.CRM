@@ -3,11 +3,11 @@
 (async function () {
   const key = document.body.dataset.ps, PAGES = {
     pipeline: { title: "Post Sales Pipeline", sub: "Track customer journey from booking to agreement, payment and brokerage closure.", icon: "filter",
-      will: ["Post Sale → Agreement In Progress → Payment Demands → Payment Follow-up → Brokerage Pending → Completed", "KPIs: total bookings, agreements, demands raised, payments received, brokerage expected and received", "Search and filters by project, developer, executive and due date"] },
+      will: ["Every lead moved to Post Sale, with its status: Draft pending, Draft shared, Agreement schedule, Agreement done and the Stamp Duty / Registration / GST received steps", "KPIs: total bookings, agreements, demands raised, payments received, brokerage expected and received", "Search and filters by project, developer, executive and due date"] },
     overview: { title: "Post Sales Overview", sub: "Bookings, agreements, payments and brokerage at a glance.", icon: "layout-dashboard",
       will: ["Totals for bookings, agreements, payments and brokerage", "What needs action today: drafts waiting, demands due, brokerage approvals", "Month-wise trend of payments and brokerage"] },
     agreements: { title: "Agreement Tracking", sub: "Track agreement drafts, signing and registration for each booking.", icon: "file-text",
-      will: ["Draft received, customer signing, signed, registered", "Due dates and pending documents", "Who is following up and the last update"] },
+      will: ["Draft pending, draft shared, agreement schedule, agreement done, stamp duty / registration amount / GST received", "Due dates and pending documents", "Who is following up and the last update"] },
     demands: { title: "Payment Demands", sub: "Demands raised against each booking and their due dates.", icon: "receipt",
       will: ["Demand number, amount and due date per booking", "Overdue and upcoming demands", "Mark a demand as raised or paid"] },
     payments: { title: "Payment Tracking", sub: "Payments received against demands.", icon: "indian-rupee",
