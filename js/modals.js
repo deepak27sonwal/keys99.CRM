@@ -14,7 +14,8 @@ const BOOKED_MOVES = { "Booking Done": ["Booking Cancelled", "Post Sale"], "Post
 const LOCK_MSG = "A booked lead can only be cancelled or moved to Post Sale. Ask an admin to change it.";
 const isStageLocked = (lead) => !!(window.ME && window.ME.role === "employee") && BOOKED.includes(lead.status);
 const canMoveStage = (lead, to) => !isStageLocked(lead) || to === lead.status || (BOOKED_MOVES[lead.status] || []).includes(to);
-const stageChoices = (lead, list = STATUSES) => (isStageLocked(lead) ? list.filter((s) => s === lead.status || canMoveStage(lead, s)) : list);
+// Post Sale is reached only from Booking Done (the "Move to Post Sale" button in the Sales pipeline, or here for a Booking Done lead): never offered for any other stage.
+const stageChoices = (lead, list = STATUSES) => (isStageLocked(lead) ? list.filter((s) => s === lead.status || canMoveStage(lead, s)) : list).filter((s) => s !== "Post Sale" || BOOKED.includes(lead.status));
 
 // Suggestions while typing: a list under a text box that narrows as you type (matches anywhere in the name, starts-with first),
 // moves with the arrow keys, picks with Enter / Tab-free click, and closes with Escape. `getItems()` is read on every keystroke.
