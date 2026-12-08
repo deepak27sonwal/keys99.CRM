@@ -1672,7 +1672,7 @@ revoke all on function public.is_manager() from public, anon; grant execute on f
 
 create table if not exists public.post_sales (
   booking_id bigint primary key references public.bookings(id) on delete cascade,
-  agreement_status text not null default 'Draft pending' check (agreement_status in ('Draft pending','Draft received','Customer signing','Signed','Registered')),
+  agreement_status text not null default 'Draft pending' check (agreement_status in ('Stamp Duty Received','Registration Amount Received','GST Received','Draft pending','Draft shared','Agreement schedule','Agreement done')),
   agreement_due date, agreement_signed_on date, next_action text, next_due date,
   updated_at timestamptz not null default now(), updated_by text);
 create table if not exists public.payment_demands (

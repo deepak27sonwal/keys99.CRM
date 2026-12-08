@@ -1,24 +1,17 @@
 // Post Sales core: which column a booking is in, and the numbers shown on the cards and KPIs.
 // The stage is never stored: it is worked out from the agreement status, the payment demands, the payments and the brokerage receipts, so it can never disagree with them.
-const PS_STAGES = ["Post Sale", "Agreement In Progress", "Payment Demands", "Payment Follow-up", "Brokerage Pending", "Completed"];
-const PS_STAGE_COLOR = { "Post Sale": "#3b82f6", "Agreement In Progress": "#e8a91f", "Payment Demands": "#7c3aed", "Payment Follow-up": "#16a34a", "Brokerage Pending": "#ea8a1f", "Completed": "#0f7a6b" };
-const PS_AGREEMENT = ["Draft pending", "Draft received", "Customer signing", "Signed", "Registered"];
-const psSigned = (status) => status === "Signed" || status === "Registered";
+const PS_STAGES = ["Post Sale"];     // one column: every Post Sale lead; the booking's status (dropdown) says how far it is
+const PS_STAGE_COLOR = { "Post Sale": "#3b82f6" };
+const PS_AGREEMENT = ["Stamp Duty Received", "Registration Amount Received", "GST Received", "Draft pending", "Draft shared", "Agreement schedule", "Agreement done"];
+// "agreement completed": Agreement done, or any of the three Received statuses (they can only follow the agreement)
+const psSigned = (status) => ["Agreement done", "Stamp Duty Received", "Registration Amount Received", "GST Received"].includes(status);
 const psNum = (x) => Number(x) || 0;
 const psDay = (d) => { const t = new Date(d); t.setHours(0, 0, 0, 0); return t; };
 // the day-string ("YYYY-MM-DD") of a date column as a local Date at midnight (null when empty)
 const psDate = (s) => (s ? new Date(String(s).slice(0, 10) + "T00:00:00") : null);
 
 // Which column? First match wins.
-function psStage(m, today = psDay(new Date())) {
-  const signed = psSigned(m.agreement.status), settled = m.demanded > 0 && m.paid >= m.demanded;
-  if (signed && settled && m.received >= m.expected) return "Completed";     // a booking with no commission due (0% rate) closes once the payments are done
-  if (signed && settled) return "Brokerage Pending";
-  if (signed && m.demands.some((d) => d.balance > 0 && d.due && d.due < today)) return "Payment Follow-up";
-  if (signed) return "Payment Demands";
-  if (m.agreement.status === "Draft received" || m.agreement.status === "Customer signing") return "Agreement In Progress";
-  return "Post Sale";
-}
+function psStage() { return "Post Sale"; }     // a single column: where a booking is lives in its status
 
 // One model per booking from the raw rows. `leads` are the CRM leads (Data.getLeads), `raw` = { ps, d, p, r } from Data.getPostSales().
 function psModel(bookings, leads, raw, today = psDay(new Date())) {
@@ -41,7 +34,8 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     m.nextDemand = open || null;
     m.nextDue = signedFirst(m, open);
     m.dates = [...m.demands.filter((d) => d.balance > 0 && d.due).map((d) => d.due), ...(!psSigned(m.agreement.status) && m.agreement.due ? [m.agreement.due] : []), ...(m.agreement.nextDue ? [m.agreement.nextDue] : [])];     // every date the booking is waiting on (the Pipeline's due filter looks at all of them, like the follow-ups widget)
-    m.overdue = !!m.nextDue && m.nextDue < today && m.stage !== "Completed";
+    const settled = psSigned(m.agreement.status) && m.demanded > 0 && m.paid >= m.demanded && m.received >= m.expected;     // fully paid and brokerage in: a stale follow-up date is not overdue
+    m.overdue = !settled && !!m.nextDue && m.nextDue < today;
     m.chip = psChip(m);
     return m;
   }).filter(Boolean);
@@ -58,10 +52,8 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
 // the date the booking is waiting on: the earliest unpaid demand once the agreement is signed, else the agreement due date, else the manual next due date
 function signedFirst(m, open) { if (psSigned(m.agreement.status) && open) return open.due; if (!psSigned(m.agreement.status) && m.agreement.due) return m.agreement.due; return m.agreement.nextDue || (open ? open.due : null); }
 function psChip(m) {
-  if (m.stage === "Completed") return "Post Sales Closed";
   if (m.agreement.nextAction) return m.agreement.nextAction;
-  return { "Post Sale": "Agreement draft pending", "Agreement In Progress": m.agreement.status === "Customer signing" ? "Agreement signing" : "Agreement draft received",
-    "Payment Demands": m.nextDemand ? "Next Due " + fmtMoney(m.nextDemand.balance) : "Raise the first demand", "Payment Follow-up": "Follow up for payment", "Brokerage Pending": "Brokerage approval pending" }[m.stage];
+  return m.agreement.status;
 }
 // the seven KPI numbers
 function psKpis(models) {
@@ -72,9 +64,9 @@ function psKpis(models) {
 
 // ---- Booked Customers page helpers ----
 // Status chip: Completed, Payment Ongoing (in the payment stages with at least one payment recorded), else Active.
-const psStatus = (m) => (m.stage === "Completed" ? "Completed" : (m.stage === "Payment Demands" || m.stage === "Payment Follow-up") && m.paid > 0 ? "Payment Ongoing" : "Active");
+const psStatus = (m) => (m.paid > 0 && (m.demanded <= 0 || m.paid < m.demanded) ? "Payment Ongoing" : "Active");
 // Progress = payments received / sale value (a completed booking is 100%).
-const psProgress = (m) => (m.stage === "Completed" ? 100 : m.value > 0 ? Math.min(100, Math.round((m.paid / m.value) * 100)) : 0);
+const psProgress = (m) => (m.value > 0 ? Math.min(100, Math.round((m.paid / m.value) * 100)) : 0);
 const psPhone10 = (p) => String(p || "").replace(/\D/g, "").slice(-10);
 // One record per person: bookings whose leads share a phone number (last 10 digits) or an e-mail address belong to the same customer.
 function psCustomers(models) {
@@ -90,7 +82,7 @@ function psCustomers(models) {
     const ms = g.models, latest = [...ms].sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs))[0], value = ms.reduce((t, m) => t + m.value, 0), paid = ms.reduce((t, m) => t + m.paid, 0), leads = ms.map((m) => m.lead);
     return { key: psPhone10(latest.mobile) || (latest.lead.email || "") || String(latest.lead.dbId), name: latest.name, mobile: latest.mobile, email: latest.lead.email || "", leadId: latest.lead.id, models: ms, bookings: ms.length,
       signed: ms.filter((m) => psSigned(m.agreement.status)).length, demanded: ms.reduce((t, m) => t + m.demanded, 0), paid, value, progress: value > 0 ? Math.min(100, Math.round((paid / value) * 100)) : 0,
-      active: ms.some((m) => m.stage !== "Completed"), created: new Date(Math.min(...leads.map((l) => +new Date(l.createdAt)))) };
+      active: true, created: new Date(Math.min(...leads.map((l) => +new Date(l.createdAt)))) };
   }).sort((a, b) => b.models.length - a.models.length || a.name.localeCompare(b.name));
 }
 // the money panel: total sale value, paid, outstanding, brokerage expected / received / outstanding
@@ -103,8 +95,8 @@ function psUpcoming(models, days = 7, today = psDay(new Date())) {
   const end = new Date(+today + (days + 1) * 864e5), items = [], inWin = (d) => d && d >= today && d < end;
   models.forEach((m) => {
     m.demands.forEach((d) => { if (d.balance > 0 && inWin(d.due)) items.push({ date: d.due, label: "Track " + d.title, name: m.name, bk: m.id, kind: "demand" }); });
-    if (!psSigned(m.agreement.status) && inWin(m.agreement.due)) items.push({ date: m.agreement.due, label: "Agreement " + (m.agreement.status === "Draft pending" ? "draft" : m.agreement.status === "Draft received" ? "review" : "signing"), name: m.name, bk: m.id, kind: "agreement" });
-    if (inWin(m.agreement.nextDue)) items.push({ date: m.agreement.nextDue, label: m.agreement.nextAction || (m.stage === "Brokerage Pending" ? "Brokerage Follow-up" : "Follow-up"), name: m.name, bk: m.id, kind: m.stage === "Brokerage Pending" ? "brokerage" : "action" });
+    if (!psSigned(m.agreement.status) && inWin(m.agreement.due)) items.push({ date: m.agreement.due, label: "Agreement: " + m.agreement.status, name: m.name, bk: m.id, kind: "agreement" });
+    if (inWin(m.agreement.nextDue)) items.push({ date: m.agreement.nextDue, label: m.agreement.nextAction || "Follow-up", name: m.name, bk: m.id, kind: "action" });
   });
   return items.sort((a, b) => a.date - b.date || a.bk - b.bk);
 }
