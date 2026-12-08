@@ -3,7 +3,7 @@
 (async function () {
   const key = document.body.dataset.ps, PAGES = {
     pipeline: { title: "Post Sales Pipeline", sub: "Track customer journey from booking to agreement, payment and brokerage closure.", icon: "filter",
-      will: ["Booking Confirmed → Agreement In Progress → Payment Demands → Payment Follow-up → Brokerage Pending → Completed", "KPIs: total bookings, agreements, demands raised, payments received, brokerage expected and received", "Search and filters by project, developer, executive and due date"] },
+      will: ["Post Sale → Agreement In Progress → Payment Demands → Payment Follow-up → Brokerage Pending → Completed", "KPIs: total bookings, agreements, demands raised, payments received, brokerage expected and received", "Search and filters by project, developer, executive and due date"] },
     overview: { title: "Post Sales Overview", sub: "Bookings, agreements, payments and brokerage at a glance.", icon: "layout-dashboard",
       will: ["Totals for bookings, agreements, payments and brokerage", "What needs action today: drafts waiting, demands due, brokerage approvals", "Month-wise trend of payments and brokerage"] },
     agreements: { title: "Agreement Tracking", sub: "Track agreement drafts, signing and registration for each booking.", icon: "file-text",
