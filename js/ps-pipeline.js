@@ -38,7 +38,7 @@
       <div class="kb-top">${avatar(m.name, 34)}<div class="kb-nm"><b>${m.name}</b>${m.mobile ? html`<small><a href="${telHref(m.mobile)}" data-lead="${m.lead.dbId}">${m.mobile}</a></small>` : raw("")}</div><span class="ps-bk">${m.bk}</span></div>
       <div class="ps-proj"><span class="ps-thumb"><i data-lucide="building-2"></i></span><div><b>${m.project}</b><small>${m.flat ? m.flat : "—"}${m.config ? " (" + m.config + ")" : ""}</small></div></div>
       <div class="ps-meta">${m.developer ? html`<span><i data-lucide="building"></i>${m.developer}</span>` : raw("")}<span class="${m.agent ? "" : "none"}"><i data-lucide="user-check"></i>${m.agent || "Unassigned"}</span>${m.b.closing_manager_name ? html`<span><i data-lucide="briefcase"></i>CM: ${m.b.closing_manager_name}</span>` : raw("")}</div>
-      ${lines}${!psSigned(m.agreement.status) && m.agreement.due ? html`<div class="ps-ln"><i data-lucide="file-clock"></i>Agreement due: ${shortD(m.agreement.due)}</div>` : raw("")}${m.lastPay ? html`<div class="ps-ln"><i data-lucide="receipt"></i>Last paid: ${psLastPaid(m)}</div>` : raw("")}<div class="ps-chip st-${sc(m.stage)}">${m.chip}</div>${due}</div>`;
+      ${lines}${!psSigned(m.agreement.status) && m.agreement.due ? html`<div class="ps-ln"><i data-lucide="file-clock"></i>Agreement due: ${shortD(m.agreement.due)}</div>` : raw("")}${m.lastPay ? html`<div class="ps-ln"><i data-lucide="receipt"></i>Last paid: ${psLastPaid(m)}</div>` : raw("")}<div class="ps-chip st-${sc(m.stage)}">${m.chip}</div>${due}${m.pending ? raw("") : html`<button type="button" class="ps-hist-btn" data-pshist="${m.id}"><i data-lucide="history"></i>History</button>`}</div>`;
   }
   function board(L) {
     return html`<div class="kb ps-kb" role="list">${PS_STAGES.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((m) => (!cq || [m.name, m.mobile, m.project, m.bk, m.flat, m.agent, m.developer].join(" ").toLowerCase().includes(cq))).sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
@@ -79,6 +79,7 @@
     page.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => { state.view = b.dataset.view; draw(); }));
     page.querySelectorAll("[data-more]").forEach((b) => (b.onclick = () => { state.shown[b.dataset.more] = (state.shown[b.dataset.more] || STEP) + STEP; draw(); }));
     page.querySelector("#psAdd").onclick = addBooking;
+    page.querySelectorAll("[data-pshist]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const m = M.find((x) => x.id === Number(b.dataset.pshist)); if (m) openPsHistory(m); }));
     page.querySelectorAll("[data-bk]").forEach((c) => { const open = (e) => { if (e.target.closest("a,button")) return; openPanel(Number(c.dataset.bk)); }; c.onclick = open; c.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(e); } }; });
   }
   const refresh = async () => { if (await load()) { draw(); if (state.sel != null) renderPanel(); } };
@@ -107,7 +108,7 @@
       aside.querySelector("#pClose").onclick = closePanel; aside.querySelector("#pAddDet").onclick = () => { closePanel(); openBooking(m.lead, refresh); };
       if (window.lucide) lucide.createIcons(); return;
     }
-    aside.innerHTML = html`<div class="psp-h"><div><b>${m.name}</b><small>${m.bk} · ${m.project}${m.flat ? " · " + m.flat : ""}</small></div><button type="button" class="icon-btn" id="pClose" aria-label="Close"><i data-lucide="x"></i></button></div>
+    aside.innerHTML = html`<div class="psp-h"><div><b>${m.name}</b><small>${m.bk} · ${m.project}${m.flat ? " · " + m.flat : ""}</small></div><div class="psp-hb"><button type="button" class="btn sm" id="pHist"><i data-lucide="history"></i>History</button><button type="button" class="icon-btn" id="pClose" aria-label="Close"><i data-lucide="x"></i></button></div></div>
       <div class="psp-b"><div class="ps-chip st-${sc(m.stage)}">${m.agreement.status}</div>
       <section class="psp-s"><h4>Booking</h4><dl class="psp-kv"><dt>Sale value</dt><dd>${psVal(m)}</dd><dt>Booked</dt><dd>${fmtDayTime(m.bookedTs)}</dd>${m.config ? html`<dt>Configuration</dt><dd>${m.config}</dd>` : raw("")}${m.b.closing_manager_name || m.b.closing_manager_mobile ? html`<dt>Closing manager</dt><dd>${m.b.closing_manager_name || ""} ${m.b.closing_manager_mobile ? html`<a href="${telHref(m.b.closing_manager_mobile)}">${m.b.closing_manager_mobile}</a>` : raw("")}</dd>` : raw("")}
         <dt>Developer</dt><dd>${m.developer || "—"}</dd><dt>Executive</dt><dd>${m.agent || "Unassigned"}</dd><dt>Agreement</dt><dd>${a.status}${!psSigned(a.status) && a.due ? " · due " + shortD(a.due) : ""}</dd>${m.lastPay ? html`<dt>Last payment</dt><dd>${psLastPaid(m)}</dd>` : raw("")}${m.chip && m.stage !== "Completed" ? html`<dt>Next action</dt><dd>${m.chip}${m.nextDue ? " · " + shortD(m.nextDue) : ""}</dd>` : raw("")}<dt>Payment progress</dt><dd><div class="pc-prog"><div class="ps-bar"><i style="width:${psProgress(m)}%"></i></div><b>${psProgress(m)}%</b></div></dd></dl><a class="btn sm" href="customer.html?id=${m.lead.id}"><i data-lucide="user"></i>Open lead profile</a> <button type="button" class="btn sm" id="pEditBk"><i data-lucide="pencil"></i>Edit booking details</button></section>
@@ -127,16 +128,37 @@
     if (window.lucide) lucide.createIcons(); if (window.Dropdown) Dropdown.upgrade(aside);
     const $ = (s) => aside.querySelector(s);
     $("#pClose").onclick = closePanel;
+    $("#pHist").onclick = () => openPsHistory(m);
     $("#pEditBk").onclick = () => openBooking(m.lead, refresh);
-    $("#pAgr").onsubmit = guard(async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await Data.savePostSales(m.id, { agreement_status: f.agreement_status, agreement_due: f.agreement_due || null, agreement_signed_on: f.agreement_signed_on || null, next_action: f.next_action.trim() || null, next_due: f.next_due || null }); toast("Agreement saved"); await refresh(); });
+    $("#pAgr").onsubmit = guard(async (e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), was = m.agreement, next = { agreement_due: f.agreement_due || "", agreement_signed_on: f.agreement_signed_on || "", next_action: f.next_action.trim(), next_due: f.next_due || "" }; await Data.savePostSales(m.id, { agreement_status: f.agreement_status, agreement_due: f.agreement_due || null, agreement_signed_on: f.agreement_signed_on || null, next_action: f.next_action.trim() || null, next_due: f.next_due || null }); const ch = []; if (f.agreement_status !== was.status) ch.push("Status: " + was.status + " → " + f.agreement_status);
+      if (next.agreement_due !== ymd(was.due)) ch.push("Agreement due: " + (next.agreement_due || "none")); if (next.agreement_signed_on !== ymd(was.signedOn)) ch.push("Signed on: " + (next.agreement_signed_on || "none"));
+      if (next.next_action !== (was.nextAction || "")) ch.push("Next action: " + (next.next_action || "none")); if (next.next_due !== ymd(was.nextDue)) ch.push("Next due: " + (next.next_due || "none"));
+      if (ch.length) await logPS(m, f.agreement_status !== was.status ? "Status" : "Agreement", ch.join("; "));
+      toast("Agreement saved"); await refresh(); });
     $("#pAddD").onclick = () => demandDialog(m);
     $("#pAddR").onclick = () => receiptDialog(m);
     aside.querySelectorAll("[data-pay]").forEach((b) => (b.onclick = () => paymentDialog(m, m.demands.find((d) => String(d.id) === b.dataset.pay))));
     aside.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => demandDialog(m, m.demands.find((d) => String(d.id) === b.dataset.ed))));
-    aside.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this demand? Payments linked to it stay on the booking.")) return; await Data.psDelete("payment_demands", Number(b.dataset.dd)); await refresh(); })));
-    aside.querySelectorAll("[data-dp]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this payment?")) return; await Data.psDelete("payments", Number(b.dataset.dp)); await refresh(); })));
-    aside.querySelectorAll("[data-dr]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this brokerage receipt?")) return; await Data.psDelete("brokerage_receipts", Number(b.dataset.dr)); await refresh(); })));
+    aside.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this demand? Payments linked to it stay on the booking.")) return; { const d = m.demands.find((x) => String(x.id) === b.dataset.dd); await Data.psDelete("payment_demands", Number(b.dataset.dd)); await logPS(m, "Deleted demand", d ? d.title + " · " + fmtMoney(d.amount) : "A payment demand was deleted"); } await refresh(); })));
+    aside.querySelectorAll("[data-dp]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this payment?")) return; { const p = m.payments.find((x) => String(x.id) === b.dataset.dp); await Data.psDelete("payments", Number(b.dataset.dp)); await logPS(m, "Deleted payment", p ? fmtMoney(p.amount) + " on " + shortD(psDate(p.paid_on)) : "A payment was deleted"); } await refresh(); })));
+    aside.querySelectorAll("[data-dr]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this brokerage receipt?")) return; { const r = m.receipts.find((x) => String(x.id) === b.dataset.dr); await Data.psDelete("brokerage_receipts", Number(b.dataset.dr)); await logPS(m, "Deleted brokerage receipt", r ? fmtMoney(r.amount) + " on " + shortD(psDate(r.received_on)) : "A brokerage receipt was deleted"); } await refresh(); })));
   }
+  // ---- history of one Post Sale booking: stage moves, status changes (logged on the lead), and the demands / payments / receipts rows ----
+  const logPS = async (m, title, description) => { try { await Data.addActivity(m.lead, "Post Sale · " + title, description); } catch { /* the change itself is saved */ } };
+  function psHistory(m) {
+    const t = [], by = (x) => (x ? "by " + x : "");
+    (m.lead.acts || []).forEach((a) => {
+      if (!a || !a.at) return;
+      if (a.type === "stage" && a.to === "Post Sale") t.push({ type: "stage", title: "Moved to Post Sale", description: a.from ? "From " + a.from : "", ts: a.at, by: by(a.by) });
+      else if (String(a.title || "").startsWith("Post Sale")) t.push({ type: "doc", title: a.title, description: a.description || "", ts: a.at, by: by(a.by) });
+    });
+    if (m.b && (m.b.created_at || m.b.booked_at)) t.push({ type: "deal", title: "Booking recorded", description: (m.project || "") + (m.value ? " · " + fmtMoney(m.value) : ""), ts: m.b.booked_at || m.b.created_at, by: by(m.b.created_by) });
+    m.demands.forEach((d) => d.created_at && t.push({ type: "deal", title: "Payment demand raised", description: d.title + " · " + fmtMoney(d.amount) + (d.due ? " · due " + shortD(d.due) : ""), ts: d.created_at, by: by(d.created_by) }));
+    m.payments.forEach((p) => p.created_at && t.push({ type: "call", title: "Payment recorded", description: fmtMoney(p.amount) + " on " + shortD(psDate(p.paid_on)) + (p.mode ? " · " + p.mode : "") + (p.ref_no ? " · " + p.ref_no : ""), ts: p.created_at, by: by(p.created_by) }));
+    m.receipts.forEach((r) => r.created_at && t.push({ type: "deal", title: "Brokerage received", description: fmtMoney(r.amount) + " on " + shortD(psDate(r.received_on)) + (r.notes ? " · " + r.notes : ""), ts: r.created_at, by: by(r.created_by) }));
+    return t.sort((a, b) => new Date(b.ts) - new Date(a.ts));
+  }
+  const openPsHistory = (m) => { const items = psHistory(m); showDialog("Post Sale history · " + m.name, items.length ? timelineList(items) : html`<div class="empty-sm">No post-sale activity yet.</div>`, [["Close", null]], true); if (window.lucide) lucide.createIcons(); };
   const money = (v) => { const n = Number(v); if (!(n > 0)) throw new Error("Enter an amount greater than 0."); return n; };
   function demandDialog(m, d) {
     openModal(d ? "Edit demand" : "Add payment demand", html`<div class="form">${field("Demand *", "title", d ? d.title : "Demand " + (m.demands.length + 1), "text", "required", "full")}${moneyField("Amount (₹) *", "amount", d ? d.amount : "", { min: 1, required: true })}${field("Due date", "due_date", d && d.due ? ymd(d.due) : "", "date")}${field("Notes", "notes", d && d.notes || "", "text", "", "full")}</div>`,
