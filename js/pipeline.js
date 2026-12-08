@@ -39,6 +39,12 @@
     }
     return html`<span class="kb-chip muted">${relTime(l.createdAt)}</span>`;
   }
+  const PS_ONLY = "Only a Booking Done lead can be moved to Post Sale.";
+  const canPost = (l, to) => to !== "Post Sale" || l.status === "Booking Done" || l.status === "Post Sale";     // Post Sale is reached with the Move to Post Sale button, from Booking Done only
+  function toPostSale(l) {
+    showDialog("Move to Post Sale", html`<p>Move <b>${l.name}</b> to Post Sale? The booking then continues in the Post Sales pipeline, and employees can no longer change the stage except to cancel.</p>`,
+      [["Cancel", null], ["Move to Post Sale", async (close) => { close(); await moveTo(l, "Post Sale"); }, "gold"]]);
+  }
   function card(l) {
     const chk = state.select ? html`<input type="checkbox" class="kb-chk" data-chk="${l.dbId}" ${state.sel.has(l.dbId) ? raw("checked") : raw("")} aria-label="Select ${l.name}">` : raw("");
     return html`<div class="kb-card s-${slug(l.status)} ${l.agent ? "" : "un-card"}" data-id="${l.dbId}" tabindex="0" aria-label="${l.name}, ${l.status}">
@@ -46,7 +52,7 @@
         <button class="kb-k" data-menu="${l.dbId}" aria-label="Actions for ${l.name}"><i data-lucide="more-vertical"></i></button></div>
       ${l.budget ? html`<div class="kb-bud">₹ ${l.budget.replace(/^₹\s*/, "")}</div>` : raw("")}
       ${(l.status === "Spam" || l.status === "Booking Cancelled") && l.lostReason ? html`<div class="kb-why">Reason: ${l.lostReason}</div>` : raw("")}
-      <div class="kb-bot">${fuChip(l)}${priorityChip(l)}${manualTag(l)}<span class="kb-acts"><a href="${telHref(l.mobile)}" data-lead="${l.dbId}" aria-label="Call ${l.name}"><i data-lucide="phone"></i></a><a href="${waHref(l.mobile)}" data-lead="${l.dbId}" target="_blank" rel="noopener" aria-label="WhatsApp ${l.name}"><i data-lucide="message-circle"></i></a></span></div></div>`;
+      ${l.status === "Booking Done" ? html`<button type="button" class="kb-ps" data-ps="${l.dbId}"><i data-lucide="arrow-right-circle"></i>Move to Post Sale</button>` : raw("")}<div class="kb-bot">${fuChip(l)}${priorityChip(l)}${manualTag(l)}<span class="kb-acts"><a href="${telHref(l.mobile)}" data-lead="${l.dbId}" aria-label="Call ${l.name}"><i data-lucide="phone"></i></a><a href="${waHref(l.mobile)}" data-lead="${l.dbId}" target="_blank" rel="noopener" aria-label="WhatsApp ${l.name}"><i data-lucide="message-circle"></i></a></span></div></div>`;
   }
   function board(L) {
     return html`<div class="kb" role="list" data-fx>${COLS.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((l) => l.status === st && (!cq || hay(l).includes(cq))).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
@@ -131,7 +137,8 @@
   // Move one lead to another stage: the card moves at once; if the database refuses, it goes back and says why.
   async function moveTo(l, status) {
     if (!l || l.status === status) return;
-    if (!canMoveStage(l, status)) return toast(LOCK_MSG);       // booked leads: only cancel or Post Sale (admins can still correct them)
+    if (!canMoveStage(l, status)) return toast(LOCK_MSG);
+    if (!canPost(l, status)) return toast(PS_ONLY);       // booked leads: only cancel or Post Sale (admins can still correct them)
     if (status === "Spam") return openSpam(l, async () => { await refresh(); keepVisible(l.dbId, "Spam"); });
     if (needsBookingDetails(l.status, status)) return openBooking(l, async () => { await refresh(); keepVisible(l.dbId, status); });     // flat and deal details first; the card moves only once they are saved
     if (status === "Booking Cancelled") return openCancelBooking(l, async () => { await refresh(); keepVisible(l.dbId, status); });
@@ -145,7 +152,8 @@
   function leadMenu(btn, l) {
     popMenu(btn, [["Open profile", "user", () => (location.href = "customer.html?id=" + encodeURIComponent(l.id))], ["Activity history", "history", () => openHistory(l)], ["Edit lead", "pencil", () => openEditLead(l, refresh)],
       ["Add note", "sticky-note", () => openNote(l, refresh)], ["Transfer to…", "send", () => openTransfer(l, refresh)], ["Add follow-up", "calendar-plus", () => openFollowUp(l, refresh)],
-      ["Move to…", "repeat", () => openModal("Move " + l.name, html`<div class="form">${selectField("Stage", "status", stageChoices(l, COLS), l.status, "full")}</div>`, async (f) => { await moveTo(l, f.status); }, "Move")],
+      ...(l.status === "Booking Done" ? [["Move to Post Sale", "arrow-right-circle", () => toPostSale(l)]] : []),
+      ["Move to…", "repeat", () => openModal("Move " + l.name, html`<div class="form">${selectField("Stage", "status", stageChoices(l, COLS.filter((x) => x !== "Post Sale" || l.status === "Post Sale")), l.status, "full")}</div>`, async (f) => { await moveTo(l, f.status); }, "Move")],
       ...(canMoveStage(l, "Spam") ? [["Mark as spam", "ban", () => openSpam(l, refresh), true]] : [])]);
   }
   const chosen = () => [...state.sel].map(byId).filter(Boolean);
@@ -165,6 +173,7 @@
     const loadMore = (st) => { state.shown[st] = Math.max(STEP, state.shown[st] || STEP) + STEP; draw(); };
     page.querySelectorAll("[data-more]").forEach((b) => (b.onclick = () => loadMore(b.dataset.more)));
     page.querySelectorAll(".kb-body").forEach((z) => (z.onscroll = () => { if (performance.now() - restoredAt > 250 && z.querySelector("[data-more]") && z.scrollTop + z.clientHeight >= z.scrollHeight - 30) loadMore(z.dataset.drop); }));
+    page.querySelectorAll("[data-ps]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toPostSale(byId(b.dataset.ps)); }));
     page.querySelectorAll("[data-menu]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); leadMenu(b, byId(b.dataset.menu)); }));
     page.querySelectorAll("[data-chk]").forEach((c) => (c.onchange = () => { const id = Number(c.dataset.chk); c.checked ? state.sel.add(id) : state.sel.delete(id); draw(); }));
     page.querySelectorAll(".kb-card").forEach((c) => {
@@ -173,7 +182,7 @@
     });
     page.querySelectorAll("tr.lead-row").forEach((r) => (r.onclick = (e) => { if (!e.target.closest("a,button")) location.href = "customer.html?id=L-" + r.dataset.id; }));
     page.querySelector("#pselect").onclick = () => { state.select = !state.select; if (!state.select) state.sel.clear(); if (state.view !== "kanban") state.view = "kanban"; draw(); };
-    page.querySelector("#bStage").onclick = () => { openModal("Update stage for " + chosen().length + " leads", html`<div class="form">${selectField("New stage", "status", STATUSES.filter((s) => s !== "Spam" && s !== "Booking Done"), "", "full")}${reasonField()}<p class="full muted" style="font-size:12px">To move leads to Booking Done, open each one (drag it or use Move to…): the flat and deal details are needed for every booking.</p></div>`, async (f) => { const all = chosen(), ok = all.filter((l) => canMoveStage(l, f.status)), skipped = all.length - ok.length; await each(ok, (l) => Data.updateLead(l.dbId, { status: f.status, ...(needsReason(f.status) ? { lostReason: f.reason } : needsReason(l.status) ? { lostReason: "" } : {}) }), skipped ? `Stage updated for ${ok.length}; ${skipped} booked lead${skipped > 1 ? "s were" : " was"} left as they are (booked leads can only be cancelled or moved to Post Sale)` : "Stage updated"); }, "Update");
+    page.querySelector("#bStage").onclick = () => { openModal("Update stage for " + chosen().length + " leads", html`<div class="form">${selectField("New stage", "status", STATUSES.filter((s) => s !== "Spam" && s !== "Booking Done" && s !== "Post Sale"), "", "full")}${reasonField()}<p class="full muted" style="font-size:12px">To move leads to Booking Done, open each one (drag it or use Move to…): the flat and deal details are needed for every booking.</p></div>`, async (f) => { const all = chosen(), ok = all.filter((l) => canMoveStage(l, f.status)), skipped = all.length - ok.length; await each(ok, (l) => Data.updateLead(l.dbId, { status: f.status, ...(needsReason(f.status) ? { lostReason: f.reason } : needsReason(l.status) ? { lostReason: "" } : {}) }), skipped ? `Stage updated for ${ok.length}; ${skipped} booked lead${skipped > 1 ? "s were" : " was"} left as they are (booked leads can only be cancelled or moved to Post Sale)` : "Stage updated"); }, "Update");
       wireReason(document.querySelector(".overlay.open .modal") || document, ""); };
     page.querySelector("#bTransfer").onclick = () => openTransfer(chosen(), async () => { state.sel.clear(); await refresh(); });
     const bA = page.querySelector("#bAgent"); if (bA) bA.onclick = async () => { await teamReady; const names = memberNames(); if (!names.length) return toast("Add a team member first (Agents & Teams)"); openModal("Assign " + chosen().length + " leads", html`<div class="form">${selectField("Agent", "agent", names, "", "full")}</div>`, async (f) => { const fresh = await Data.getTeam().catch(() => state.team);   /* read the email now: it may have been changed since this page loaded */ const picked = state.team.find((m) => m.name === f.agent), who = (picked && fresh.find((m) => m.id === picked.id)) || fresh.find((m) => m.name === f.agent) || {}; /* by id, so a rename since page load is followed */ return each(chosen(), (l) => Data.updateLead(l.dbId, { agent: who.name || f.agent, agentEmail: who.email || null }), "Leads assigned"); }, "Assign"); };
@@ -190,7 +199,7 @@
     s.ghost.style.transform = `translate(${s.lastX - s.ox}px, ${s.lastY - s.oy}px) rotate(1.5deg)`;
     const col = colAt(s.lastX, s.lastY); s.col = col;
     page.querySelectorAll(".kb-body.over").forEach((b) => { if (!col || b.parentElement !== col) { b.classList.remove("over"); b.classList.remove("no-drop"); } });
-    const lead = byId(s.id), bad = col && lead && !canMoveStage(lead, col.dataset.col);
+    const lead = byId(s.id), bad = col && lead && (!canMoveStage(lead, col.dataset.col) || !canPost(lead, col.dataset.col));
     if (col) col.querySelector(".kb-body").classList.toggle("no-drop", !!bad);
     if (col) col.querySelector(".kb-body").classList.add("over");
   }
