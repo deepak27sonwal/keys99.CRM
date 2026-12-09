@@ -1797,3 +1797,6 @@ alter table public.projects
 alter table public.payment_demands
   add column if not exists stage_name text,
   add column if not exists stage_pct numeric(6,2) check (stage_pct is null or (stage_pct > 0 and stage_pct <= 100));
+-- A "mandate" project gets the demand letter (bank details, site address, logos...). Projects already configured stay usable.
+alter table public.projects add column if not exists is_mandate boolean not null default false;
+update public.projects set is_mandate = true where coalesce(bank_account,'') <> '' or coalesce(bank_name,'') <> '' or coalesce(site_address,'') <> '';
