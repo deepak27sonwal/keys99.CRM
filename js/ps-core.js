@@ -38,7 +38,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     const a = ps.get(b.id) || {}, pays = pm.get(b.id) || [], recs = rm.get(b.id) || [];
     const demands = (dm.get(b.id) || []).map((d) => { const paid = pays.filter((p) => p.demand_id === d.id).reduce((t, p) => t + psNum(p.amount), 0); return { ...d, amount: psNum(d.amount), due: psDate(d.due_date), paid, balance: Math.max(0, psNum(d.amount) - paid) }; })
       .sort((x, y) => (x.due ? +x.due : 9e15) - (y.due ? +y.due : 9e15) || x.id - y.id);
-    const agreement = { status: a.agreement_status || "Draft pending", due: psDate(a.agreement_due), signedOn: psDate(a.agreement_signed_on), nextAction: a.next_action || "", nextDue: psDate(a.next_due) };
+    const agreement = { status: a.agreement_status || "Draft pending", due: psDate(a.agreement_due) };
     const cfg = String(b.configuration || "").split(" · "), m = {
       b, id: b.id, bk: "BK-" + b.id, lead, name: lead.name, mobile: lead.mobile, agent: lead.agent || "", project: b.project || lead.project || "—", developer: b.developer || lead.developer || "",
       flat: (b.wing_no ? b.wing_no + "-" : "") + (b.flat_no || ""), config: cfg.length > 1 ? cfg.slice(1).join(" · ") : "", value: psNum(b.booking_value), bookedTs: b.booked_at || b.created_at || (b.booking_date ? b.booking_date + "T00:00:00" : null),
@@ -50,7 +50,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     const open = m.demands.filter((d) => d.balance > 0 && d.due).sort((x, y) => x.due - y.due)[0];
     m.nextDemand = open || null;
     m.nextDue = signedFirst(m, open);
-    m.dates = [...m.demands.filter((d) => d.balance > 0 && d.due).map((d) => d.due), ...(!psSigned(m.agreement.status) && m.agreement.due ? [m.agreement.due] : []), ...(m.agreement.nextDue ? [m.agreement.nextDue] : [])];     // every date the booking is waiting on (the Pipeline's due filter looks at all of them, like the follow-ups widget)
+    m.dates = [...m.demands.filter((d) => d.balance > 0 && d.due).map((d) => d.due), ...(!psSigned(m.agreement.status) && m.agreement.due ? [m.agreement.due] : [])];     // every date the booking is waiting on (the Pipeline's due filter looks at all of them, like the follow-ups widget)
     const settled = psSigned(m.agreement.status) && m.demands.length > 0 && m.demands.every((d) => d.balance <= 0) && m.received >= m.expected;     // fully paid and brokerage in: a stale follow-up date is not overdue
     m.overdue = !settled && !!m.nextDue && m.nextDue < today;
     m.chip = psChip(m);
@@ -60,16 +60,15 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const have = new Set(bookings.map((b) => b.enquiry_id)), bkDates = typeof bookDatesOf === "function" ? bookDatesOf(bookings) : null;
   const pending = leads.filter((l) => l.status === "Post Sale" && !have.has(l.dbId)).map((lead) => {
     const m = { b: {}, id: -lead.dbId, bk: "Details pending", pending: true, lead, name: lead.name, mobile: lead.mobile, agent: lead.agent || "", project: lead.project || "—", developer: lead.developer || "", flat: "", config: "", value: 0,
-      bookedTs: (typeof bookedAt === "function" ? bookedAt(lead, bkDates) : new Date(lead.createdAt)) || lead.createdAt, agreement: { status: "Draft pending", due: null, signedOn: null, nextAction: "", nextDue: null },
+      bookedTs: (typeof bookedAt === "function" ? bookedAt(lead, bkDates) : new Date(lead.createdAt)) || lead.createdAt, agreement: { status: "Draft pending", due: null },
       demands: [], payments: [], receipts: [], demanded: 0, paid: 0, expected: 0, received: 0, lastPaid: "", lastPay: null, nextDemand: null, nextDue: null, dates: [], overdue: false };
     m.cost = psCost(0); m.stage = "Post Sale"; m.chip = "Add booking details"; return m;
   });
   return real.concat(pending);
 }
 // the date the booking is waiting on: the earliest unpaid demand once the agreement is signed, else the agreement due date, else the manual next due date
-function signedFirst(m, open) { if (psSigned(m.agreement.status) && open) return open.due; if (!psSigned(m.agreement.status) && m.agreement.due) return m.agreement.due; return m.agreement.nextDue || (open ? open.due : null); }
+function signedFirst(m, open) { if (psSigned(m.agreement.status) && open) return open.due; if (!psSigned(m.agreement.status) && m.agreement.due) return m.agreement.due; return open ? open.due : null; }
 function psChip(m) {
-  if (m.agreement.nextAction) return m.agreement.nextAction;
   return m.agreement.status;
 }
 // the seven KPI numbers
@@ -113,7 +112,6 @@ function psUpcoming(models, days = 7, today = psDay(new Date())) {
   models.forEach((m) => {
     m.demands.forEach((d) => { if (d.balance > 0 && inWin(d.due)) items.push({ date: d.due, label: "Track " + d.title, name: m.name, bk: m.id, kind: "demand" }); });
     if (!psSigned(m.agreement.status) && inWin(m.agreement.due)) items.push({ date: m.agreement.due, label: "Agreement: " + m.agreement.status, name: m.name, bk: m.id, kind: "agreement" });
-    if (inWin(m.agreement.nextDue)) items.push({ date: m.agreement.nextDue, label: m.agreement.nextAction || "Follow-up", name: m.name, bk: m.id, kind: "action" });
   });
   return items.sort((a, b) => a.date - b.date || a.bk - b.bk);
 }
