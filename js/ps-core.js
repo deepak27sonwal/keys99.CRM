@@ -1,7 +1,7 @@
 // Post Sales core: which column a booking is in, and the numbers shown on the cards and KPIs.
 // The stage is never stored: it is worked out from the agreement status, the payment demands, the payments and the brokerage receipts, so it can never disagree with them.
-const PS_STAGES = ["Post Sale"];     // one column: every Post Sale lead; the booking's status (dropdown) says how far it is
-const PS_STAGE_COLOR = { "Post Sale": "#3b82f6" };
+const PS_STAGES = ["Post Sale", "Agreement scheduled", "Agreement done", "Payment", "Closed"];
+const PS_STAGE_COLOR = { "Post Sale": "#3b82f6", "Agreement scheduled": "#e8a91f", "Agreement done": "#7c3aed", "Payment": "#16a34a", "Closed": "#0f7a6b" };
 const PS_AGREEMENT = ["Stamp Duty Received", "Registration Amount Received", "GST Received", "Draft pending", "Draft shared", "Agreement schedule", "Agreement done"];
 // "agreement completed": Agreement done, or any of the three Received statuses (they can only follow the agreement)
 const psSigned = (status) => ["Agreement done", "Stamp Duty Received", "Registration Amount Received", "GST Received"].includes(status);
@@ -11,7 +11,17 @@ const psDay = (d) => { const t = new Date(d); t.setHours(0, 0, 0, 0); return t; 
 const psDate = (s) => (s ? new Date(String(s).slice(0, 10) + "T00:00:00") : null);
 
 // Which column? First match wins.
-function psStage() { return "Post Sale"; }     // a single column: where a booking is lives in its status
+// Which column? From the booking's status and its money, never stored. First match wins:
+// Closed = agreement done, every demand paid and the brokerage fully received; Payment = a Received status, or the agreement is done and demands/payments exist;
+// Agreement done / Agreement scheduled follow the status; Draft pending and Draft shared stay in Post Sale.
+function psStage(m) {
+  const st = m.agreement.status, done = psSigned(st), settled = m.demanded > 0 && m.paid >= m.demanded && m.received >= m.expected;
+  if (done && settled) return "Closed";
+  if (["Stamp Duty Received", "Registration Amount Received", "GST Received"].includes(st) || (done && (m.demands.length || m.payments.length))) return "Payment";
+  if (st === "Agreement done") return "Agreement done";
+  if (st === "Agreement schedule") return "Agreement scheduled";
+  return "Post Sale";
+}
 
 // Total value of a flat = agreement value + stamp duty + registration + GST.
 // Stamp duty is a percentage of the agreement value (7% unless changed), registration is a flat amount (₹30,000 unless changed),
