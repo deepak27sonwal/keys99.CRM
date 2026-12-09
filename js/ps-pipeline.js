@@ -174,7 +174,7 @@
   // Share a payment demand with the client: editable message, then WhatsApp or email (both pre-filled).
   // The client's email: this lead's own, else one already saved on another lead of the same client (same phone, then same name), newest first.
   function clientEmail(m) {
-    const ok = (l) => l && /\S+@\S+/.test(String(l.email || "")), own = String(m.lead.email || "").trim();
+    const ok = (l) => l && /^\S+@\S+\.\S+$/.test(String(l.email || "").trim()), own = String(m.lead.email || "").trim();
     if (own) return { email: own, from: "" };
     const ph = psPhone10(m.mobile), nm = String(m.name || "").trim().toLowerCase(), byDate = [...leads].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     const hit = (ph && byDate.find((l) => ok(l) && psPhone10(l.mobile) === ph)) || (nm && byDate.find((l) => ok(l) && String(l.name || "").trim().toLowerCase() === nm));
