@@ -568,7 +568,7 @@ async function openBooking(lead, done, bookingId) {          // bookingId: edit 
   const cfg = old && old.configuration ? cfgOf(old.configuration) : { type: lead.propertyType || "", value: lead.bhk || "" };
   const initAt = toLocalInput(old ? bookingTs(old) : new Date());     // what the date & time box starts with, to tell whether it was changed
   const proj0 = (old && old.project) || lead.project || "";     // the project the lead came in for stays the default; changing it is explicit
-  const rate0 = old && Number(old.agreement_rate) ? String(Number(old.agreement_rate)) : "", val0 = old && Number(old.booking_value) ? String(Number(old.booking_value)) : "";
+  const rate0 = old && Number(old.agreement_rate) ? String(Number(old.agreement_rate)) : "", val0 = old && Number(old.booking_value) ? String(Number(old.booking_value)) : "", amt0 = old && Number(old.booking_amount) ? String(Number(old.booking_amount)) : "";
   openModal(old ? "Booking details" : "Booking Done · details", html`<div class="form">
     ${proj0 ? html`<div class="full bk-proj" id="bkProjFixed"><span class="bk-lab">Project name</span><div class="bk-row"><b id="bkProjName">${proj0}</b><button type="button" class="btn sm" id="bkChange"><i data-lucide="repeat"></i>Change project</button></div><small class="muted">Booked in a different project? Change it here.</small></div>` : raw("")}
     <div class="full" id="bkProjEdit" ${proj0 ? raw("hidden") : raw("")}>${proj0 ? html`<button type="button" class="link-btn" id="bkKeep">← Keep “${proj0}”</button>` : raw("")}${comboField("Project name *", "project", proj0, { placeholder: "Search a project or type a new one" })}<p class="full bk-note" id="bkNote" hidden></p></div>
@@ -576,6 +576,7 @@ async function openBooking(lead, done, bookingId) {          // bookingId: edit 
     ${configPicker({ type: cfg.type, value: cfg.value, label: "Configuration *" })}
     ${field("Wing No", "wing_no", (old && old.wing_no) || "")}${field("Flat No *", "flat_no", (old && old.flat_no) || "", "text", "required")}
     ${moneyField("Agreement / Consideration value (₹) *", "booking_value", val0, { min: 1, step: 1, required: true, cls: "full" })}
+    ${moneyField("Booking amount (₹)", "booking_amount", amt0, { min: 0, step: 1, cls: "full" })}
     ${field("Agreement rate (%) *", "agreement_rate", rate0, "number", 'required min="0" max="100" step="0.01"')}${selectField("Commission status", "commission_status", ["Pending", "Received"], (old && old.commission_status) || "Pending")}
     ${field("Project closing manager name", "closing_manager_name", (old && old.closing_manager_name) || "")}${field("Closing manager mobile no", "closing_manager_mobile", (old && old.closing_manager_mobile) || "", "tel", 'pattern="[0-9+ \\-]{10,15}" placeholder="10 digits"')}
     <p class="full muted" style="font-size:12px">Commission = agreement value × agreement rate.</p></div>`,
@@ -583,11 +584,14 @@ async function openBooking(lead, done, bookingId) {          // bookingId: edit 
       const value = Number(f.booking_value), rate = Number(f.agreement_rate), config = [f.property_type, f.bhk].filter(Boolean).join(" · ");
       if (!f.property_type || !f.bhk) throw new Error("choose the configuration (property type and BHK)");
       if (!(value > 0)) throw new Error("enter the agreement value");
+      const amount = String(f.booking_amount || "").trim() === "" ? null : Number(f.booking_amount);
+      if (amount != null && (!Number.isFinite(amount) || amount < 0)) throw new Error("enter a valid booking amount");
+      if (amount != null && amount > value) throw new Error("the booking amount cannot be more than the agreement value");
       const taken = await Data.flatBookedElsewhere(f.project, f.wing_no, f.flat_no, lead.dbId);
       if (taken && !confirm("Flat " + f.flat_no + (f.wing_no ? ", wing " + f.wing_no : "") + " is already booked on " + f.project + " by another lead. Save anyway?")) throw new Error("not saved");
       const legacyKept = !!old && !old.booked_at && f.booked_at === initAt;     // an older date-only booking whose time was not touched keeps its own booking date
       const dateDay = legacyKept ? old.booking_date : dayKey(new Date(f.booked_at));
-      const row = { project: f.project, developer: f.developer || null, ...(legacyKept ? {} : { booking_date: dateDay, booked_at: fromLocalInput(f.booked_at) }), booking_value: value, agreement_rate: rate, commission_amount: Math.round(value * rate) / 100,
+      const row = { project: f.project, developer: f.developer || null, ...(legacyKept ? {} : { booking_date: dateDay, booked_at: fromLocalInput(f.booked_at) }), booking_value: value, booking_amount: amount, agreement_rate: rate, commission_amount: Math.round(value * rate) / 100,
         commission_status: f.commission_status, received_on: f.commission_status === "Received" ? dateDay : null, configuration: config, wing_no: f.wing_no || null, flat_no: f.flat_no,
         closing_manager_name: f.closing_manager_name || null, closing_manager_mobile: f.closing_manager_mobile || null };
       if (old) await Data.updateBooking(old.id, row); else await Data.addBooking({ enquiry_id: lead.dbId, ...row });
