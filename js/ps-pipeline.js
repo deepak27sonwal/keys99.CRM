@@ -180,10 +180,11 @@
     const hit = (ph && byDate.find((l) => ok(l) && psPhone10(l.mobile) === ph)) || (nm && byDate.find((l) => ok(l) && String(l.name || "").trim().toLowerCase() === nm));
     return hit ? { email: String(hit.email).trim(), from: hit.id } : { email: "", from: "" };
   }
-  function shareDemand(m, d) {
-    const inr = (n) => "₹" + Math.round(Number(n) || 0).toLocaleString("en-IN"), first = String(m.name || "").trim().split(/\s+/)[0] || "there", me = (window.ME && window.ME.name) || m.agent || "Keys99 team", bal = Math.max(0, (d.balance != null ? d.balance : d.amount - (d.paid || 0)));
+  async function shareDemand(m, d) {
+    let team = []; try { team = await Data.getTeamCached(); } catch { /* the message just omits the number */ }
+    const inr = (n) => "₹" + Math.round(Number(n) || 0).toLocaleString("en-IN"), first = String(m.name || "").trim().split(/\s+/)[0] || "there", mgr = String(m.agent || m.lead.agent || "").trim(), mem = team.find((t) => mgr && k(t.name) === k(mgr)) || team.find((t) => m.lead.agentEmail && k(t.email) === k(m.lead.agentEmail)), me = mgr || (mem && mem.name) || (window.ME && window.ME.name) || "Keys99 team", ph = (mem && mem.phone) || "", bal = Math.max(0, (d.balance != null ? d.balance : d.amount - (d.paid || 0)));
     const subject = `Payment demand – ${d.title} – ${m.project || "your booking"}${m.flat ? " " + m.flat : ""}`;
-    const text = `Dear ${first},\n\nThis is to inform you that a payment demand has been raised for your booking ${m.bk}${m.project ? " at " + m.project : ""}${m.flat ? " (" + m.flat + ")" : ""}.\n\nDemand: ${d.title}\nAmount: ${inr(d.amount)}${d.paid ? "\nPaid so far: " + inr(d.paid) + "\nBalance due: " + inr(bal) : ""}\nDue date: ${d.due ? shortD(d.due) : "as discussed"}\n\nKindly arrange the payment on or before the due date and share the payment confirmation with us.\n\nThank you,\n${me}`;
+    const text = `Dear ${first},\n\nThis is to inform you that a payment demand has been raised for your booking ${m.bk}${m.project ? " at " + m.project : ""}${m.flat ? " (" + m.flat + ")" : ""}.\n\nDemand: ${d.title}\nAmount: ${inr(d.amount)}${d.paid ? "\nPaid so far: " + inr(d.paid) + "\nBalance due: " + inr(bal) : ""}\nDue date: ${d.due ? shortD(d.due) : "as discussed"}\n\nKindly arrange the payment on or before the due date and share the payment confirmation with us.\n\nThank you,\n${me}${ph ? "\nContact: " + ph : ""}${m.project ? "\n" + m.project : ""}`;
     const found = clientEmail(m), hasWa = waHref(m.mobile) !== "#";
     const dlg = showDialog("Share demand with " + m.name, html`<div class="form"><label class="full">Message<textarea id="shMsg" rows="11" maxlength="2000">${text}</textarea></label>
       <label class="full">To (email)<input id="shTo" type="email" value="${found.email}" placeholder="client@example.com"></label>
