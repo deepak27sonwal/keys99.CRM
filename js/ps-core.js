@@ -1,7 +1,7 @@
 // Post Sales core: which column a booking is in, and the numbers shown on the cards and KPIs.
 // The stage is never stored: it is worked out from the agreement status, the payment demands, the payments and the brokerage receipts, so it can never disagree with them.
-const PS_STAGES = ["Post Sale", "Agreement scheduled", "Agreement done", "Payment", "Closed"];
-const PS_STAGE_COLOR = { "Post Sale": "#3b82f6", "Agreement scheduled": "#e8a91f", "Agreement done": "#7c3aed", "Payment": "#16a34a", "Closed": "#0f7a6b" };
+const PS_STAGES = ["Post Sale", "Agreement scheduled", "Agreement done", "Closed"];
+const PS_STAGE_COLOR = { "Post Sale": "#3b82f6", "Agreement scheduled": "#e8a91f", "Agreement done": "#7c3aed", "Closed": "#0f7a6b" };
 const PS_AGREEMENT = ["Stamp Duty Received", "Registration Amount Received", "GST Received", "Draft pending", "Draft shared", "Agreement schedule", "Agreement done"];
 // "agreement completed": Agreement done, or any of the three Received statuses (they can only follow the agreement)
 const psSigned = (status) => ["Agreement done", "Stamp Duty Received", "Registration Amount Received", "GST Received"].includes(status);
@@ -10,15 +10,12 @@ const psDay = (d) => { const t = new Date(d); t.setHours(0, 0, 0, 0); return t; 
 // the day-string ("YYYY-MM-DD") of a date column as a local Date at midnight (null when empty)
 const psDate = (s) => (s ? new Date(String(s).slice(0, 10) + "T00:00:00") : null);
 
-// Which column? First match wins.
 // Which column? From the booking's status and its money, never stored. First match wins:
-// Closed = agreement done, every demand paid and the brokerage fully received; Payment = a Received status, or the agreement is done and demands/payments exist;
-// Agreement done / Agreement scheduled follow the status; Draft pending and Draft shared stay in Post Sale.
+// Closed = agreement done, every demand paid and the brokerage fully received; Agreement done = the agreement is done (or a Received status follows it); Agreement scheduled follows the status; Draft pending and Draft shared stay in Post Sale.
 function psStage(m) {
   const st = m.agreement.status, done = psSigned(st), settled = m.demands.length > 0 && m.demands.every((d) => d.balance <= 0) && m.received >= m.expected;     // every single demand paid, not just the totals
   if (done && settled) return "Closed";
-  if (["Stamp Duty Received", "Registration Amount Received", "GST Received"].includes(st) || (done && (m.demands.length || m.payments.length))) return "Payment";
-  if (st === "Agreement done") return "Agreement done";
+  if (done) return "Agreement done";     // Agreement done and the Stamp Duty / Registration / GST Received statuses (they only follow the agreement)
   if (st === "Agreement schedule") return "Agreement scheduled";
   return "Post Sale";
 }
