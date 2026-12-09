@@ -164,6 +164,11 @@ async function mountPropertyPage(kind) {
           ${selectField("Status", "status", ["Upcoming", "New Launch", "Under Construction", "Ready to Move"], r.status || "New Launch")}${locPicker(ms, { city: v("city"), locality: v("location") || (e && e.locs[0]) || "", cityName: "city", locName: "location", locLabel: "Location / area", fallback: html`${comboField("Location / area", "location", v("location") || (e && e.locs[0]) || "")}${comboField("City", "city", v("city"))}` })}
           ${configPicker({ type: r.property_type || "", value: v("configurations"), name: "configurations", typeLabel: "Type", label: "Configurations", search: true })}
           ${comboField("Price range", "price_range", v("price_range"), { placeholder: "₹ 70L – 1.2Cr" })}${comboField("Possession", "possession", v("possession"), { placeholder: "Dec 2027" })}${field("RERA no.", "rera_no", v("rera_no"), "text", "", "full")}
+          <div class="full pl-det"><h4 style="margin:6px 0 0">Demand letter details <small class="muted">(used on the payment demand letter)</small></h4><div class="form">
+            ${field("Site address", "site_address", v("site_address"), "text", "", "full")}${field("Signatory company (For …)", "signatory_company", v("signatory_company"), "text", "", "full")}
+            ${field("Bank beneficiary name", "bank_beneficiary", v("bank_beneficiary"), "text", "", "full")}${field("Bank name", "bank_name", v("bank_name"))}${field("Bank branch / address", "bank_branch", v("bank_branch"))}${field("Account number", "bank_account", v("bank_account"))}${field("IFSC code", "bank_ifsc", v("bank_ifsc"))}
+            <label class="full">Late-payment terms<textarea name="letter_terms" rows="2" placeholder="Otherwise interest @ 2 % + prevailing SBI MCLR Rate on due amount will be charged.">${v("letter_terms")}</textarea></label>
+            ${["logo_left", "logo_right"].map((n, i) => html`<div class="pl-logo"><span>${i ? "Logo (top right)" : "Logo (top left)"}</span><img alt="" ${v(n) ? raw('src="' + esc(v(n)) + '"') : raw("hidden")} data-prev="${n}"><input type="hidden" name="${n}" value="${v(n)}"><input type="file" accept="image/*" data-logo="${n}"> <button type="button" class="btn sm" data-logo-x="${n}">Remove</button></div>`)}</div></div>
           <label class="full">Notes<textarea name="notes" rows="2">${v("notes")}</textarea></label></div>`
       : html`<div class="form">${field("Developer name *", "name", v("name"), "text", "required", "full")}${comboField("Contact person", "contact_person", v("contact_person"))}${field("Phone", "phone", v("phone"), "tel")}${field("Email", "email", v("email"), "email")}${field("Website", "website", v("website"))}${masterSelect("City", "city", ms.cities.map((x) => x.name), v("city"))}
           <label class="full">Notes<textarea name="notes" rows="2">${v("notes")}</textarea></label></div>`;
@@ -183,6 +188,12 @@ async function mountPropertyPage(kind) {
     const modal = document.querySelector(".overlay.open .modal") || document;
     wireLocations(modal, ms, "city", "location"); if (isProj) { wireConfigs(modal); wireCombo(modal, "developer", () => devNames); wireCombo(modal, "price_range", () => priceNames); wireCombo(modal, "possession", () => possNames); }
     else wireCombo(modal, "contact_person", () => contactNames);
+    modal.querySelectorAll("[data-logo]").forEach((inp) => inp.addEventListener("change", () => {      // shrink to a small PNG so it stays light in the database
+      const f = inp.files && inp.files[0]; if (!f) return; const img = new Image(), url = URL.createObjectURL(f), n = inp.dataset.logo;
+      img.onload = () => { const sc = Math.min(1, 300 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const d = c.toDataURL("image/png"); modal.querySelector('[name="' + n + '"]').value = d; const pv = modal.querySelector('[data-prev="' + n + '"]'); pv.src = d; pv.hidden = false; };
+      img.onerror = () => { URL.revokeObjectURL(url); alert("Could not read that image"); }; img.src = url;
+    }));
+    modal.querySelectorAll("[data-logo-x]").forEach((b) => (b.onclick = () => { const n = b.dataset.logoX; modal.querySelector('[name="' + n + '"]').value = ""; modal.querySelector('[data-prev="' + n + '"]').hidden = true; }));
     wireCombo(modal, "city", () => cityNames); wireCombo(modal, "location", () => areaNames);       // only present when the master City / Location lists are empty (free-text fallback)
   }
 
