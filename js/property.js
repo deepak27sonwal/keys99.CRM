@@ -112,7 +112,7 @@ async function mountPropertyPage(kind) {
       <div class="pp-pf"><a class="btn gold" href="leads.html?q=${encodeURIComponent(e.name)}"><i data-lucide="users"></i>View ${e.leads.length} leads</a><button class="btn outline" id="ppAdd"><i data-lucide="plus"></i>Add lead</button><button class="btn outline" id="ppEdit"><i data-lucide="${e.reg ? "pencil" : "file-plus"}"></i>${e.reg ? "Edit details" : "Add details"}</button>${e.reg ? html`<button class="btn outline danger" id="ppDel"><i data-lucide="trash-2"></i>Delete</button>` : raw("")}<a class="btn outline" href="${isProj ? "developers" : "projects"}.html"><i data-lucide="${isProj ? "building-2" : "landmark"}"></i>${isProj ? "Developers" : "Projects"}</a></div></aside>`;
   }
 
-  const INFO = isProj ? [["Developer", "developer"], ["Location", "location"], ["City", "city"], ["Type", "property_type"], ["Configurations", "configurations"], ["Price range", "price_range"], ["Possession", "possession"], ["RERA no.", "rera_no"], ["Status", "status"], ["Notes", "notes"]]
+  const INFO = isProj ? [["Developer", "developer"], ["Location", "location"], ["City", "city"], ["Type", "property_type"], ["Configurations", "configurations"], ["Price range", "price_range"], ["Possession", "possession"], ["RERA no.", "rera_no"], ["Mandate project", "is_mandate"], ["Status", "status"], ["Notes", "notes"]]
     : [["Contact person", "contact_person"], ["Phone", "phone"], ["Email", "email"], ["Website", "website"], ["City", "city"], ["Notes", "notes"]];
   // ---- Lead sources (connected forms) and team & distribution for a registered project
   const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
@@ -148,7 +148,7 @@ async function mountPropertyPage(kind) {
   function infoBlock(e) {
     if (!e.reg) return html`<p class="pp-note">Built from your leads. Press <b>Add details</b> to save its ${isProj ? "RERA number, price, possession date" : "contact person, phone, website"} and more.</p>`;
     const rows = INFO.filter(([, k]) => e.reg[k]);
-    return html`<h4>Details</h4><dl class="pp-info">${rows.map(([l, k]) => html`<div><dt>${l}</dt><dd>${k === "phone" ? html`<a href="${telHref(e.reg[k])}">${e.reg[k]}</a>` : k === "email" ? html`<a href="mailto:${e.reg[k]}">${e.reg[k]}</a>` : k === "website" ? html`<a href="${/^https?:/i.test(e.reg[k]) ? e.reg[k] : "https://" + e.reg[k]}" target="_blank" rel="noopener">${e.reg[k]}</a>` : e.reg[k]}</dd></div>`)}</dl>`;
+    return html`<h4>Details</h4><dl class="pp-info">${rows.map(([l, k]) => html`<div><dt>${l}</dt><dd>${k === "is_mandate" ? "Yes" : k === "phone" ? html`<a href="${telHref(e.reg[k])}">${e.reg[k]}</a>` : k === "email" ? html`<a href="mailto:${e.reg[k]}">${e.reg[k]}</a>` : k === "website" ? html`<a href="${/^https?:/i.test(e.reg[k]) ? e.reg[k] : "https://" + e.reg[k]}" target="_blank" rel="noopener">${e.reg[k]}</a>` : e.reg[k]}</dd></div>`)}</dl>`;
   }
   // Add / edit a project or developer. Editing a name does not rename the leads that already use it.
   async function openForm(e) {
@@ -164,7 +164,8 @@ async function mountPropertyPage(kind) {
           ${selectField("Status", "status", ["Upcoming", "New Launch", "Under Construction", "Ready to Move"], r.status || "New Launch")}${locPicker(ms, { city: v("city"), locality: v("location") || (e && e.locs[0]) || "", cityName: "city", locName: "location", locLabel: "Location / area", fallback: html`${comboField("Location / area", "location", v("location") || (e && e.locs[0]) || "")}${comboField("City", "city", v("city"))}` })}
           ${configPicker({ type: r.property_type || "", value: v("configurations"), name: "configurations", typeLabel: "Type", label: "Configurations", search: true })}
           ${comboField("Price range", "price_range", v("price_range"), { placeholder: "₹ 70L – 1.2Cr" })}${comboField("Possession", "possession", v("possession"), { placeholder: "Dec 2027" })}${field("RERA no.", "rera_no", v("rera_no"), "text", "", "full")}
-          <div class="full pl-det"><h4 style="margin:6px 0 0">Demand letter details <small class="muted">(used on the payment demand letter)</small></h4><div class="form">
+          <div class="full pl-mand"><label class="switch"><input type="checkbox" name="is_mandate" value="1" ${r.is_mandate ? raw("checked") : raw("")} aria-label="Mandate project"><span></span></label> <b>Mandate project</b> <small class="muted">— bank details and the demand letter are available only for mandate projects</small></div>
+          <div class="full pl-det" ${r.is_mandate ? raw("") : raw("hidden")}><h4 style="margin:6px 0 0">Demand letter details <small class="muted">(used on the payment demand letter)</small></h4><div class="form">
             ${field("Site address", "site_address", v("site_address"), "text", "", "full")}${field("Signatory company (For …)", "signatory_company", v("signatory_company"), "text", "", "full")}
             ${field("Bank beneficiary name", "bank_beneficiary", v("bank_beneficiary"), "text", "", "full")}${field("Bank name", "bank_name", v("bank_name"))}${field("Bank branch / address", "bank_branch", v("bank_branch"))}${field("Account number", "bank_account", v("bank_account"))}${field("IFSC code", "bank_ifsc", v("bank_ifsc"))}
             <label class="full">Late-payment terms<textarea name="letter_terms" rows="2" placeholder="Otherwise interest @ 2 % + prevailing SBI MCLR Rate on due amount will be charged.">${v("letter_terms")}</textarea></label>
@@ -174,7 +175,7 @@ async function mountPropertyPage(kind) {
           <label class="full">Notes<textarea name="notes" rows="2">${v("notes")}</textarea></label></div>`;
     const body = { ...body0, __raw: body0.__raw.replace(/<select /g, "<select data-search ") };   // every list on these forms gets a search box, however short
     openModal((e && e.reg ? "Edit " : "Add ") + NOUN.toLowerCase(), body, async (f) => {
-      const row = { ...f }; delete row.id;
+      const row = { ...f }; delete row.id; if (isProj) row.is_mandate = f.is_mandate === "1";
       // leads link to a project / developer by name, so two registered ones may not share a name
       if (regs().some((x) => norm(x.name) === norm(f.name) && (!e || !e.reg || x.id !== e.reg.id))) throw new Error("A " + NOUN.toLowerCase() + " with this name already exists");
       await Data.saveProperty(isProj ? "projects" : "developers", e && e.reg ? e.reg.id : null, row);
@@ -188,6 +189,7 @@ async function mountPropertyPage(kind) {
     const modal = document.querySelector(".overlay.open .modal") || document;
     wireLocations(modal, ms, "city", "location"); if (isProj) { wireConfigs(modal); wireCombo(modal, "developer", () => devNames); wireCombo(modal, "price_range", () => priceNames); wireCombo(modal, "possession", () => possNames); }
     else wireCombo(modal, "contact_person", () => contactNames);
+    { const mc = modal.querySelector('[name="is_mandate"]'), pd = modal.querySelector(".pl-det"); if (mc && pd) mc.addEventListener("change", () => { pd.hidden = !mc.checked; }); }
     modal.querySelectorAll("[data-logo]").forEach((inp) => inp.addEventListener("change", () => {      // shrink to a small PNG so it stays light in the database
       const f = inp.files && inp.files[0]; if (!f) return; const img = new Image(), url = URL.createObjectURL(f), n = inp.dataset.logo;
       img.onload = () => { const sc = Math.min(1, 300 / Math.max(img.width, img.height)), c = document.createElement("canvas"); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); const d = c.toDataURL("image/png"); modal.querySelector('[name="' + n + '"]').value = d; const pv = modal.querySelector('[data-prev="' + n + '"]'); pv.src = d; pv.hidden = false; };
