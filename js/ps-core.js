@@ -15,7 +15,7 @@ const psDate = (s) => (s ? new Date(String(s).slice(0, 10) + "T00:00:00") : null
 // Closed = agreement done, every demand paid and the brokerage fully received; Payment = a Received status, or the agreement is done and demands/payments exist;
 // Agreement done / Agreement scheduled follow the status; Draft pending and Draft shared stay in Post Sale.
 function psStage(m) {
-  const st = m.agreement.status, done = psSigned(st), settled = m.demanded > 0 && m.paid >= m.demanded && m.received >= m.expected;
+  const st = m.agreement.status, done = psSigned(st), settled = m.demands.length > 0 && m.demands.every((d) => d.balance <= 0) && m.received >= m.expected;     // every single demand paid, not just the totals
   if (done && settled) return "Closed";
   if (["Stamp Duty Received", "Registration Amount Received", "GST Received"].includes(st) || (done && (m.demands.length || m.payments.length))) return "Payment";
   if (st === "Agreement done") return "Agreement done";
@@ -54,7 +54,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     m.nextDemand = open || null;
     m.nextDue = signedFirst(m, open);
     m.dates = [...m.demands.filter((d) => d.balance > 0 && d.due).map((d) => d.due), ...(!psSigned(m.agreement.status) && m.agreement.due ? [m.agreement.due] : []), ...(m.agreement.nextDue ? [m.agreement.nextDue] : [])];     // every date the booking is waiting on (the Pipeline's due filter looks at all of them, like the follow-ups widget)
-    const settled = psSigned(m.agreement.status) && m.demanded > 0 && m.paid >= m.demanded && m.received >= m.expected;     // fully paid and brokerage in: a stale follow-up date is not overdue
+    const settled = psSigned(m.agreement.status) && m.demands.length > 0 && m.demands.every((d) => d.balance <= 0) && m.received >= m.expected;     // fully paid and brokerage in: a stale follow-up date is not overdue
     m.overdue = !settled && !!m.nextDue && m.nextDue < today;
     m.chip = psChip(m);
     return m;
