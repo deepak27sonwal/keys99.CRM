@@ -41,7 +41,7 @@
       ${lines}${!psSigned(m.agreement.status) && m.agreement.due ? html`<div class="ps-ln"><i data-lucide="file-clock"></i>Agreement due: ${shortD(m.agreement.due)}</div>` : raw("")}${m.lastPay ? html`<div class="ps-ln"><i data-lucide="receipt"></i>Last paid: ${psLastPaid(m)}</div>` : raw("")}<div class="ps-chip st-${sc(m.stage)}">${m.chip}</div>${due}${m.pending ? raw("") : html`<button type="button" class="ps-hist-btn" data-pshist="${m.id}"><i data-lucide="history"></i>History</button>`}</div>`;
   }
   function board(L) {
-    return html`<div class="kb ps-kb" role="list">${PS_STAGES.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((m) => (!cq || [m.name, m.mobile, m.project, m.bk, m.flat, m.agent, m.developer].join(" ").toLowerCase().includes(cq))).sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
+    return html`<div class="kb ps-kb" role="list">${PS_STAGES.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((m) => m.stage === st && (!cq || [m.name, m.mobile, m.project, m.bk, m.flat, m.agent, m.developer].join(" ").toLowerCase().includes(cq))).sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
       return html`<section class="kb-col" data-col="${st}" role="listitem" aria-label="${st}, ${items.length} bookings" style="--stage:${PS_STAGE_COLOR[st]}"><header class="kb-h"><b>${st}</b><span>${items.length}</span></header><label class="kb-q"><i data-lucide="search"></i><input type="search" data-cq="${st}" placeholder="Search ${st}…" value="${state.cq[st] || ""}" aria-label="Search in ${st}"></label>
         <div class="kb-body">${items.length ? items.slice(0, shown).map((m) => card(m, st)) : html`<div class="kb-empty">No bookings here</div>`}${more > 0 ? html`<button class="kb-more" data-more="${st}">Show ${Math.min(STEP, more)} more (${more} left)</button>` : raw("")}</div></section>`; })}</div>`;
   }
@@ -57,7 +57,7 @@
     const keep = document.activeElement && document.activeElement.id === "psq" ? document.activeElement.selectionStart : null;
     render(page, html`
       ${Scope.isMgr() ? Scope.bar() : raw("")}
-      <div class="page-head ps-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="layers"></i></span><div><h1>Post Sales Pipeline</h1><p class="sub">Leads moved to Post Sale, tracked through agreement, payment and brokerage closure.</p></div></div>
+      <div class="page-head ps-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="layers"></i></span><div><h1>Post Sales Pipeline</h1><p class="sub">Leads moved to Post Sale, from agreement to payment and closure.</p></div></div>
         <div class="btns"><button class="btn gold" id="psAdd"><i data-lucide="plus"></i>Add Booking (Post Sale)</button></div></div>
       <div class="kpis k7 ps-kpis">${kpi("Total Bookings", K.total, "", "users")}${kpi("Agreements Completed", K.signed, "(" + K.signedPct + "%)", "file-check")}${kpi("Agreement Pending", K.pending, "", "file-clock")}
         ${kpi("Demands Raised", K.demandCount, fmtMoney(K.demanded), "layers")}${kpi("Payments Received", K.payCount, fmtMoney(K.paid) + " (" + K.paidPct + "%)", "indian-rupee")}${kpi("Brokerage Expected", fmtMoney(K.expected), "", "handshake")}${kpi("Brokerage Received", fmtMoney(K.received), "(" + K.recPct + "%)", "wallet")}</div>

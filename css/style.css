@@ -2174,3 +2174,8 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 .ps-hist-btn{display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
 .ps-hist-btn:hover{border-color:var(--brand-600);color:var(--bt-700,var(--brand-600))}.ps-hist-btn svg{width:14px;height:14px}
 .psp-hb{display:flex;align-items:center;gap:8px}
+
+/* Post Sales stage chips */
+.ps-chip.st-post-sale{background:color-mix(in srgb,#3b82f6 16%,transparent);color:#1d4ed8}.ps-chip.st-agreement-scheduled{background:color-mix(in srgb,#e8a91f 20%,transparent);color:#92400e}
+.ps-chip.st-agreement-done{background:color-mix(in srgb,#7c3aed 15%,transparent);color:#6d28d9}.ps-chip.st-payment{background:color-mix(in srgb,#16a34a 16%,transparent);color:#15803d}.ps-chip.st-closed{background:color-mix(in srgb,#0f7a6b 16%,transparent);color:#0f7a6b}
+:root[data-theme="dark"] .ps-chip.st-post-sale{color:#93c5fd}:root[data-theme="dark"] .ps-chip.st-agreement-scheduled{color:#fcd34d}:root[data-theme="dark"] .ps-chip.st-agreement-done{color:#c4b5fd}:root[data-theme="dark"] .ps-chip.st-payment{color:#86efac}:root[data-theme="dark"] .ps-chip.st-closed{color:#5eead4}
