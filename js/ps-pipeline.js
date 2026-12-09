@@ -180,39 +180,67 @@
     const hit = (ph && byDate.find((l) => ok(l) && psPhone10(l.mobile) === ph)) || (nm && byDate.find((l) => ok(l) && String(l.name || "").trim().toLowerCase() === nm));
     return hit ? { email: String(hit.email).trim(), from: hit.id } : { email: "", from: "" };
   }
-  // Formal demand letter (A4 PDF). jsPDF is loaded on first use; its built-in font has no rupee sign, so amounts read "Rs.".
+  // Demand letter (A4 PDF) in the developer's format. jsPDF is loaded on first use; its built-in font has no rupee sign, so amounts read "Rs.".
   const loadJsPdf = () => window.jspdf ? Promise.resolve(window.jspdf) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; sc.onload = () => ok(window.jspdf); sc.onerror = () => no(new Error("Could not load the PDF library")); document.head.appendChild(sc); });
   async function demandLetter(m, d, x) {
-    const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), W = 595, L = 56, R = W - 56, rs = (n) => "Rs. " + Math.round(Number(n) || 0).toLocaleString("en-IN");
-    let y = 64; const line = (t, o = {}) => { doc.setFont("helvetica", o.b ? "bold" : "normal"); doc.setFontSize(o.size || 11); const rows = doc.splitTextToSize(String(t), R - L); doc.text(rows, o.right ? R : L, y, o.right ? { align: "right" } : undefined); y += rows.length * (o.size || 11) * 1.4 + (o.gap == null ? 4 : o.gap); };
-    line("Keys99", { b: true, size: 22, gap: 2 }); line("Channel Partner CRM", { size: 9, gap: 6 }); doc.setDrawColor(180); doc.line(L, y, R, y); y += 22;
-    line("Date: " + new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }), { gap: 12 });
-    line("To,", { gap: 0 }); line(m.name, { b: true, gap: 0 }); if (m.mobile) line("Mobile: " + m.mobile, { gap: 12 });
-    line("Subject: Payment demand - " + d.title + (m.project && m.project !== "—" ? " - " + m.project : ""), { b: true, gap: 12 });
-    line("Dear " + x.first + ",", { gap: 8 });
-    line("We write with reference to your booking " + m.bk + (m.project && m.project !== "—" ? " at " + m.project : "") + ". A payment demand has been raised as per the details below.", { gap: 12 });
-    const rowsT = (title, rows) => { line(title, { b: true, gap: 2 }); rows.forEach(([a, b2]) => { doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text(a, L + 8, y); doc.setFont("helvetica", "normal"); doc.text(String(b2), L + 170, y); y += 18; doc.setDrawColor(225); doc.line(L, y - 12, R, y - 12); }); y += 10; };
-    rowsT("Booking details", [["Booking no", m.bk], ["Project", m.project && m.project !== "—" ? m.project : "-"], ...(x.cfg ? [["Configuration", x.cfg]] : []), ...(x.wing ? [["Wing", x.wing]] : []), ...(x.flatNo ? [["Flat no", x.flatNo]] : [])]);
-    rowsT("Demand details", [["Demand", d.title], ["Amount", rs(d.amount)], ...(d.paid ? [["Paid so far", rs(d.paid)], ["Balance due", rs(x.bal)]] : []), ["Due date", d.due ? x.shortD : "As discussed"]]);
-    line("Kindly arrange the payment on or before the due date and share the payment confirmation with us. Please feel free to contact us for any clarification.", { gap: 16 });
-    line("Thank you,", { gap: 0 }); if (m.project && m.project !== "—") line(m.project, { gap: 0 }); line(x.me, { b: true, gap: 0 }); if (x.ph) line("Contact: " + x.ph, { gap: 0 });
+    const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 48, R = 547, W = R - L, pr = x.pr || {}, devName = pr.signatory_company || m.developer || "";
+    const rs = (n) => (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
+    const proj = m.project && m.project !== "—" ? m.project : "", site = pr.site_address || "";
+    const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
+    let y = 40;
+    const logo = (src, left) => { if (!src) return; try { const ip = doc.getImageProperties(src), sc = Math.min(110 / ip.width, 64 / ip.height), w = ip.width * sc, h = ip.height * sc; doc.addImage(src, ip.fileType || "PNG", left ? L : R - w, y, w, h); } catch { /* a bad logo never blocks the letter */ } };
+    logo(pr.logo_left, true); logo(pr.logo_right, false);
+    font(true, 11); doc.text(proj || "Demand Letter", 297.5, y + 16, { align: "center" }); font(false, 10);
+    if (site) { const r = doc.splitTextToSize("Site Address : " + site, 270); doc.text(r, 297.5, y + 30, { align: "center" }); }
+    y += 86;
+    const para = (t, o = {}) => { font(o.b, o.size || 10); const r = doc.splitTextToSize(t, W); doc.text(r, o.center ? 297.5 : L, y, o.center ? { align: "center" } : undefined); y += r.length * (o.size || 10) * 1.35 + (o.gap == null ? 6 : o.gap); };
+    para("Demand Letter", { b: true, center: true, size: 11, gap: 16 });
+    font(false, 10); doc.text("Date: ", R - 85, y); font(true, 10); doc.text(dmy(new Date()), R - 55, y); y += 16;
+    para("To", { b: true, gap: 2 }); para(String(m.name || "").toUpperCase(), { b: true, gap: 2 }); if (m.lead.location) para(String(m.lead.location).toUpperCase(), { gap: 2 }); if (m.mobile) para("Mob No. " + m.mobile, { gap: 12 });
+    const saleDate = m.b && m.b.booking_date ? " sale dated " + dmy(m.b.booking_date) : "", wing = x.wing ? ` in the Building "${/wing/i.test(x.wing) ? x.wing : x.wing + " Wing"}"` : "";
+    para(`Subject: Pay Due for Flat No. "${m.flat || "-"}",${saleDate}${wing}${proj ? ` of our Project "${proj}"` : ""}${site ? " situated at " + site : ""}.`, { gap: 10 });
+    para("Dear Sir/Madam,", { b: true, gap: 4 });
+    const pct = Number(d.stage_pct) || 0;
+    para(`We are pleased to inform you that${x.stage ? ` the construction of the above mentioned flat has reached the following stage: "${x.stage}".` : " a payment demand has been raised against the above mentioned flat."}${pct ? ` The payment due from you against the present stage of construction as per work is ${pct.toFixed(2)} % completed.` : ""}`, { gap: 10 });
+    // amounts: the stage % applies to the agreement value; GST (5% / 1%) is charged on what is due; payments recorded are the agreement part
+    const agr = Number(m.value) || 0, gstPct = m.cost.gstPct, due = pct && agr ? Math.round(agr * pct) / 100 : Number(d.amount) || 0, gstDue = Math.round(due * gstPct) / 100, got = x.paidAll, gstGot = Math.round(got * gstPct) / 100;
+    const balance = Math.max(0, due - got), gstPend = Math.max(0, gstDue - gstGot), total = balance + gstPend;
+    const rows = [...(agr ? [["Total Agreement Value", agr]] : []), [pct ? `Total Due Payment (${pct.toFixed(2)} %)` : "Total Due Payment", due], [`GST due ${gstPct} %`, gstDue], ["Payment Received till date", got], ["Total GST received", gstGot], ["Payment Balance till date", balance], ["GST pending", gstPend], ["Total amount pending (Agreement value and GST)", total]];
+    const rh = 15, c1 = R - 150, c2 = R - 118;
+    doc.setLineWidth(0.6); doc.setDrawColor(0); doc.rect(L, y, W, rh * (rows.length + 1)); font(true, 10); doc.text("Description", (L + c1) / 2, y + 11, { align: "center" }); doc.text("Amount", (c2 + R) / 2 + 20, y + 11, { align: "center" });
+    doc.line(c1, y, c1, y + rh * (rows.length + 1)); doc.line(c2, y + rh, c2, y + rh * (rows.length + 1));
+    rows.forEach(([lab, val], i) => { const yy = y + rh * (i + 1); doc.line(L, yy, R, yy); font(true, 10); doc.text(lab, L + 4, yy + 11); font(false, 10); doc.text("Rs.", c1 + 4, yy + 11); doc.text(rs(val), R - 4, yy + 11, { align: "right" }); });
+    y += rh * (rows.length + 1) + 18;
+    const byDate = d.due ? "on or before " + x.shortD : "within 7 days", terms = String(pr.letter_terms || "").trim();
+    para(`You are requested to remit a sum of Rs.${rs(total)}/- (${inWords(total.toFixed(2))}) Against the above mentioned flat ${byDate}.${terms ? " " + terms : ""}`, { gap: 12 });
+    const bank = [["Name of Beneficiary", pr.bank_beneficiary], ["Name Of Bank", pr.bank_name], ["Beneficiary account", pr.bank_account], ["IFSC Code", pr.bank_ifsc], ["Address Of Bank", pr.bank_branch]].filter(([, v]) => v);
+    if (bank.length) {
+      const bh = 16, h = bh * (bank.length + 1); font(true, 10); doc.rect(L, y, W, h); doc.text("Bank Details for Installment / GST", 297.5, y + 11, { align: "center" }); doc.line(L + 110, y + bh, L + 110, y + h);
+      bank.forEach(([lab, val], i) => { const yy = y + bh * (i + 1); doc.line(L, yy, R, yy); font(true, 9); doc.text(lab, L + 4, yy + 11); font(false, 9); doc.text(doc.splitTextToSize(String(val), W - 120)[0], L + 116, yy + 11); });
+      y += h + 22;
+    }
+    if (pr.rera_no) para("RERA Registration No : " + pr.rera_no, { gap: 2 });
+    if (devName) { font(false, 10); doc.text("For ", L, y); font(true, 10); doc.text(devName, L + 20, y); y += 40; }
+    para("Authorized Signatory", { gap: 0 }); para("(This is a computer generated letter, signature not required.)", { size: 9, gap: 0 });
     doc.save(("Demand-Letter-" + m.bk + "-" + String(d.title).replace(/[^\w]+/g, "-")).replace(/-+$/, "") + ".pdf");
   }
   async function shareDemand(m, d) {
-    let team = []; try { team = await Data.getTeamCached(); } catch { /* the message just omits the number */ }
+    let team = [], pr = null; try { team = await Data.getTeamCached(); } catch { /* the message just omits the number */ } try { pr = (await Data.getProjects()).find((p) => k(p.name) === k(m.project)) || null; } catch { /* the letter then has no letterhead */ }
     const inr = (n) => "₹" + Math.round(Number(n) || 0).toLocaleString("en-IN"), first = String(m.name || "").trim().split(/\s+/)[0] || "there", mgr = String(m.agent || m.lead.agent || "").trim(), mem = team.find((t) => mgr && k(t.name) === k(mgr)) || team.find((t) => m.lead.agentEmail && k(t.email) === k(m.lead.agentEmail)), me = mgr || (mem && mem.name) || (window.ME && window.ME.name) || "Keys99 team", ph = (mem && mem.phone) || "", bal = Math.max(0, (d.balance != null ? d.balance : d.amount - (d.paid || 0)));
     const b = m.b || {}, cfg = String(b.configuration || "").split(" · ").map((x) => x.trim()).filter(Boolean).join(" · "), wing = String(b.wing_no || "").trim(), flatNo = String(b.flat_no || "").trim();
     const subject = `Payment demand – ${d.title} – ${m.project || "your booking"}${m.flat ? " " + m.flat : ""}`;
     const text = `Dear ${first},\n\nThis is to inform you that a payment demand has been raised for your booking ${m.bk}${m.project && m.project !== "—" ? " at " + m.project : ""}.\n\nBooking details:${cfg ? "\nConfiguration: " + cfg : ""}${wing ? "\nWing: " + wing : ""}${flatNo ? "\nFlat no: " + flatNo : ""}\n\nDemand: ${d.title}\nAmount: ${inr(d.amount)}${d.paid ? "\nPaid so far: " + inr(d.paid) + "\nBalance due: " + inr(bal) : ""}\nDue date: ${d.due ? shortD(d.due) : "as discussed"}\n\nKindly arrange the payment on or before the due date and share the payment confirmation with us.\n\nThank you,${m.project && m.project !== "—" ? "\n" + m.project : ""}\n${me}${ph ? "\nContact: " + ph : ""}`;
-    const lx = { first, me, ph, bal, cfg, wing, flatNo, shortD: d.due ? shortD(d.due) : "" }, found = clientEmail(m), hasWa = waHref(m.mobile) !== "#";
+    const lx = { first, me, ph, bal, cfg, wing, flatNo, shortD: d.due ? shortD(d.due) : "", pr, stage: d.stage_name || "", paidAll: m.paid || 0 }, found = clientEmail(m), hasWa = waHref(m.mobile) !== "#";
     const dlg = showDialog("Share demand with " + m.name, html`<div class="form"><label class="full">Message<textarea id="shMsg" rows="11" maxlength="2000">${text}</textarea></label>
       <label class="full">To (email)<input id="shTo" type="email" value="${found.email}" placeholder="client@example.com"></label>
       <small class="full muted">${hasWa ? "WhatsApp: " + m.mobile : "No mobile number on this booking."} · ${found.from ? "Email taken from lead " + found.from + "." : found.email ? "Email from the lead." : "No email on file — type one to send by email."} The mail opens with a letter PDF downloaded — attach it from your downloads.</small></div>`,
       [["Close", null], ["Send email", async () => { const t = dlg.el.querySelector("#shMsg").value.trim(); const to = dlg.el.querySelector("#shTo").value.trim(); if (!t) throw new Error("Write a message first"); if (!/^\S+@\S+\.\S+$/.test(to)) throw new Error("Enter the client's email address"); let pdf = true; try { await demandLetter(m, d, lx); } catch (e) { pdf = false; toast("Could not create the PDF: " + (e.message || e)); } await logPS(m, "Demand shared", `${d.title} (${inr(d.amount)}) shared by email${pdf ? " with the letter PDF" : ""}`).catch(() => {}); location.href = `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(t + (pdf ? "\n\nPlease find the demand letter attached." : ""))}`; }], ["Download letter (PDF)", async () => { await demandLetter(m, d, lx); }], ["Send on WhatsApp", async (close) => { const t = dlg.el.querySelector("#shMsg").value.trim(); if (!t) throw new Error("Write a message first"); if (!hasWa) throw new Error("This booking has no mobile number"); await logPS(m, "Demand shared", `${d.title} (${inr(d.amount)}) shared on WhatsApp`).catch(() => {}); window.open(waHref(m.mobile) + "?text=" + encodeURIComponent(t), "_blank", "noopener"); close(); }, "gold"]], true);
   }
   function demandDialog(m, d) {
-    openModal(d ? "Edit demand" : "Add payment demand", html`<div class="form">${field("Demand *", "title", d ? d.title : "Demand " + (m.demands.length + 1), "text", "required", "full")}${moneyField("Amount (₹) *", "amount", d ? d.amount : "", { min: 1, required: true })}${field("Due date", "due_date", d && d.due ? ymd(d.due) : "", "date")}${field("Notes", "notes", d && d.notes || "", "text", "", "full")}</div>`,
-      async (f) => { const row = { title: f.title, amount: money(f.amount), due_date: f.due_date || null, notes: f.notes || null }; if (d) await Data.psUpdate("payment_demands", d.id, row); else await Data.psInsert("payment_demands", { booking_id: m.id, ...row }); toast("Demand saved"); await refresh(); if (!d) { const nm = M.find((x) => x.id === m.id), nd = nm && nm.demands.find((x) => x.title === row.title && Number(x.amount) === Number(row.amount) && (x.due ? ymd(x.due) : null) === row.due_date); if (nd) shareDemand(nm, nd); } });
+    openModal(d ? "Edit demand" : "Add payment demand", html`<div class="form">${field("Demand *", "title", d ? d.title : "Demand " + (m.demands.length + 1), "text", "required", "full")}${moneyField("Amount (₹) *", "amount", d ? d.amount : "", { min: 1, required: true })}${field("Due date", "due_date", d && d.due ? ymd(d.due) : "", "date")}${field("Construction stage (on the letter)", "stage_name", d && d.stage_name || "", "text", "", "full")}<label>Cumulative % of agreement value due<input name="stage_pct" type="number" min="0.01" max="100" step="0.01" value="${d && d.stage_pct != null ? d.stage_pct : ""}" placeholder="e.g. 30"></label><small class="muted">Enter the % to fill the amount from the agreement value, less earlier demands.</small>${field("Notes", "notes", d && d.notes || "", "text", "", "full")}</div>`,
+      async (f) => { const row = { title: f.title, amount: money(f.amount), due_date: f.due_date || null, stage_name: f.stage_name || null, stage_pct: f.stage_pct ? Number(f.stage_pct) : null, notes: f.notes || null }; if (d) await Data.psUpdate("payment_demands", d.id, row); else await Data.psInsert("payment_demands", { booking_id: m.id, ...row }); toast("Demand saved"); await refresh(); if (!d) { const nm = M.find((x) => x.id === m.id), nd = nm && nm.demands.find((x) => x.title === row.title && Number(x.amount) === Number(row.amount) && (x.due ? ymd(x.due) : null) === row.due_date); if (nd) shareDemand(nm, nd); } });
+    const mo = document.querySelector(".overlay.open .modal"), pc = mo && mo.querySelector('[name="stage_pct"]'), am = mo && mo.querySelector('[name="amount"]');
+    if (pc && am) pc.addEventListener("input", () => { const p = Number(pc.value); if (!(p > 0) || !m.value) return; const others = m.demands.filter((x) => !d || x.id !== d.id).reduce((t, x) => t + x.amount, 0), amt = Math.max(0, Math.round(m.value * p) / 100 - others); am.value = amt ? String(amt) : ""; am.dispatchEvent(new Event("input", { bubbles: true })); });
   }
   function paymentDialog(m, d) {
     openModal("Record payment", html`<div class="form">${moneyField("Amount (₹) *", "amount", d ? d.balance : "", { min: 1, required: true })}${field("Paid on *", "paid_on", dayKey(new Date()), "date", "required")}${selectField("Mode", "mode", MODES, "NEFT / RTGS")}${field("Reference / cheque no", "ref_no", "")}</div>`,
