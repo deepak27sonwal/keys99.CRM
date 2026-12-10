@@ -789,14 +789,15 @@ async function uploadVisitPhotos(id, items) {
 // Completes a visit after asking when it happened, which projects and the photos. Saves the status and times, the other projects, the photos (tagged with their project), one entry in the lead's Activity history.
 // A visit with no id yet (a lead moved to Visit Done with nothing scheduled) is created as a completed visit. Returns false when cancelled.
 async function completeVisitFlow(visit, lead, basePatch = {}) {
-  const merged = { ...visit, ...basePatch }, video = visit.kind === "video_call", isNew = !visit.id;     // a video call is not a project visit: only the time is asked
+  const merged = { ...visit, ...basePatch }, video = visit.kind === "video_call", isNew = !visit.id;
+  if (!merged.project && lead && lead.project) merged.project = lead.project;     // the lead's own project when the visit names none, so its photos are tagged     // a video call is not a project visit: only the time is asked
   const ans = await askVisitDone(merged, { projects: !video }); if (ans === null) return false;
   const { when, others, photos } = ans, by = await Data.userEmail(), t = new Date().toISOString();
   const patch = { ...basePatch, ...(await Data.visitStatusPatch({ ...merged, visited_at: when }, "Completed")), visited_at: when, ...(video ? {} : { other_projects: others }) };
   if (isNew) patch.visit_at = when;
   if (others.length) patch.timeline = [...patch.timeline, { t, text: "Also visited: " + others.join(", "), kind: "note", by }];
   let id = visit.id;
-  if (isNew) id = await Data.addSiteVisit({ enquiry_id: lead.dbId, kind: "site_visit", project: visit.project || lead.project || null, ...patch });
+  if (isNew) id = await Data.addSiteVisit({ enquiry_id: lead.dbId, kind: "site_visit", project: merged.project || null, ...patch });
   else await Data.updateSiteVisit(id, patch);
   const up = await uploadVisitPhotos(id, photos), tags = up.tags, bad = up.bad, n = up.n;
   if (n) { try { await Data.updateSiteVisit(id, { project_photos: { ...(visit.project_photos || {}), ...tags }, ...(await Data.logVisit({ timeline: patch.timeline }, `${n} photo${n > 1 ? "s" : ""} added`, "note")) }); } catch (e) { bad.push("Photos were uploaded but could not be tagged: " + e.message); } }
