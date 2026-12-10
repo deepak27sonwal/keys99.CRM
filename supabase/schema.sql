@@ -1802,3 +1802,6 @@ alter table public.projects add column if not exists is_mandate boolean not null
 update public.projects set is_mandate = true where coalesce(bank_account,'') <> '' or coalesce(bank_name,'') <> '' or coalesce(site_address,'') <> '';
 -- Token / booking amount paid at booking (optional, not more than the agreement value).
 alter table public.bookings add column if not exists booking_amount numeric(14,2) check (booking_amount is null or booking_amount >= 0);
+
+-- Which other projects the customer visited, asked when a site visit is marked completed (empty = only this project).
+alter table public.site_visits add column if not exists other_projects text[] not null default '{}';

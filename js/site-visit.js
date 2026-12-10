@@ -51,7 +51,7 @@
     const w = window_();
     return card("info", "calendar-days", "Site Visit Information", kv([["Project", html`<a class="brand-t" href="leads.html?q=${encodeURIComponent(v.project || "")}"><b>${v.project || "—"}</b></a>`], ["Developer", lead.developer],
       ["Visit Date", fmtLongDay(w.start)], ["Time", `${fmtTime(w.start)} – ${fmtTime(w.end)}`], ["Meeting Point", v.meeting_point ? html`<i data-lucide="map-pin" class="inl-ic"></i>${v.meeting_point}` : ""],
-      ["Assigned Agent", lead.agent ? html`<span class="row">${avatar(lead.agent, 30)}<b>${lead.agent}</b></span>` : ""], ["Visit Status", html`<span class="badge big b-${v.status}">${v.status === "Completed" ? raw('<i data-lucide="circle-check"></i>') : raw("")}${v.status}</span>`]]));
+      ["Assigned Agent", lead.agent ? html`<span class="row">${avatar(lead.agent, 30)}<b>${lead.agent}</b></span>` : ""], ["Other projects visited", (v.other_projects || []).length ? html`<span class="op-chips">${v.other_projects.map((n) => html`<span class="op-chip">${n}</span>`)}</span>` : v.status === "Completed" ? "Only this project" : ""], ["Visit Status", html`<span class="badge big b-${v.status}">${v.status === "Completed" ? raw('<i data-lucide="circle-check"></i>') : raw("")}${v.status}</span>`]]));
   }
   function projectCard() {
     return card("projc", "building-2", "Project: " + (v.project || "—"), html`<div class="vd-proj"><ul class="vd-facts">
@@ -124,7 +124,7 @@
   // ---------- actions ----------
   function bind() {
     const $ = (s) => page.querySelector(s), $$ = (s) => page.querySelectorAll(s);
-    $("#editV").onclick = () => openEditVisit({ raw: v }, refresh);
+    $("#editV").onclick = () => openEditVisit({ raw: v, lead }, refresh);
     const rs = $("#resched"); if (rs) rs.onclick = () => openEditVisit({ raw: v }, refresh, true);
     const cv = $("#cancelV"); if (cv) cv.onclick = guard(async () => { if (!confirm("Cancel this site visit?")) return; await save(await Data.visitStatusPatch(v, "Cancelled")); toast("Visit cancelled"); draw(); });
     $("#share").onclick = () => { const w = window_(), text = `Site visit ${vid()}: ${lead.name} – ${v.project || ""}, ${fmtLongDay(w.start)} ${fmtTime(w.start)}`;
@@ -134,7 +134,7 @@
       const t = new Date().toISOString(), s = adv.dataset.step;
       if (s === "confirm") await save(await Data.visitStatusPatch(v, "Confirmed"));
       else if (s === "visit") await save({ visited_at: t, confirmed_at: v.confirmed_at || t, ...(v.status === "Scheduled" ? { status: "Confirmed" } : {}) }, { text: "Customer visited the site", kind: "done" });
-      else { await save(await Data.visitStatusPatch(v, "Completed")); { const to = stageAfterVisit(v.kind, lead.status); if (to) await Data.updateLead(lead.dbId, { status: to }); } }
+      else { if (!(await completeVisitFlow(v, lead))) return; { const to = stageAfterVisit(v.kind, lead.status); if (to) await Data.updateLead(lead.dbId, { status: to }); } }
       await refresh();
     });
     $("#saveOutcome").onclick = guard(async () => { const c = page.querySelector("input[name=outcome]:checked"); await applyVisitOutcome(v, lead, c ? c.value : "", state.drafts.remarks !== undefined ? state.drafts.remarks : v.remarks, refresh); });
