@@ -2183,3 +2183,9 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 /* mandate project switch */
 .pl-mand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pl-logo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0}.pl-logo img{max-height:40px;max-width:90px}
+
+/* completing a visit: other projects visited */
+.op-scope{border:0;padding:0;margin:0}.op-scope legend{font-weight:600;margin-bottom:8px}.modal .op-r{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;padding:6px 0;text-align:left}.modal .op-r input{width:auto;margin:0}.op-scope{text-align:left}
+.op-box .combo-in{display:flex;gap:8px;margin-top:6px}.op-box .combo-in input{flex:1}
+.op-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.op-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:var(--b-dbeafe);color:var(--t-1d4ed8);font-size:12.5px;font-weight:600}
+.op-chip button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0 2px}

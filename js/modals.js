@@ -682,10 +682,52 @@ async function openEditVisit(vm, done, onlyTimes) {
     async (f) => {
       const patch = visitTimes(f);
       if (v.site_end_at && patch.end_at) patch.site_end_at = null;           // plan times are re-derived from the new window
-      if (!onlyTimes) { patch.project = f.project || null; patch.meeting_point = f.meeting_point || null; if (f.status !== v.status) Object.assign(patch, await Data.visitStatusPatch(v, f.status)); }
+      if (!onlyTimes) { patch.project = f.project || null; patch.meeting_point = f.meeting_point || null; if (f.status !== v.status && f.status === "Completed") { if (!(await completeVisitFlow(v, vm.lead, patch))) return; toast("Visit updated"); done && done(); return; } if (f.status !== v.status) Object.assign(patch, await Data.visitStatusPatch(v, f.status)); }
       await Data.updateSiteVisit(v.id, patch); toast(onlyTimes ? "Visit rescheduled" : "Visit updated"); done && done();
     });
   if (!onlyTimes && !names.length) { const mod = document.querySelector(".overlay.open .modal"); if (mod) wireCombo(mod, "project", () => []); }
+}
+
+// ---------- completing a visit: "only this project, or other projects too?" ----------
+// Opens the question and resolves to the list of other projects (empty = only this one), or null when the user cancels.
+function askOtherProjects(visit) {
+  return new Promise(async (resolve) => {
+    const names = await projectNames(), had = Array.isArray(visit.other_projects) ? visit.other_projects : [];
+    let done = false; const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    openModal("Mark visit completed", html`<div class="form">
+      <fieldset class="full op-scope"><legend>Did the customer visit only ${visit.project || "this project"}, or other projects too?</legend>
+        <label class="op-r"><input type="radio" name="scope" value="only" ${had.length ? raw("") : raw("checked")}> Only this project</label>
+        <label class="op-r"><input type="radio" name="scope" value="others" ${had.length ? raw("checked") : raw("")}> Other projects too</label></fieldset>
+      <div class="full op-box" id="opBox" ${had.length ? raw("") : raw("hidden")}>
+        <label>Other projects visited<span class="combo-in"><input id="opIn" type="text" autocomplete="off" placeholder="Search or type a project name" maxlength="120"><button type="button" class="btn sm" id="opAdd">Add</button></span></label>
+        <div class="op-chips" id="opChips" aria-live="polite"></div><input type="hidden" name="others" id="opVal" value=""></div></div>`,
+      async (f) => {
+        const list = f.scope === "others" ? JSON.parse(f.others || "[]") : [];
+        if (f.scope === "others" && !list.length) throw new Error("Add at least one other project, or choose 'Only this project'.");
+        finish(list);
+      }, "Mark completed");
+    const ov = [...document.querySelectorAll(".overlay.open")].pop(), mod = ov.querySelector(".modal"), box = mod.querySelector("#opBox"), inp = mod.querySelector("#opIn"), chips = mod.querySelector("#opChips"), val = mod.querySelector("#opVal");
+    let list = [...had], sg = null; const kk = (x) => x.trim().toLowerCase();
+    const draw = () => { val.value = JSON.stringify(list); chips.innerHTML = list.map((n, i) => `<span class="op-chip">${esc(n)}<button type="button" data-i="${i}" aria-label="Remove ${esc(n)}">×</button></span>`).join(""); };
+    const add = () => { const n = inp.value.trim().replace(/\s+/g, " "); if (!n) return; if (kk(n) === kk(visit.project || "")) { inp.value = ""; if (sg) sg.hide(); return; } if (!list.some((x) => kk(x) === kk(n))) list.push(n); inp.value = ""; if (sg) sg.hide(); draw(); };
+    mod.querySelector("#opAdd").onclick = add;
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
+    chips.onclick = (e) => { const b = e.target.closest("button[data-i]"); if (b) { list.splice(Number(b.dataset.i), 1); draw(); } };
+    mod.querySelectorAll("input[name=scope]").forEach((r) => (r.onchange = () => { box.hidden = r.value !== "others" || !r.checked; if (!box.hidden) inp.focus(); }));
+    sg = attachSuggest(inp, () => names.filter((n) => kk(n) !== kk(visit.project || "")), (n) => { inp.value = n; add(); }, { all: true, max: 60 });
+    draw();
+    const mo = new MutationObserver(() => { if (!document.body.contains(ov)) { mo.disconnect(); finish(null); } }); mo.observe(document.body, { childList: true });
+  });
+}
+// Completes a visit after asking the question: saves the status, any outcome patch, the other projects (on the visit and as one entry in the lead's Activity history). Returns false when cancelled.
+async function completeVisitFlow(visit, lead, basePatch = {}) {
+  const others = await askOtherProjects(visit); if (others === null) return false;
+  const merged = { ...visit, ...basePatch }, patch = { ...basePatch, ...(await Data.visitStatusPatch(merged, "Completed")), other_projects: others };
+  const by = await Data.userEmail(), t = new Date().toISOString();
+  if (others.length) patch.timeline = [...patch.timeline, { t, text: "Also visited: " + others.join(", "), kind: "note", by }];
+  await Data.updateSiteVisit(visit.id, patch);
+  if (others.length && lead && lead.dbId) await Data.appendActivity(lead.dbId, { type: "visit", title: "Other projects visited", description: (visit.project ? visit.project + " visit completed. " : "") + "Also visited: " + others.join(", "), at: t, by });
+  return true;
 }
 
 // Save the after-visit outcome, complete the visit (unless "No Response") and move the lead accordingly.
@@ -693,8 +735,8 @@ async function applyVisitOutcome(visit, lead, outcome, remarks, done) {
   if (!outcome) throw new Error("Choose an outcome first.");
   const EARLY = ["New Leads", "Contacted", "Interested", "Visit Scheduled"];
   const patch = { outcome, remarks: (remarks || "").trim() || null, ...(await Data.logVisit(visit, "Outcome saved: " + outcome, "note")) };
-  if (outcome !== "No Response") Object.assign(patch, await Data.visitStatusPatch({ ...visit, timeline: patch.timeline }, "Completed"));
-  await Data.updateSiteVisit(visit.id, patch);
+  if (outcome !== "No Response" && visit.status !== "Completed") { if (!(await completeVisitFlow(visit, lead, patch))) return; }     // first completion: ask about other projects
+  else { if (outcome !== "No Response") Object.assign(patch, await Data.visitStatusPatch({ ...visit, timeline: patch.timeline }, "Completed")); await Data.updateSiteVisit(visit.id, patch); }
   if (isStageLocked(lead)) { /* a booked lead keeps its stage; the outcome is saved on the visit */ }
   else if (outcome === "Interested") await Data.updateLead(lead.dbId, { status: "On Negotiations" });
   else if (outcome === "Not Interested") await Data.updateLead(lead.dbId, { status: "Spam", lostReason: "Not interested" });
