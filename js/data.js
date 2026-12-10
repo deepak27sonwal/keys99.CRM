@@ -225,12 +225,43 @@ const Data = {
     if (error) throw error;
     return (data || []).filter((f) => f.name && f.id !== null).map((f) => ({ path: `visits/${id}/${f.name}`, name: f.name.replace(/^\d+-/, ""), size: (f.metadata && f.metadata.size) || 0, type: (f.metadata && f.metadata.mimetype) || "", at: f.created_at }));
   },
-  async uploadVisitFile(id, file) {
+  // Shrinks a picture to a WebP of about 200 KB (a phone photo is several MB): lowers the quality first, then the size, until it fits.
+  async compressPhoto(file, maxBytes = 200 * 1024) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error(`"${file.name}" is not a JPG, PNG or WebP picture.`);
+    let bmp; try { bmp = await createImageBitmap(file); } catch { throw new Error(`"${file.name}" could not be read as a picture.`); }
+    let scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height)), q = 0.82, blob = null;
+    for (let i = 0; i < 14; i++) {
+      const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bmp.width * scale)); c.height = Math.max(1, Math.round(bmp.height * scale));
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      blob = await new Promise((r) => c.toBlob(r, "image/webp", q));
+      if (!blob) break;
+      if (blob.size <= maxBytes) break;
+      if (q > 0.5) q -= 0.12; else scale *= 0.8;
+    }
+    if (bmp.close) bmp.close();
+    if (!blob) throw new Error(`"${file.name}" could not be compressed.`);
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + (blob.type === "image/webp" ? ".webp" : ".png"), { type: blob.type });
+  },
+  // onProgress(loadedBytes, totalBytes) reports the upload as it goes (a plain request, because the Supabase client cannot report progress).
+  async uploadVisitFile(id, file, onProgress) {
     if (!this.FILE_TYPES.includes(file.type)) throw new Error(`"${file.name}" is not allowed. Use PDF, JPG, PNG or WebP.`);
     if (file.size > this.FILE_MAX) throw new Error(`"${file.name}" is larger than 10 MB.`);
     const safe = file.name.replace(/[^\w.\- ]+/g, "_").slice(-80), path = `visits/${id}/${Date.now()}-${safe}`;
-    const { error } = await this.client.storage.from("visit-files").upload(path, file, { contentType: file.type, upsert: false });
-    if (error) throw error;
+    if (!onProgress) {
+      const { error } = await this.client.storage.from("visit-files").upload(path, file, { contentType: file.type, upsert: false });
+      if (error) throw error;
+      return path;
+    }
+    const s = await this.session(); if (!s) throw new Error("You are signed out. Sign in again.");
+    await new Promise((res, rej) => {
+      const x = new XMLHttpRequest();
+      x.open("POST", `${CFG.SUPABASE_URL}/storage/v1/object/visit-files/${path.split("/").map(encodeURIComponent).join("/")}`);
+      x.setRequestHeader("authorization", "Bearer " + s.access_token); x.setRequestHeader("apikey", CFG.SUPABASE_ANON_KEY); x.setRequestHeader("content-type", file.type); x.setRequestHeader("x-upsert", "false");
+      x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded, e.total); };
+      x.onload = () => { if (x.status >= 200 && x.status < 300) { onProgress(file.size, file.size); res(); } else { let m = ""; try { m = JSON.parse(x.responseText).message; } catch { /* not JSON */ } rej(new Error(`"${file.name}" could not be uploaded${m ? ": " + m : "."}`)); } };
+      x.onerror = () => rej(new Error(`"${file.name}" could not be uploaded: network error.`));
+      x.send(file);
+    });
     return path;
   },
   async removeVisitFile(path) { const { error } = await this.client.storage.from("visit-files").remove([path]); if (error) throw error; },

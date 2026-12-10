@@ -154,8 +154,8 @@
     });
     const fi = $("#fileIn");
     fi.onchange = guard(async () => {
-      const list = [...fi.files]; if (!list.length) return; let n = 0, bad = [];
-      for (const f of list) { try { await Data.uploadVisitFile(id, f); n++; } catch (e) { bad.push(e.message); } }
+      const list = [...fi.files]; if (!list.length) return;
+      const { n, bad } = await uploadVisitPhotos(id, list.map((f) => ({ file: f, project: "" })));     // pictures are shrunk to about 200 KB WebP; a progress bar shows the upload
       if (n) await save({}, { text: `${n} file${n > 1 ? "s" : ""} uploaded`, kind: "note" });
       fi.value = ""; await refresh(); if (n) toast(n + " file" + (n > 1 ? "s" : "") + " uploaded"); if (bad.length) alert(bad.join("\n"));
     });

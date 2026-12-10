@@ -712,7 +712,7 @@ function askVisitDone(visit, { projects = true } = {}) {
       <div class="full op-box" id="opBox" ${had.length ? raw("") : raw("hidden")}>
         <label>Other projects visited<span class="combo-in"><input id="opIn" type="text" autocomplete="off" placeholder="Search or type a project name" maxlength="120"><button type="button" class="btn sm" id="opAdd">Add</button></span></label>
         <div class="op-chips" id="opChips" aria-live="polite"></div><input type="hidden" name="others" id="opVal" value=""></div>
-      <div class="full op-ph" id="opPh"><b>Photos <span class="muted">(optional, JPG / PNG / WebP up to 10 MB)</span></b><div id="opPhRows"></div><div class="op-err" id="opPhErr" role="alert" hidden></div>
+      <div class="full op-ph" id="opPh"><b>Photos <span class="muted">(optional, JPG / PNG / WebP; each is shrunk to about 200 KB)</span></b><div id="opPhRows"></div><div class="op-err" id="opPhErr" role="alert" hidden></div>
         <input type="file" id="opFile" accept="image/jpeg,image/png,image/webp" multiple hidden></div>` : raw("")}</div>`,
       async (f) => {
         const when = new Date(`${f.done_date}T${f.done_time}`); if (isNaN(when)) throw new Error("Enter the visit date and time.");
@@ -749,12 +749,42 @@ function askVisitDone(visit, { projects = true } = {}) {
     };
     fin.onchange = () => {
       const bad = [], arr = files.get(target) || [];
-      [...fin.files].forEach((fl) => { if (!PHOTO_TYPES.includes(fl.type)) bad.push(`"${fl.name}" is not a JPG, PNG or WebP picture.`); else if (fl.size > Data.FILE_MAX) bad.push(`"${fl.name}" is larger than 10 MB.`); else arr.push(fl); });
+      [...fin.files].forEach((fl) => { if (!PHOTO_TYPES.includes(fl.type)) bad.push(`"${fl.name}" is not a JPG, PNG or WebP picture.`); else if (fl.size > 25 * 1048576) bad.push(`"${fl.name}" is larger than 25 MB.`); else arr.push(fl); });
       files.set(target, arr); fin.value = ""; perr.textContent = bad.join(" "); perr.hidden = !bad.length; drawPh();
     };
     sg = attachSuggest(inp, () => names.filter((n) => kk(n) !== kk(mainName) && !list.some((x) => kk(x) === kk(n))), (n) => { inp.value = n; add(); }, { all: true, max: 60 });
     draw();
   });
+}
+// Shows a small progress box while photos are shrunk and uploaded: "612 KB of 1.1 MB · photo 2 of 5" with a bar.
+const fmtBytes = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+function progressBox(title) {
+  const ov = document.createElement("div"); ov.className = "overlay open";
+  ov.innerHTML = `<div class="modal up-box" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="up-txt" aria-live="polite"></p><div class="up-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><p class="muted up-sz"></p></div>`;
+  document.body.appendChild(ov);
+  const txt = ov.querySelector(".up-txt"), bar = ov.querySelector(".up-bar"), sz = ov.querySelector(".up-sz");
+  return { set(text, pct, size) { txt.textContent = text; const v = Math.max(0, Math.min(100, Math.round(pct))); bar.setAttribute("aria-valuenow", v); bar.firstChild.style.width = v + "%"; sz.textContent = size || ""; }, close() { ov.remove(); } };
+}
+// Shrinks every picture to about 200 KB WebP, then uploads all files one by one with a progress bar. items = [{ file, project }].
+// Returns { tags: { path: project }, n: uploaded, bad: [messages] }; a file that fails is reported and the rest continue.
+async function uploadVisitPhotos(id, items) {
+  const out = { tags: {}, n: 0, bad: [] }; if (!items.length) return out;
+  const box = progressBox("Saving photos"), ready = [];
+  try {
+    for (let i = 0; i < items.length; i++) {
+      box.set(`Shrinking photo ${i + 1} of ${items.length}…`, (i / items.length) * 100, "");
+      try { ready.push({ file: /^image\//.test(items[i].file.type) ? await Data.compressPhoto(items[i].file) : items[i].file, project: items[i].project }); } catch (e) { out.bad.push(e.message); }
+    }
+    const total = ready.reduce((t, r) => t + r.file.size, 0); let done = 0;
+    for (let i = 0; i < ready.length; i++) {
+      const { file, project } = ready[i];
+      const show = (loaded) => box.set(`Uploading photo ${i + 1} of ${ready.length}`, total ? ((done + loaded) / total) * 100 : 100, `${fmtBytes(done + loaded)} of ${fmtBytes(total)}`);
+      show(0);
+      try { out.tags[await Data.uploadVisitFile(id, file, show)] = project; out.n++; } catch (e) { out.bad.push(e.message); }
+      done += file.size; show(0);
+    }
+  } finally { box.close(); }
+  return out;
 }
 // Completes a visit after asking when it happened, which projects and the photos. Saves the status and times, the other projects, the photos (tagged with their project), one entry in the lead's Activity history.
 // A visit with no id yet (a lead moved to Visit Done with nothing scheduled) is created as a completed visit. Returns false when cancelled.
@@ -768,8 +798,7 @@ async function completeVisitFlow(visit, lead, basePatch = {}) {
   let id = visit.id;
   if (isNew) id = await Data.addSiteVisit({ enquiry_id: lead.dbId, kind: "site_visit", project: visit.project || lead.project || null, ...patch });
   else await Data.updateSiteVisit(id, patch);
-  const tags = {}, bad = []; let n = 0;
-  for (const { project, file } of photos) { try { tags[await Data.uploadVisitFile(id, file)] = project; n++; } catch (e) { bad.push(e.message); } }
+  const up = await uploadVisitPhotos(id, photos), tags = up.tags, bad = up.bad, n = up.n;
   if (n) { try { await Data.updateSiteVisit(id, { project_photos: { ...(visit.project_photos || {}), ...tags }, ...(await Data.logVisit({ timeline: patch.timeline }, `${n} photo${n > 1 ? "s" : ""} added`, "note")) }); } catch (e) { bad.push("Photos were uploaded but could not be tagged: " + e.message); } }
   if (lead && lead.dbId && !video && (others.length || n || isNew)) {
     const proj = (merged.project || lead.project || "Site") + " visit done on " + fmtDate(when) + ". ";
