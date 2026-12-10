@@ -246,3 +246,9 @@ const Scope = {
   },
   wire(root) { const el = root.querySelector("#scopeSel"); if (el) el.onchange = () => { this.set(el.value); location.reload(); }; },
 };
+
+// "Lodha Panache 3, Godrej Elements 2" from a visit's photo tags (empty when none).
+function photoSummary(v) {
+  const c = {}; Object.values((v && v.project_photos) || {}).forEach((p) => { const k = p || v.project || "Photos"; c[k] = (c[k] || 0) + 1; });
+  return Object.entries(c).map(([k, n]) => `${k} ${n}`).join(", ");
+}

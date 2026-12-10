@@ -195,8 +195,9 @@ const Data = {
   },
   async addSiteVisit(v) {
     const s = await this.session();
-    const { error } = await this.client.from("site_visits").insert({ ...v, created_by: s ? s.user.email : null });
+    const { data, error } = await this.client.from("site_visits").insert({ ...v, created_by: s ? s.user.email : null }).select("id").single();
     if (error) throw error;
+    return data && data.id;
   },
   async userEmail() { const s = await this.session(); return s ? s.user.email : ""; },
   async getSiteVisit(id) {

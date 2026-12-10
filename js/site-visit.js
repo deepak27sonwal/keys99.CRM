@@ -78,11 +78,13 @@
   }
 
   function docsCard() {
-    const docs = files.filter((f) => !isImg(f)), photos = files.filter(isImg);
+    const docs = files.filter((f) => !isImg(f)), photos = files.filter(isImg), tags = v.project_photos || {}, groups = new Map();
+    photos.forEach((f) => { const k = tags[f.path] || ""; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); });
+    const tagged = [...groups.keys()].some(Boolean);     // photos added when the visit was marked done are grouped under their project
     const upload = html`<label class="btn sm" for="fileIn" style="cursor:pointer"><i data-lucide="upload"></i>Upload</label><input id="fileIn" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp" hidden>`;
     return card("docs", "folder", "Documents & Media", html`${state.filesError ? html`<div class="banner">Files are unavailable: ${state.filesError}</div>` : raw("")}
       ${docs.length ? html`<ul class="docs">${docs.map((f) => html`<li><i data-lucide="file-text" class="pdf"></i><a href="${urls[f.path] || "#"}" target="_blank" rel="noopener" class="grow">${f.name}</a><small>${fmtSize(f.size)}</small><a class="icon-btn" href="${urls[f.path] || "#"}" download="${f.name}" aria-label="Download ${f.name}"><i data-lucide="download"></i></a><button class="icon-btn" data-rm="${f.path}" aria-label="Delete ${f.name}"><i data-lucide="trash-2"></i></button></li>`)}</ul>` : raw("")}
-      ${photos.length ? html`<div class="ph-h"><i data-lucide="image"></i><b>Site Visit Photos (${photos.length})</b></div><div class="photos">${photos.slice(0, 4).map((f, i) => html`<a href="${urls[f.path] || "#"}" target="_blank" rel="noopener" class="ph" title="${f.name}"><img src="${urls[f.path] || ""}" alt="${f.name}" loading="lazy">${i === 3 && photos.length > 4 ? html`<span class="more-ph">+${photos.length - 4}</span>` : raw("")}</a>`)}</div>
+      ${tagged ? [...groups].map(([k, arr]) => html`<div class="ph-h"><i data-lucide="image"></i><b>${k || "Other photos"} (${arr.length})</b></div><div class="photos">${arr.map((f) => html`<a href="${urls[f.path] || "#"}" target="_blank" rel="noopener" class="ph" title="${f.name}"><img src="${urls[f.path] || ""}" alt="${(k || "Site visit") + " photo: " + f.name}" loading="lazy"></a>`)}</div>`) : photos.length ? html`<div class="ph-h"><i data-lucide="image"></i><b>Site Visit Photos (${photos.length})</b></div><div class="photos">${photos.slice(0, 4).map((f, i) => html`<a href="${urls[f.path] || "#"}" target="_blank" rel="noopener" class="ph" title="${f.name}"><img src="${urls[f.path] || ""}" alt="${f.name}" loading="lazy">${i === 3 && photos.length > 4 ? html`<span class="more-ph">+${photos.length - 4}</span>` : raw("")}</a>`)}</div>
         ${photos.length > 4 ? html`<button class="auth-link" id="allPhotos" style="margin-top:8px">View all photos</button>` : raw("")}` : raw("")}
       ${!files.length && !state.filesError ? html`<div class="empty-sm">No documents yet. Upload brochures, quotes or visit photos (PDF, JPG, PNG, WebP up to 10 MB).</div>` : raw("")}`, upload);
   }
