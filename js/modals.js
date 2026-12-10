@@ -697,7 +697,8 @@ const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 // projects=false (a video call) asks only for the date and time.
 function askVisitDone(visit, { projects = true } = {}) {
   return new Promise(async (resolve) => {
-    const names = projects ? await projectNames() : [], had = Array.isArray(visit.other_projects) ? visit.other_projects : [];
+    const names = projects ? await projectNames() : [], k0 = (x) => String(x || "").trim().toLowerCase();
+    const had = (Array.isArray(visit.other_projects) ? visit.other_projects : []).filter((n) => k0(n) !== k0(visit.project));     // the project being visited is never also an "other" one
     const now = new Date(), planned = visit.visit_at && new Date(visit.visit_at) <= now ? visit.visit_at : null;
     const dt = toLocalInput(visit.visited_at || planned || now.toISOString()), mainName = visit.project || "";
     let done = false; const urlOf = new Map(), finish = (v) => { if (!done) { done = true; urlOf.forEach((u) => URL.revokeObjectURL(u)); resolve(v); } };
