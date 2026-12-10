@@ -1805,3 +1805,6 @@ alter table public.bookings add column if not exists booking_amount numeric(14,2
 
 -- Which other projects the customer visited, asked when a site visit is marked completed (empty = only this project).
 alter table public.site_visits add column if not exists other_projects text[] not null default '{}';
+
+-- Photos taken on a visit, tagged with the project they belong to: { "visits/<id>/<file>": "<project name>" }.
+alter table public.site_visits add column if not exists project_photos jsonb not null default '{}'::jsonb;

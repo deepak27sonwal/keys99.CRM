@@ -478,6 +478,8 @@ async function openEditLead(lead, done) {
       const changed = !emp && k(f.agent) !== k(cur), who = team.find((m) => k(m.name) === k(f.agent));
       const toBooking = needsBookingDetails(lead.status, f.status);     // Booking Done asks for the deal details after the other changes are saved
       if (toBooking) f.status = lead.status;
+      const toVisit = needsVisitDetails(lead, f.status) ? f.status : null;     // Visit Scheduled / Visit Done ask for the visit details after the other changes are saved
+      if (toVisit) f.status = lead.status;
       const patch = { status: f.status, ...(f.status === lead.status ? {} : needsReason(f.status) ? { lostReason: f.reason } : needsReason(lead.status) ? { lostReason: "" } : {}), followUp: fromLocalInput(f.follow_up), ...(emp ? {} : { agent: f.agent }), priority: f.priority, budget: f.budget, location: "city" in f ? joinLocation(f) : f.location, propertyType: f.property_type, bhk: f.bhk };
       if (changed && team.length) patch.agentEmail = who ? who.email : null;     // a team member brings their own email; unassigning clears it
       await Data.updateLead(lead.dbId, patch);
@@ -486,6 +488,7 @@ async function openEditLead(lead, done) {
       if (note) { try { await Data.addNote(lead, note); } catch { noteFailed = true; } }
       toast(noteFailed ? "Saved, but the note could not be added — add it again from the lead" : note ? "Saved · note added" : "Saved"); done && done();
       if (toBooking) setTimeout(() => openBooking(lead, done), 0);
+      if (toVisit) setTimeout(() => openVisitStage(lead, toVisit, done), 0);
     });
   const mod = document.querySelector(".overlay.open .modal") || document;
   mod.querySelectorAll("[data-outcome]").forEach((b) => b.addEventListener("click", () => {
@@ -688,47 +691,149 @@ async function openEditVisit(vm, done, onlyTimes) {
   if (!onlyTimes && !names.length) { const mod = document.querySelector(".overlay.open .modal"); if (mod) wireCombo(mod, "project", () => []); }
 }
 
-// ---------- completing a visit: "only this project, or other projects too?" ----------
-// Opens the question and resolves to the list of other projects (empty = only this one), or null when the user cancels.
-function askOtherProjects(visit) {
+// ---------- completing a visit: when it happened, which projects, and photos of each ----------
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+// Opens the "Visit done" question and resolves to { when, others, photos: [{ project, file }] }, or null when the user cancels.
+// projects=false (a video call) asks only for the date and time.
+function askVisitDone(visit, { projects = true } = {}) {
   return new Promise(async (resolve) => {
-    const names = await projectNames(), had = Array.isArray(visit.other_projects) ? visit.other_projects : [];
-    let done = false; const finish = (v) => { if (!done) { done = true; resolve(v); } };
-    openModal("Mark visit completed", html`<div class="form">
-      <fieldset class="full op-scope"><legend>Did the customer visit only ${visit.project || "this project"}, or other projects too?</legend>
+    const names = projects ? await projectNames() : [], k0 = (x) => String(x || "").trim().toLowerCase();
+    const had = (Array.isArray(visit.other_projects) ? visit.other_projects : []).filter((n) => k0(n) !== k0(visit.project));     // the project being visited is never also an "other" one
+    const now = new Date(), planned = visit.visit_at && new Date(visit.visit_at) <= now ? visit.visit_at : null;
+    const dt = toLocalInput(visit.visited_at || planned || now.toISOString()), mainName = visit.project || "";
+    let done = false; const urlOf = new Map(), finish = (v) => { if (!done) { done = true; urlOf.forEach((u) => URL.revokeObjectURL(u)); resolve(v); } };
+    let list = [...had]; const files = new Map();      // project -> [File]; "" is the visit's own project
+    const kk = (x) => String(x || "").trim().toLowerCase();
+    openModal(projects ? "Visit done" : "Video call done", html`<div class="form">
+      ${field("Visit date *", "done_date", dt.slice(0, 10), "date", "required")}${field("Visit time *", "done_time", dt.slice(11, 16), "time", "required")}
+      ${projects ? html`<fieldset class="full op-scope"><legend>Did the customer visit only ${visit.project || "this project"}, or other projects too?</legend>
         <label class="op-r"><input type="radio" name="scope" value="only" ${had.length ? raw("") : raw("checked")}> Only this project</label>
         <label class="op-r"><input type="radio" name="scope" value="others" ${had.length ? raw("checked") : raw("")}> Other projects too</label></fieldset>
       <div class="full op-box" id="opBox" ${had.length ? raw("") : raw("hidden")}>
         <label>Other projects visited<span class="combo-in"><input id="opIn" type="text" autocomplete="off" placeholder="Search or type a project name" maxlength="120"><button type="button" class="btn sm" id="opAdd">Add</button></span></label>
-        <div class="op-chips" id="opChips" aria-live="polite"></div><input type="hidden" name="others" id="opVal" value=""></div></div>`,
+        <div class="op-chips" id="opChips" aria-live="polite"></div><input type="hidden" name="others" id="opVal" value=""></div>
+      <div class="full op-ph" id="opPh"><b>Photos <span class="muted">(optional, JPG / PNG / WebP; each is shrunk to about 200 KB)</span></b><div id="opPhRows"></div><div class="op-err" id="opPhErr" role="alert" hidden></div>
+        <input type="file" id="opFile" accept="image/jpeg,image/png,image/webp" multiple hidden></div>` : raw("")}</div>`,
       async (f) => {
-        const list = f.scope === "others" ? JSON.parse(f.others || "[]") : [];
-        if (f.scope === "others" && !list.length) throw new Error("Add at least one other project, or choose 'Only this project'.");
-        finish(list);
+        const when = new Date(`${f.done_date}T${f.done_time}`); if (isNaN(when)) throw new Error("Enter the visit date and time.");
+        if (+when > Date.now() + 5 * 60000) throw new Error("The visit date and time cannot be in the future.");
+        const others = projects && f.scope === "others" ? JSON.parse(f.others || "[]") : [];
+        if (projects && f.scope === "others" && !others.length) throw new Error("Add at least one other project, or choose 'Only this project'.");
+        const keep = new Set(["", ...others]), photos = [];
+        if (projects) files.forEach((arr, k) => { if (keep.has(k)) arr.forEach((file) => photos.push({ project: k || visit.project || "", file })); });
+        finish({ when: when.toISOString(), others, photos });
       }, "Mark completed");
-    const ov = [...document.querySelectorAll(".overlay.open")].pop(), mod = ov.querySelector(".modal"), box = mod.querySelector("#opBox"), inp = mod.querySelector("#opIn"), chips = mod.querySelector("#opChips"), val = mod.querySelector("#opVal");
-    let list = [...had], sg = null; const kk = (x) => x.trim().toLowerCase();
-    const draw = () => { val.value = JSON.stringify(list); chips.innerHTML = list.map((n, i) => `<span class="op-chip">${esc(n)}<button type="button" data-i="${i}" aria-label="Remove ${esc(n)}">×</button></span>`).join(""); };
-    const add = () => { const n = inp.value.trim().replace(/\s+/g, " "); if (!n) return; if (kk(n) === kk(visit.project || "")) { inp.value = ""; if (sg) sg.hide(); return; } if (!list.some((x) => kk(x) === kk(n))) list.push(n); inp.value = ""; if (sg) sg.hide(); draw(); };
+    const ov = [...document.querySelectorAll(".overlay.open")].pop();
+    const mo = new MutationObserver(() => { if (!document.body.contains(ov)) { mo.disconnect(); finish(null); } }); mo.observe(document.body, { childList: true });
+    if (!projects) return;
+    const mod = ov.querySelector(".modal"), box = mod.querySelector("#opBox"), inp = mod.querySelector("#opIn"), chips = mod.querySelector("#opChips"), val = mod.querySelector("#opVal"), rows = mod.querySelector("#opPhRows"), fin = mod.querySelector("#opFile"), perr = mod.querySelector("#opPhErr");
+    let sg = null, target = ""; const scopeOthers = () => (mod.querySelector("input[name=scope]:checked") || {}).value === "others";
+    const thumb = (file) => { if (!urlOf.has(file)) urlOf.set(file, URL.createObjectURL(file)); return urlOf.get(file); };
+    const drawPh = () => {
+      const keys = ["", ...(scopeOthers() ? list : [])];
+      rows.innerHTML = keys.map((k) => { const arr = files.get(k) || [];
+        return `<div class="op-prow"><div class="op-ph-h"><span>${esc(k ? k : (mainName || "This project"))}</span><button type="button" class="btn sm" data-add="${esc(k)}"><i data-lucide="image-plus"></i>Add photos</button></div>
+          <div class="op-thumbs">${arr.map((fl, i) => `<span class="op-th"><img src="${thumb(fl)}" alt="${esc(fl.name)}"><button type="button" data-rm="${esc(k)}" data-i="${i}" aria-label="Remove ${esc(fl.name)}">×</button></span>`).join("")}</div></div>`; }).join("");
+      if (window.lucide) lucide.createIcons();
+    };
+    const draw = () => { val.value = JSON.stringify(list); chips.innerHTML = list.map((n, i) => `<span class="op-chip">${esc(n)}<button type="button" data-i="${i}" aria-label="Remove ${esc(n)}">×</button></span>`).join(""); drawPh(); };
+    const add = () => { const n = inp.value.trim().replace(/\s+/g, " "); if (!n) return; if (kk(n) === kk(mainName)) { inp.value = ""; if (sg) sg.hide(); return; } if (!list.some((x) => kk(x) === kk(n))) list.push(n); inp.value = ""; if (sg) sg.hide(); draw(); };
     mod.querySelector("#opAdd").onclick = add;
     inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
-    chips.onclick = (e) => { const b = e.target.closest("button[data-i]"); if (b) { list.splice(Number(b.dataset.i), 1); draw(); } };
-    mod.querySelectorAll("input[name=scope]").forEach((r) => (r.onchange = () => { box.hidden = r.value !== "others" || !r.checked; if (!box.hidden) inp.focus(); }));
-    sg = attachSuggest(inp, () => names.filter((n) => kk(n) !== kk(visit.project || "")), (n) => { inp.value = n; add(); }, { all: true, max: 60 });
+    chips.onclick = (e) => { const b = e.target.closest("button[data-i]"); if (b) { const gone = list.splice(Number(b.dataset.i), 1)[0]; files.delete(gone); draw(); } };
+    mod.querySelectorAll("input[name=scope]").forEach((r) => (r.onchange = () => { box.hidden = !scopeOthers(); if (!box.hidden) inp.focus(); drawPh(); }));
+    rows.onclick = (e) => {
+      const ad = e.target.closest("button[data-add]"), rm = e.target.closest("button[data-rm]");
+      if (ad) { target = ad.dataset.add; fin.click(); }
+      if (rm) { const arr = files.get(rm.dataset.rm) || []; arr.splice(Number(rm.dataset.i), 1); drawPh(); }
+    };
+    fin.onchange = () => {
+      const bad = [], arr = files.get(target) || [];
+      [...fin.files].forEach((fl) => { if (!PHOTO_TYPES.includes(fl.type)) bad.push(`"${fl.name}" is not a JPG, PNG or WebP picture.`); else if (fl.size > 25 * 1048576) bad.push(`"${fl.name}" is larger than 25 MB.`); else arr.push(fl); });
+      files.set(target, arr); fin.value = ""; perr.textContent = bad.join(" "); perr.hidden = !bad.length; drawPh();
+    };
+    sg = attachSuggest(inp, () => names.filter((n) => kk(n) !== kk(mainName) && !list.some((x) => kk(x) === kk(n))), (n) => { inp.value = n; add(); }, { all: true, max: 60 });
     draw();
-    const mo = new MutationObserver(() => { if (!document.body.contains(ov)) { mo.disconnect(); finish(null); } }); mo.observe(document.body, { childList: true });
   });
 }
-// Completes a visit after asking the question: saves the status, any outcome patch, the other projects (on the visit and as one entry in the lead's Activity history). Returns false when cancelled.
+// Shows a small progress box while photos are shrunk and uploaded: "612 KB of 1.1 MB · photo 2 of 5" with a bar.
+const fmtBytes = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB");
+function progressBox(title) {
+  const ov = document.createElement("div"); ov.className = "overlay open";
+  ov.innerHTML = `<div class="modal up-box" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="up-txt" aria-live="polite"></p><div class="up-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><p class="muted up-sz"></p></div>`;
+  document.body.appendChild(ov);
+  const txt = ov.querySelector(".up-txt"), bar = ov.querySelector(".up-bar"), sz = ov.querySelector(".up-sz");
+  return { set(text, pct, size) { txt.textContent = text; const v = Math.max(0, Math.min(100, Math.round(pct))); bar.setAttribute("aria-valuenow", v); bar.firstChild.style.width = v + "%"; sz.textContent = size || ""; }, close() { ov.remove(); } };
+}
+// Shrinks every picture to about 200 KB WebP, then uploads all files one by one with a progress bar. items = [{ file, project }].
+// Returns { tags: { path: project }, n: uploaded, bad: [messages] }; a file that fails is reported and the rest continue.
+async function uploadVisitPhotos(id, items) {
+  const out = { tags: {}, n: 0, bad: [] }; if (!items.length) return out;
+  const box = progressBox("Saving photos"), ready = [];
+  try {
+    for (let i = 0; i < items.length; i++) {
+      box.set(`Shrinking photo ${i + 1} of ${items.length}…`, (i / items.length) * 100, "");
+      try { ready.push({ file: /^image\//.test(items[i].file.type) ? await Data.compressPhoto(items[i].file) : items[i].file, project: items[i].project }); } catch (e) { out.bad.push(e.message); }
+    }
+    const total = ready.reduce((t, r) => t + r.file.size, 0); let done = 0;
+    for (let i = 0; i < ready.length; i++) {
+      const { file, project } = ready[i];
+      const show = (loaded) => box.set(`Uploading photo ${i + 1} of ${ready.length}`, total ? ((done + loaded) / total) * 100 : 100, `${fmtBytes(done + loaded)} of ${fmtBytes(total)}`);
+      show(0);
+      try { out.tags[await Data.uploadVisitFile(id, file, show)] = project; out.n++; } catch (e) { out.bad.push(e.message); }
+      done += file.size; show(0);
+    }
+  } finally { box.close(); }
+  return out;
+}
+// Completes a visit after asking when it happened, which projects and the photos. Saves the status and times, the other projects, the photos (tagged with their project), one entry in the lead's Activity history.
+// A visit with no id yet (a lead moved to Visit Done with nothing scheduled) is created as a completed visit. Returns false when cancelled.
 async function completeVisitFlow(visit, lead, basePatch = {}) {
-  const merged = { ...visit, ...basePatch }, video = visit.kind === "video_call";     // a video call is not a project visit, so it is never asked
-  const others = video ? [] : await askOtherProjects(merged); if (others === null) return false;     // asked with the edited project, so it is not offered as an "other"
-  const patch = { ...basePatch, ...(await Data.visitStatusPatch(merged, "Completed")), ...(video ? {} : { other_projects: others }) };
-  const by = await Data.userEmail(), t = new Date().toISOString();
+  const merged = { ...visit, ...basePatch }, video = visit.kind === "video_call", isNew = !visit.id;
+  if (!merged.project && lead && lead.project) merged.project = lead.project;     // the lead's own project when the visit names none, so its photos are tagged     // a video call is not a project visit: only the time is asked
+  const ans = await askVisitDone(merged, { projects: !video }); if (ans === null) return false;
+  const { when, others, photos } = ans, by = await Data.userEmail(), t = new Date().toISOString();
+  const patch = { ...basePatch, ...(await Data.visitStatusPatch({ ...merged, visited_at: when }, "Completed")), visited_at: when, ...(video ? {} : { other_projects: others }) };
+  if (isNew) patch.visit_at = when;
   if (others.length) patch.timeline = [...patch.timeline, { t, text: "Also visited: " + others.join(", "), kind: "note", by }];
-  await Data.updateSiteVisit(visit.id, patch);
-  if (others.length && lead && lead.dbId) await Data.appendActivity(lead.dbId, { type: "visit", title: "Other projects visited", description: (merged.project ? merged.project + " visit completed. " : "") + "Also visited: " + others.join(", "), at: t, by });
+  let id = visit.id;
+  if (isNew) id = await Data.addSiteVisit({ enquiry_id: lead.dbId, kind: "site_visit", project: merged.project || null, ...patch });
+  else await Data.updateSiteVisit(id, patch);
+  const up = await uploadVisitPhotos(id, photos), tags = up.tags, bad = up.bad, n = up.n;
+  if (n) { try { await Data.updateSiteVisit(id, { project_photos: { ...(visit.project_photos || {}), ...tags }, ...(await Data.logVisit({ timeline: patch.timeline }, `${n} photo${n > 1 ? "s" : ""} added`, "note")) }); } catch (e) { bad.push("Photos were uploaded but could not be tagged: " + e.message); } }
+  if (lead && lead.dbId && !video && (others.length || n || isNew)) {
+    const proj = (merged.project || lead.project || "Site") + " visit done on " + fmtDate(when) + ". ";
+    await Data.appendActivity(lead.dbId, { type: "visit", title: "Visit done", description: proj + (others.length ? "Also visited: " + others.join(", ") + ". " : "") + (n ? n + " photo" + (n > 1 ? "s" : "") + " added." : ""), at: t, by }).catch(() => {});
+  }
+  if (bad.length) alert("Visit saved. Some photos were not added:\n" + bad.join("\n"));
   return true;
+}
+
+// ---------- moving a lead to Visit Scheduled / Visit Done asks for the visit details first ----------
+const needsVisitDetails = (lead, to) => (to === "Visit Scheduled" || to === "Visit Done") && lead.status !== to && !isStageLocked(lead);
+const openVisitFor = async (lead) => (await Data.getSiteVisits({ all: true })).filter((v) => v.enquiry_id === lead.dbId && v.kind !== "video_call" && ["Scheduled", "Confirmed"].includes(v.status)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0] || null;
+function openVisitStage(lead, to, done) { return to === "Visit Done" ? openVisitDone(lead, done) : openVisitScheduled(lead, done); }
+async function openVisitDone(lead, done) {
+  const open = await openVisitFor(lead);
+  if (!(await completeVisitFlow(open || { kind: "site_visit", project: lead.project || null, timeline: [] }, lead))) return;
+  await Data.updateLead(lead.dbId, { status: "Visit Done" }); toast("Visit marked done"); done && (await done());
+}
+async function openVisitScheduled(lead, done) {
+  const names = await projectNames(), open = await openVisitFor(lead), dt = open ? toLocalInput(open.visit_at) : "", pick = (ts) => (ts ? toLocalInput(ts).slice(11, 16) : "");
+  const proj = (open && open.project) || lead.project || "";
+  openModal("Schedule visit · " + lead.name, html`<div class="form">
+    ${names.length ? projectPick(names, proj) : comboField("Project", "project", proj, { cls: "full", placeholder: "Search a project" })}
+    ${field("Meeting point", "meeting_point", (open && open.meeting_point) || "", "text", 'placeholder="e.g. Project site, Undri, Pune"', "full")}
+    ${timeFields({ date: dt ? dt.slice(0, 10) : dayKey(new Date()), start: dt ? dt.slice(11, 16) : "10:00", end: open && open.end_at ? pick(open.end_at) : "11:30", pickup: open ? pick(open.pickup_at) : "" })}</div>`,
+    async (f) => {
+      const row = { project: f.project || lead.project || null, meeting_point: f.meeting_point || null, ...visitTimes(f) }, by = await Data.userEmail();
+      if (open) await Data.updateSiteVisit(open.id, { ...row, ...(await Data.logVisit(open, "Visit scheduled for " + fmtDate(row.visit_at))) });
+      else await Data.addSiteVisit({ enquiry_id: lead.dbId, kind: "site_visit", status: "Scheduled", ...row });
+      await Data.updateLead(lead.dbId, { status: "Visit Scheduled" });
+      await Data.appendActivity(lead.dbId, { type: "visit", title: "Visit scheduled", description: (row.project ? row.project + " · " : "") + fmtDate(row.visit_at), at: new Date().toISOString(), by }).catch(() => {});
+      toast("Visit scheduled"); done && (await done());
+    }, "Schedule visit");
+  const mod = [...document.querySelectorAll(".overlay.open")].pop().querySelector(".modal"); if (!names.length) wireCombo(mod, "project", () => []);
 }
 
 // Save the after-visit outcome, complete the visit (unless "No Response") and move the lead accordingly.
