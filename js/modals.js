@@ -721,12 +721,13 @@ function askOtherProjects(visit) {
 }
 // Completes a visit after asking the question: saves the status, any outcome patch, the other projects (on the visit and as one entry in the lead's Activity history). Returns false when cancelled.
 async function completeVisitFlow(visit, lead, basePatch = {}) {
-  const others = await askOtherProjects(visit); if (others === null) return false;
-  const merged = { ...visit, ...basePatch }, patch = { ...basePatch, ...(await Data.visitStatusPatch(merged, "Completed")), other_projects: others };
+  const merged = { ...visit, ...basePatch }, video = visit.kind === "video_call";     // a video call is not a project visit, so it is never asked
+  const others = video ? [] : await askOtherProjects(merged); if (others === null) return false;     // asked with the edited project, so it is not offered as an "other"
+  const patch = { ...basePatch, ...(await Data.visitStatusPatch(merged, "Completed")), ...(video ? {} : { other_projects: others }) };
   const by = await Data.userEmail(), t = new Date().toISOString();
   if (others.length) patch.timeline = [...patch.timeline, { t, text: "Also visited: " + others.join(", "), kind: "note", by }];
   await Data.updateSiteVisit(visit.id, patch);
-  if (others.length && lead && lead.dbId) await Data.appendActivity(lead.dbId, { type: "visit", title: "Other projects visited", description: (visit.project ? visit.project + " visit completed. " : "") + "Also visited: " + others.join(", "), at: t, by });
+  if (others.length && lead && lead.dbId) await Data.appendActivity(lead.dbId, { type: "visit", title: "Other projects visited", description: (merged.project ? merged.project + " visit completed. " : "") + "Also visited: " + others.join(", "), at: t, by });
   return true;
 }
 
