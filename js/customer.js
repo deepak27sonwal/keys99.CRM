@@ -6,13 +6,14 @@
   const kv = (rows) => html`<dl class="kv2">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v || "—"}</dd>`)}</dl>`;
   const title = (icon, text, extra) => html`<div class="ch"><i data-lucide="${icon}"></i><h3>${text}</h3>${extra ? html`<div style="margin-left:auto">${extra}</div>` : raw("")}</div>`;
   const state = { tab: "Overview", ph: { status: "idle", files: new Map(), urls: {}, err: "" } };     // ph: the photos of this customer's visits, loaded when the Site Visits tab opens
-  let lead, cust;
+  let lead, cust, partners = [];
+  const partnerLabel = (id) => { const p = partners.find((x) => x.id === id); return p ? p.name + (p.firm ? " · " + p.firm : "") : "Partner #" + id; };
 
   async function load() {
     try {
       lead = await Data.getLead(id);
       if (!lead) { page.innerHTML = '<div class="card empty">Customer not found. <a href="leads.html" class="brand-t">Back to leads</a></div>'; return false; }
-      cust = await Data.getCustomer(lead);
+      cust = await Data.getCustomer(lead); partners = await Data.partnersCached();
       return true;
     } catch (e) { page.innerHTML = '<div class="card empty">Could not load customer: ' + esc(e.message) + "</div>"; return false; }
   }
@@ -78,7 +79,7 @@
     const overview = html`<div class="cols">
       <div class="col">
         <section class="card p">${title("user", "Customer Details")}${kv([["Customer ID", lead.id], ["Name", lead.name], ["Mobile", lead.mobile], ["Email", lead.email], ["Location", lead.location],
-          ["Assigned Agent", lead.agent || html`<span class="un-chip"><i data-lucide="user-x"></i>Unassigned</span>`], ["Created On", fmtDay(lead.createdAt) + " · " + fmtTime(lead.createdAt)], ["Lead Source", sourceChip(lead)], ["Enquiries", cust.related.length]])}</section>
+          ["Assigned Agent", lead.agent || html`<span class="un-chip"><i data-lucide="user-x"></i>Unassigned</span>`], ["Created On", fmtDay(lead.createdAt) + " · " + fmtTime(lead.createdAt)], ["Lead Source", sourceChip(lead)], ...(lead.partnerId ? [["Channel Partner", partnerLabel(lead.partnerId)]] : []), ["Enquiries", cust.related.length]])}</section>
         ${(sourceRows(lead).length || (lead.src && lead.src.answers.length)) ? html`<section class="card p">${title("clipboard-list", "Enquiry Details")}${enquiryDetails(lead, "ed-flat")}</section>` : raw("")}
         <section class="card p">${title("building-2", "Interested Projects (" + projs.length + ")")}
           ${projs.length ? projs.map(([n, dev, st]) => html`<div class="proj"><div class="thumb">${buildingSvg()}</div><div class="t"><b>${n}</b>${dev ? "By " + dev : ""}</div><span class="chip c-${slug(st)}">${st}</span></div>`) : html`<div class="empty-sm">No project recorded.</div>`}</section>

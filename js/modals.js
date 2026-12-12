@@ -83,7 +83,7 @@ function fieldError(el, form) {
     return "";
   }
   if (!val) return el.dataset.req === "1" ? (el.tagName === "SELECT" ? "Choose " : "Enter ") + label.toLowerCase() : "";
-  if (["name", "contact_person", "closing_manager_name", "designation", "team", "developer", "project", "location", "city", "agent"].includes(name)) {
+  if (["name", "firm", "contact_person", "closing_manager_name", "designation", "team", "developer", "project", "location", "city", "agent"].includes(name)) {
     if (val.length < 2) return label + " needs at least 2 characters";
     if (!V.hasLetter(val)) return label + " must contain letters";
   }
@@ -93,6 +93,9 @@ function fieldError(el, form) {
   if (name === "website" && !V.url(val)) return "Enter a valid website, e.g. example.com";
   if ((name === "budget" || name === "price_range") && !/\d/.test(val)) return "Include an amount, e.g. ₹ 70L – 1.2Cr";
   if (name === "rera_no" && !/^[A-Za-z0-9][A-Za-z0-9/\-. ]{4,29}$/.test(val)) return "Enter a valid RERA number (5–30 letters, digits, - or /)";
+  if (name === "pan" && !/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(val)) return "Enter a valid PAN, e.g. ABCDE1234F";
+  if (name === "gst" && !/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][0-9A-Za-z][Zz][0-9A-Za-z]$/.test(val)) return "Enter a valid 15-character GSTIN, e.g. 27ABCDE1234F1Z5";
+  if (name === "commission_pct" && !(Number(val) >= 0 && Number(val) <= 100)) return "Commission share must be between 0 and 100";
   if (name === "text" && val.length < 3) return "Write at least 3 characters";
   let stepMsg = "";
   if (changed && el.type === "number" && el.step && el.step !== "any" && Number(el.step) > 0 && Number.isFinite(Number(val))) {   // only when edited: an older saved value that is off-step must not block other changes   // native validation is off, so honour the field's own step
@@ -328,9 +331,11 @@ function bindDeveloper(pj, dv, projects, { strict = false } = {}) {
   };
   ["input", "change"].forEach((ev) => pj.addEventListener(ev, sync)); sync();
 }
+// "Channel partner" pick for a lead: active partners (plus the one already on the lead, even if inactive); blank = none.
+const partnerPick = (partners, value, { cls = "full", hidden = false } = {}) => html`<label class="${cls}" data-partner ${hidden ? raw('style="display:none"') : raw("")}>Channel partner<select name="channel_partner_id" data-search data-placeholder="Search and choose a partner"><option value="">— None —</option>${partners.filter((p) => p.status !== "Inactive" || String(p.id) === String(value)).map((p) => html`<option value="${p.id}" ${String(p.id) === String(value) ? raw("selected") : raw("")}>${p.name}${p.firm ? " · " + p.firm : ""}${p.status === "Inactive" ? " (inactive)" : ""}</option>`)}</select>${partners.length ? raw("") : html`<small class="asg-note">No channel partners yet. An admin can add them in Settings.</small>`}</label>`;
 async function openAddLead(done, preset = {}) {
   const m = await Data.mastersCached().catch(() => ({ teams: [], departments: [], cities: [], localities: [], designations: [] }));
-  const props = await Data.getPropertyNames().catch(() => ({ projects: [], developers: [] }));
+  const props = await Data.getPropertyNames().catch(() => ({ projects: [], developers: [] })), partners = await Data.partnersCached();
   const isAdm = !!(window.ME && window.ME.role === "admin");     // only admins choose the owner; an employee's new lead is always theirs
   let team = [], pms = []; if (isAdm) { [team, pms] = await Promise.all([Data.getTeamCached().catch(() => []), Data.getProjectMembers().catch(() => [])]); }
   const req = (label, name, value, type, extra = "") => field(label + " *", name, value, type, "required " + extra), kk0 = (x) => String(x || "").trim().toLowerCase();
@@ -345,9 +350,11 @@ async function openAddLead(done, preset = {}) {
     ${locPicker(m, { cityLabel: "City *", locLabel: "Locality *", addLoc: true, fallback: field("Location *", "location", "", "text", "required") })}
     ${isAdm ? html`<label class="full" id="asgLab">Assign RM / agent *<select name="assign" data-placeholder="Choose a project first" disabled><option value="">Choose a project first</option></select><small class="asg-note" id="asgNote"></small></label>` : raw("")}
     <label>Source *<select name="source" data-placeholder="Select source…"><option value="">Select source…</option>${LEAD_SOURCES.map((o) => html`<option>${o}</option>`)}</select></label>
+    ${partnerPick(partners, "", { cls: "", hidden: true })}
     <label>Status<input value="New Leads" disabled readonly aria-readonly="true"><small class="asg-note">New leads always start here.</small></label></div>`,
     async (f) => {
       f.status = "New Leads";     // a lead added by hand always starts here; the form shows it read-only
+      if (f.source !== "Channel Partner") f.channel_partner_id = "";     // a partner is only kept for leads that came through one
       if ("city" in f) f.location = joinLocation(f);
       if (!f.bhk) throw new Error("Choose at least one configuration");
       if (!String(f.developer || "").trim()) throw new Error("This project has no developer on record. Type the developer.");
@@ -356,6 +363,8 @@ async function openAddLead(done, preset = {}) {
       await Data.addLead(f); toast("Lead added"); done && done();
     });
   const mod = document.querySelector(".overlay.open .modal") || document; wireConfigs(mod); wireLocations(mod, m); wireDuplicateCheck(mod); wireBudget(mod);
+  { const src = mod.querySelector('select[name="source"]'), pl = mod.querySelector("[data-partner]"), ps = pl && pl.querySelector("select");     // the partner pick appears only for the Channel Partner source (and is required when there are partners to pick)
+    if (src && ps) { const sync = () => { const on = src.value === "Channel Partner"; pl.style.display = on ? "" : "none"; ps.dataset.req = on && partners.some((p) => p.status !== "Inactive") ? "1" : ""; if (!on) { ps.value = ""; if (ps._dd) ps._dd.refresh(); } }; src.addEventListener("change", sync); sync(); } }
   // the project is picked from the registered list; its developer follows and cannot be edited
   const pj = mod.querySelector('[name="project"]'), dv = mod.querySelector('input[name="developer"]');
   if (pj && pj.tagName === "INPUT") wireCombo(mod, "project", () => props.projects.map((p) => p.name));
@@ -457,6 +466,7 @@ function lastNoteBox(lead) {
 async function openEditLead(lead, done) {
   // "Assigned agent" is a pick from the team (Agents & Teams) so the name always matches and the lead's email address follows the person.
   let team = []; try { team = await Data.getTeamCached(); } catch { team = []; }
+  const partners = await Data.partnersCached(), showPartner = lead.source === "Channel Partner" || !!lead.partnerId;     // shown for leads that came through a partner
   const emp = !!(window.ME && window.ME.role === "employee");     // employees work their own leads: no reassigning
   const m = await Data.mastersCached().catch(() => ({ teams: [], departments: [], cities: [], localities: [], designations: [] })), at = splitLocation(lead.location, m);
   const k = (n) => String(n || "").trim().toLowerCase(), cur = lead.agent || "", match = team.find((m) => k(m.name) === k(cur));
@@ -468,7 +478,7 @@ async function openEditLead(lead, done) {
     : field("Assigned agent", "agent", cur);
   openModal("Edit " + lead.name, html`<div class="form">
     ${selectField("Status", "status", stageChoices(lead), lead.status)}${isStageLocked(lead) ? html`<p class="full muted" style="font-size:12px;margin:-4px 0 0">Booked leads can only be cancelled or moved to Post Sale.</p>` : raw("")}${reasonField()}${field("Next follow-up", "follow_up", toLocalInput(lead.followUpTs), "datetime-local")}
-    ${agentField}${selectField("Priority", "priority", ["", "A (High Priority)", "B (Medium)", "C (Low)"], lead.priority)}
+    ${agentField}${showPartner ? partnerPick(partners, lead.partnerId || "", { cls: "" }) : raw("")}${selectField("Priority", "priority", ["", "A (High Priority)", "B (Medium)", "C (Low)"], lead.priority)}
     ${field("Budget", "budget", lead.budget)}${locPicker(m, { city: at.city, locality: at.locality, addLoc: true, fallback: field("Location", "location", lead.location) })}
     ${configPicker({ type: lead.propertyType, value: lead.bhk })}
     ${lastNoteBox(lead)}
@@ -480,7 +490,7 @@ async function openEditLead(lead, done) {
       if (toBooking) f.status = lead.status;
       const toVisit = needsVisitDetails(lead, f.status) ? f.status : null;     // Visit Scheduled / Visit Done ask for the visit details after the other changes are saved
       if (toVisit) f.status = lead.status;
-      const patch = { status: f.status, ...(f.status === lead.status ? {} : needsReason(f.status) ? { lostReason: f.reason } : needsReason(lead.status) ? { lostReason: "" } : {}), followUp: fromLocalInput(f.follow_up), ...(emp ? {} : { agent: f.agent }), priority: f.priority, budget: f.budget, location: "city" in f ? joinLocation(f) : f.location, propertyType: f.property_type, bhk: f.bhk };
+      const patch = { status: f.status, ...(f.status === lead.status ? {} : needsReason(f.status) ? { lostReason: f.reason } : needsReason(lead.status) ? { lostReason: "" } : {}), followUp: fromLocalInput(f.follow_up), ...(emp ? {} : { agent: f.agent }), ...(showPartner ? { partnerId: f.channel_partner_id || "" } : {}), priority: f.priority, budget: f.budget, location: "city" in f ? joinLocation(f) : f.location, propertyType: f.property_type, bhk: f.bhk };
       if (changed && team.length) patch.agentEmail = who ? who.email : null;     // a team member brings their own email; unassigning clears it
       await Data.updateLead(lead.dbId, patch);
       if (changed) { try { await Data.addActivity(lead, "Assigned", f.agent ? "Assigned to " + f.agent + (cur ? " (was " + cur + ")" : "") : "Unassigned (was " + cur + ")"); } catch { /* the assignment itself is saved */ } }

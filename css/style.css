@@ -2201,3 +2201,4 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 .lb button{border:0;background:rgba(255,255,255,.15);color:#fff;font-size:28px;line-height:1;width:44px;height:44px;border-radius:50%;cursor:pointer}.lb button:focus-visible{outline:2px solid #fff;outline-offset:2px}.lb-x{position:absolute;top:14px;right:14px}
 @media (max-width:640px){.lb{flex-wrap:wrap}.lb-p,.lb-n{order:2}.lb figure{order:1;width:100%}}
 .sv-info small{display:block}.svp .photos{grid-template-columns:repeat(auto-fill,minmax(88px,110px));gap:8px}.svp .ph-h{margin:10px 0 6px}
+.st-use{font-size:12px;color:var(--muted);white-space:nowrap}
