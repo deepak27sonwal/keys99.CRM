@@ -193,6 +193,8 @@
   }
   // Demand letter (A4 PDF) in the developer's format. jsPDF is loaded on first use; its built-in font has no rupee sign, so amounts read "Rs.".
   const loadJsPdf = () => window.jspdf ? Promise.resolve(window.jspdf) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; sc.onload = () => ok(window.jspdf); sc.onerror = () => no(new Error("Could not load the PDF library")); document.head.appendChild(sc); });
+  // File name for a PDF: <Kind>-<Customer>-<Flat>-<Project>[-<Extra>].pdf, symbols and spaces turned into single hyphens.
+  const pdfName = (kind, m, extra) => [kind, m.name, m.flat, m.project && m.project !== "—" ? m.project : "", extra].filter(Boolean).join("-").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") + ".pdf";
   // Letter pieces shared by the demand letter and the booking details: letterhead (logos, project, site address) and the bank block. Each takes the current y and returns the next one.
   function pdfHeader(doc, pr, title, site, y = 40) {
     const L = 48, R = 547;
@@ -227,7 +229,7 @@
     // amounts: the agreement value only. Stamp duty, registration and GST are one-time charges, listed below with their status (not added to every demand).
     const agr = Number(m.value) || 0, B = Number(m.booking) || 0, at = m.demands.findIndex((z) => z.id === d.id), upto = (at < 0 ? m.demands : m.demands.slice(0, at + 1)).reduce((t, z) => t + z.amount, 0) || Number(d.amount) || 0, got = x.paidAll;
     const payable = Math.max(0, upto - got), toDemand = Math.max(0, agr - B - m.demands.reduce((t, z) => t + z.amount, 0)), c = m.cost, ch = m.chg || {}, pendCh = (ch.stamp ? 0 : c.stamp) + (ch.reg ? 0 : c.registration) + (ch.gst ? 0 : c.gst), total = payable + pendCh, st = (on) => (on ? "Received" : "Pending");
-    const rows = [...(agr ? [["Total Agreement Value", agr]] : []), ...(B ? [["Booking amount received", B]] : []), ["Demand raised till date", upto], ["Payment received till date", got], ["Balance payable now", payable], ["Balance still to be demanded", toDemand],
+    const rows = [...(agr ? [["Total Agreement Value", agr]] : []), ...(B ? [["Less: booking amount paid in advance", B], ["Net agreement value payable", Math.max(0, agr - B)]] : []), ["Demand raised till date", upto], ["Payment received till date", got], ["Balance payable now", payable], ["Balance still to be demanded", toDemand],
       [`Stamp duty (${c.stampPct} %) - ${st(ch.stamp)}`, c.stamp], [`Registration - ${st(ch.reg)}`, c.registration], [`GST (${c.gstPct} %) - ${st(ch.gst)}`, c.gst], ["Total amount pending (with pending charges)", total]];
     const rh = 15, c1 = R - 150, c2 = R - 118;
     doc.setLineWidth(0.6); doc.setDrawColor(0); doc.rect(L, y, W, rh * (rows.length + 1)); font(true, 10); doc.text("Description", (L + c1) / 2, y + 11, { align: "center" }); doc.text("Amount", (c2 + R) / 2 + 20, y + 11, { align: "center" });
@@ -240,7 +242,7 @@
     if (pr.rera_no) para("RERA Registration No : " + pr.rera_no, { gap: 2 });
     if (devName) { font(false, 10); doc.text("For ", L, y); font(true, 10); doc.text(devName, L + 20, y); y += 40; }
     para("Authorized Signatory", { gap: 0 }); para("(This is a computer generated letter, signature not required.)", { size: 9, gap: 0 });
-    doc.save(("Demand-Letter-" + m.bk + "-" + String(d.title).replace(/[^\w]+/g, "-")).replace(/-+$/, "") + ".pdf");
+    doc.save(pdfName("Demand-Letter", m, d.title));
   }
   // Booking details (mandate projects): a one-page confirmation of the booking in the developer's letterhead, shared like a payment demand.
   async function bookingLetter(m, pr) {
@@ -255,7 +257,7 @@
     para(`Dear Sir/Madam, thank you for booking${proj ? ` in our Project "${proj}"` : ""}. The details of your booking are given below.`, { gap: 10 });
     const b = m.b || {}, c = m.cost, amt = Number(b.booking_amount) || 0, wing = String(b.wing_no || "").trim();
     const rows = [["Booking no.", m.bk], ["Booking date", b.booked_at || b.booking_date ? dmy(b.booked_at || b.booking_date) : "—"], ["Flat no.", m.flat || "—"], ...(wing ? [["Wing", wing]] : []), ...(m.config ? [["Configuration", m.config]] : []),
-      ["Agreement value", "Rs. " + rs(c.agreement)], ...(amt ? [["Booking amount received", "Rs. " + rs(amt)]] : []), [`Stamp duty (${c.stampPct} %)`, "Rs. " + rs(c.stamp)], ["Registration", "Rs. " + rs(c.registration)], [`GST (${c.gstPct} %)`, "Rs. " + rs(c.gst)], ["Total value", "Rs. " + rs(c.total)]];
+      ["Agreement value", "Rs. " + rs(c.agreement)], [`Stamp duty (${c.stampPct} %)`, "Rs. " + rs(c.stamp)], ["Registration", "Rs. " + rs(c.registration)], [`GST (${c.gstPct} %)`, "Rs. " + rs(c.gst)], ["Total value", "Rs. " + rs(c.total)], ...(amt ? [["Less: booking amount paid in advance", "- Rs. " + rs(amt)], ["Balance payable", "Rs. " + rs(Math.max(0, c.total - amt))]] : [])];
     const rh = 17, c1 = L + 200; doc.setLineWidth(0.6); doc.setDrawColor(0); doc.rect(L, y, W, rh * rows.length); doc.line(c1, y, c1, y + rh * rows.length);
     rows.forEach(([lab, val], i) => { const yy = y + rh * i; if (i) doc.line(L, yy, R, yy); const last = i === rows.length - 1; font(true, 10); doc.text(lab, L + 4, yy + 12); font(last, 10); doc.text(String(val), R - 4, yy + 12, { align: "right" }); });
     y += rh * rows.length + 20;
@@ -263,13 +265,13 @@
     if (pr.rera_no) para("RERA Registration No : " + pr.rera_no, { gap: 2 });
     if (devName) { font(false, 10); doc.text("For ", L, y); font(true, 10); doc.text(devName, L + 20, y); y += 40; }
     para("Authorized Signatory", { gap: 0 }); para("(This is a computer generated letter, signature not required.)", { size: 9, gap: 0 });
-    doc.save(("Booking-Details-" + m.bk).replace(/[^\w-]+/g, "-") + ".pdf");
+    doc.save(pdfName("Booking-Details", m));
   }
   async function shareBooking(m) {
     let pr = null; try { pr = (await Data.getProjects()).find((p) => k(p.name) === k(m.project)) || null; } catch { /* no letterhead */ }
     if (!pr || !pr.is_mandate) { toast("Booking details are available for mandate projects only"); return; }
     const first = String(m.name || "").trim().split(/\s+/)[0] || "there", flat = m.flat ? " " + m.flat : "", found = clientEmail(m), hasWa = waHref(m.mobile) !== "#", amt = Number(m.b.booking_amount) || 0;
-    const subject = `Booking details – ${m.project}${flat}`, text = `Dear ${first},\n\nThank you for booking${m.project && m.project !== "—" ? " in " + m.project : ""}. Your booking ${m.bk}${m.flat ? " for flat " + m.flat : ""} is confirmed.\n\nAgreement value: ${psMoney(m.cost.agreement)}${amt ? "\nBooking amount: " + psMoney(amt) : ""}\nTotal value (with stamp duty, registration and GST): ${psMoney(m.cost.total)}\n\nThe booking details are in the attached PDF.\n\nRegards,\n${m.agent || (window.ME && window.ME.name) || "Keys99 team"}`;
+    const subject = `Booking details – ${m.project}${flat}`, text = `Dear ${first},\n\nThank you for booking${m.project && m.project !== "—" ? " in " + m.project : ""}. Your booking ${m.bk}${m.flat ? " for flat " + m.flat : ""} is confirmed.\n\nAgreement value: ${psMoney(m.cost.agreement)}${amt ? "\nBooking amount: " + psMoney(amt) : ""}\nTotal value (with stamp duty, registration and GST): ${psMoney(m.cost.total)}${amt ? "\nBalance payable after the booking amount: " + psMoney(Math.max(0, m.cost.total - amt)) : ""}\n\nThe booking details are in the attached PDF.\n\nRegards,\n${m.agent || (window.ME && window.ME.name) || "Keys99 team"}`;
     const dlg = showDialog("Share booking details with " + m.name, html`<div class="form"><label class="full">Message<textarea id="shMsg" rows="9" maxlength="2000">${text}</textarea></label>
       <label class="full">To (email)<input id="shTo" type="email" value="${found.email}" placeholder="client@example.com"></label>
       <small class="full muted">${hasWa ? "WhatsApp: " + m.mobile : "No mobile number on this booking."} · The PDF downloads; attach it from your downloads when sending by email or WhatsApp.</small></div>`,
