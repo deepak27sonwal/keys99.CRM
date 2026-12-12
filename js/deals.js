@@ -34,7 +34,7 @@
       <td data-label="Customer"><div class="row">${avatar(l.name || "?", 32)}<div><b>${l.name || "Unknown"}</b><div class="muted sm">${l.mobile || ""}</div></div></div></td>
       <td data-label="Project"><b>${b.project || "—"}</b><div class="muted sm">${b.developer || ""}</div></td>
       <td data-label="Unit">${(b.wing_no ? b.wing_no + "-" : "") + (b.flat_no || "—")}<div class="muted sm">${String(b.configuration || "").replace(" · ", ", ")}</div></td>
-      <td data-label="Deal value" class="num">${fmtMoney(num(b.booking_value))}</td>
+      <td data-label="Deal value" class="num">${fmtMoney(num(b.booking_value))}${num(b.booking_amount) ? html`<div class="muted sm">Booking ${fmtMoney(num(b.booking_amount))}</div>` : raw("")}</td>
       <td data-label="Rate" class="num">${num(b.agreement_rate)}%</td>
       <td data-label="Commission" class="num">${fmtMoney(num(b.commission_amount))}<div><span class="badge ${b.commission_status === "Received" ? "b-Completed" : "b-Scheduled"}">${b.commission_status || "Pending"}</span></div></td>
       <td data-label="Booked on">${day(b.booking_date)}</td>
@@ -57,8 +57,8 @@
     const refresh = async () => { if (await load()) draw(); };
     page.querySelectorAll("#dlAdd,#dlAdd2").forEach((b) => (b.onclick = () => psAddBooking(leads, bookings, refresh)));
     page.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const r = all.find((x) => String(x.b.id) === b.dataset.edit); if (r && r.l.dbId) openBooking(r.l, refresh, r.b.id); }));
-    page.querySelector("#dlCsv").onclick = () => downloadCsv("keys99-bookings.csv", ["Customer", "Mobile", "Project", "Developer", "Wing", "Flat", "Configuration", "Deal value", "Agreement rate %", "Commission", "Commission status", "Booked on", "Agent"],
-      all.map(({ b, l }) => [l.name || "", l.mobile || "", b.project || "", b.developer || "", b.wing_no || "", b.flat_no || "", b.configuration || "", num(b.booking_value), num(b.agreement_rate), num(b.commission_amount), b.commission_status || "Pending", b.booking_date || "", l.agent || ""]));
+    page.querySelector("#dlCsv").onclick = () => downloadCsv("keys99-bookings.csv", ["Customer", "Mobile", "Project", "Developer", "Wing", "Flat", "Configuration", "Deal value", "Booking amount", "Agreement rate %", "Commission", "Commission status", "Booked on", "Agent"],
+      all.map(({ b, l }) => [l.name || "", l.mobile || "", b.project || "", b.developer || "", b.wing_no || "", b.flat_no || "", b.configuration || "", num(b.booking_value), b.booking_amount == null ? "" : num(b.booking_amount), num(b.agreement_rate), num(b.commission_amount), b.commission_status || "Pending", b.booking_date || "", l.agent || ""]));
   }
   Data.onRemote(async () => { if (await load()) draw(); });
   document.getElementById("globalSearch").onkeydown = (e) => { if (e.key === "Enter" && e.target.value.trim()) location.href = "leads.html?q=" + encodeURIComponent(e.target.value.trim()); };
