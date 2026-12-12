@@ -114,7 +114,7 @@ function psCustomers(models) {
   return groups.filter((g) => g.models.length).map((g) => {
     const ms = g.models, latest = [...ms].sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs))[0], value = ms.reduce((t, m) => t + m.value, 0), paid = ms.reduce((t, m) => t + m.paid, 0), leads = ms.map((m) => m.lead);
     return { key: psPhone10(latest.mobile) || (latest.lead.email || "") || String(latest.lead.dbId), name: latest.name, mobile: latest.mobile, email: latest.lead.email || "", leadId: latest.lead.id, models: ms, bookings: ms.length,
-      signed: ms.filter((m) => psSigned(m.agreement.status)).length, demanded: ms.reduce((t, m) => t + m.demanded, 0), paid, value, progress: value > 0 ? Math.min(100, Math.round((paid / value) * 100)) : 0,
+      signed: ms.filter((m) => psSigned(m.agreement.status)).length, demanded: ms.reduce((t, m) => t + m.demanded, 0), paid, value, progress: value > 0 ? Math.min(100, Math.round((ms.reduce((t, m) => t + (m.booking || 0) + m.paid, 0) / value) * 100)) : 0,
       active: true, created: new Date(Math.min(...leads.map((l) => +new Date(l.createdAt)))) };
   }).sort((a, b) => b.models.length - a.models.length || a.name.localeCompare(b.name));
 }
