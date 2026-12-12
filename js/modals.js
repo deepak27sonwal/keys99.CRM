@@ -763,13 +763,13 @@ function progressBox(title) {
   ov.innerHTML = `<div class="modal up-box" role="dialog" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="up-txt" aria-live="polite"></p><div class="up-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><p class="muted up-sz"></p></div>`;
   document.body.appendChild(ov);
   const txt = ov.querySelector(".up-txt"), bar = ov.querySelector(".up-bar"), sz = ov.querySelector(".up-sz");
-  return { set(text, pct, size) { txt.textContent = text; const v = Math.max(0, Math.min(100, Math.round(pct))); bar.setAttribute("aria-valuenow", v); bar.firstChild.style.width = v + "%"; sz.textContent = size || ""; }, close() { ov.remove(); } };
+  return { pulse(text) { bar.classList.add("busy"); txt.textContent = text; sz.textContent = ""; }, set(text, pct, size) { bar.classList.remove("busy"); txt.textContent = text; const v = Math.max(0, Math.min(100, Math.round(pct))); bar.setAttribute("aria-valuenow", v); bar.firstChild.style.width = v + "%"; sz.textContent = size || ""; }, close() { ov.remove(); } };
 }
 // Shrinks every picture to about 200 KB WebP, then uploads all files one by one with a progress bar. items = [{ file, project }].
 // Returns { tags: { path: project }, n: uploaded, bad: [messages] }; a file that fails is reported and the rest continue.
-async function uploadVisitPhotos(id, items) {
+async function uploadVisitPhotos(id, items, shared) {
   const out = { tags: {}, n: 0, bad: [] }; if (!items.length) return out;
-  const box = progressBox("Saving photos"), ready = [];
+  const box = shared || progressBox("Saving photos"), ready = [];
   try {
     for (let i = 0; i < items.length; i++) {
       box.set(`Shrinking photo ${i + 1} of ${items.length}…`, (i / items.length) * 100, "");
@@ -783,8 +783,18 @@ async function uploadVisitPhotos(id, items) {
       try { out.tags[await Data.uploadVisitFile(id, file, show)] = project; out.n++; } catch (e) { out.bad.push(e.message); }
       done += file.size; show(0);
     }
-  } finally { box.close(); }
+    box.set(out.n ? `${out.n} photo${out.n > 1 ? "s" : ""} uploaded` : "No photos were uploaded", 100, ready.length ? `${fmtBytes(total)} of ${fmtBytes(total)}` : "");
+    await new Promise((r) => setTimeout(r, 600));     // let the finished bar be seen
+  } finally { if (!shared) box.close(); }
   return out;
+}
+// A confirmation after a form is saved: what was saved, and any photo that could not be added. Does not block the page behind it.
+function showSaved(title, lines, warn = []) {
+  const ov = document.createElement("div"); ov.className = "overlay open";
+  ov.innerHTML = `<div class="modal saved-box" role="alertdialog" aria-modal="true" aria-label="${esc(title)}"><div class="saved-ic" aria-hidden="true">✓</div><h2>${esc(title)}</h2><ul class="saved-l">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${warn.length ? `<div class="op-err" role="alert">${warn.map(esc).join("<br>")}</div>` : ""}<div class="actions"><button type="button" class="btn gold" data-ok>OK</button></div></div>`;
+  document.body.appendChild(ov);
+  const ok = ov.querySelector("[data-ok]"), close = () => { document.removeEventListener("keydown", key, true); ov.remove(); }, key = (e) => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); close(); } };
+  ok.onclick = close; ov.addEventListener("mousedown", (e) => { if (e.target === ov) close(); }); document.addEventListener("keydown", key, true); ok.focus();
 }
 // Completes a visit after asking when it happened, which projects and the photos. Saves the status and times, the other projects, the photos (tagged with their project), one entry in the lead's Activity history.
 // A visit with no id yet (a lead moved to Visit Done with nothing scheduled) is created as a completed visit. Returns false when cancelled.
@@ -792,20 +802,27 @@ async function completeVisitFlow(visit, lead, basePatch = {}) {
   const merged = { ...visit, ...basePatch }, video = visit.kind === "video_call", isNew = !visit.id;
   if (!merged.project && lead && lead.project) merged.project = lead.project;     // the lead's own project when the visit names none, so its photos are tagged     // a video call is not a project visit: only the time is asked
   const ans = await askVisitDone(merged, { projects: !video }); if (ans === null) return false;
-  const { when, others, photos } = ans, by = await Data.userEmail(), t = new Date().toISOString();
-  const patch = { ...basePatch, ...(await Data.visitStatusPatch({ ...merged, visited_at: when }, "Completed")), visited_at: when, ...(video ? {} : { other_projects: others }) };
-  if (isNew) patch.visit_at = when;
-  if (others.length) patch.timeline = [...patch.timeline, { t, text: "Also visited: " + others.join(", "), kind: "note", by }];
-  let id = visit.id;
-  if (isNew) id = await Data.addSiteVisit({ enquiry_id: lead.dbId, kind: "site_visit", project: merged.project || null, ...patch });
-  else await Data.updateSiteVisit(id, patch);
-  const up = await uploadVisitPhotos(id, photos), tags = up.tags, bad = up.bad, n = up.n;
-  if (n) { try { await Data.updateSiteVisit(id, { project_photos: { ...(visit.project_photos || {}), ...tags }, ...(await Data.logVisit({ timeline: patch.timeline }, `${n} photo${n > 1 ? "s" : ""} added`, "note")) }); } catch (e) { bad.push("Photos were uploaded but could not be tagged: " + e.message); } }
-  if (lead && lead.dbId && !video && (others.length || n || isNew)) {
-    const proj = (merged.project || lead.project || "Site") + " visit done on " + fmtDate(when) + ". ";
-    await Data.appendActivity(lead.dbId, { type: "visit", title: "Visit done", description: proj + (others.length ? "Also visited: " + others.join(", ") + ". " : "") + (n ? n + " photo" + (n > 1 ? "s" : "") + " added." : ""), at: t, by }).catch(() => {});
-  }
-  if (bad.length) alert("Visit saved. Some photos were not added:\n" + bad.join("\n"));
+  const { when, others, photos } = ans, box = progressBox(video ? "Saving video call" : "Saving visit"), bad = []; let n = 0;
+  try {
+    box.pulse("Saving the visit…");
+    const by = await Data.userEmail(), t = new Date().toISOString();
+    const patch = { ...basePatch, ...(await Data.visitStatusPatch({ ...merged, visited_at: when }, "Completed")), visited_at: when, ...(video ? {} : { other_projects: others }) };
+    if (isNew) patch.visit_at = when;
+    if (others.length) patch.timeline = [...patch.timeline, { t, text: "Also visited: " + others.join(", "), kind: "note", by }];
+    let id = visit.id;
+    if (isNew) id = await Data.addSiteVisit({ enquiry_id: lead.dbId, kind: "site_visit", project: merged.project || null, ...patch });
+    else await Data.updateSiteVisit(id, patch);
+    const up = await uploadVisitPhotos(id, photos, box), tags = up.tags; n = up.n; bad.push(...up.bad);
+    if (n) { box.pulse("Linking the photos to their projects…"); try { await Data.updateSiteVisit(id, { project_photos: { ...(visit.project_photos || {}), ...tags }, ...(await Data.logVisit({ timeline: patch.timeline }, `${n} photo${n > 1 ? "s" : ""} added`, "note")) }); } catch (e) { bad.push("Photos were uploaded but could not be tagged: " + e.message); } }
+    if (lead && lead.dbId && !video && (others.length || n || isNew)) {
+      const proj = (merged.project || lead.project || "Site") + " visit done on " + fmtDate(when) + ". ";
+      await Data.appendActivity(lead.dbId, { type: "visit", title: "Visit done", description: proj + (others.length ? "Also visited: " + others.join(", ") + ". " : "") + (n ? n + " photo" + (n > 1 ? "s" : "") + " added." : ""), at: t, by }).catch(() => {});
+    }
+  } finally { box.close(); }
+  showSaved(video ? "Video call marked completed" : "Visit marked completed", [
+    (merged.project ? merged.project + " · " : "") + fmtDate(when),
+    ...(video ? [] : [others.length ? "Also visited: " + others.join(", ") : "Visited only this project"]),
+    ...(video ? [] : [n ? n + " photo" + (n > 1 ? "s" : "") + " uploaded" : photos.length ? "No photos were uploaded" : "No photos added"])], bad);
   return true;
 }
 
