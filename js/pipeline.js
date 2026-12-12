@@ -3,7 +3,7 @@
   const page = await mountShell("pipeline");
   if (!page) return;
   const COLS = [...STATUSES.filter((s) => s !== "Spam"), "Spam"];     // Booking Cancelled sits right after Booking Done
-  const RANGES = { all: "All time", today: "Today", yesterday: "Yesterday", "7d": "Last 7 days", "30d": "Last 30 days", month: "This month" };
+  const RANGES = { all: "All time", today: "Today", yesterday: "Yesterday", "7d": "Last 7 days", "30d": "Last 30 days", month: "This month", "90d": "Last 3 months" };
   const state = { q: "", cq: {}, leads: [], bookings: [], visits: [], team: [], view: "kanban", type: "", range: "month", select: false, sel: new Set(), shown: {} };
   let restoredAt = 0;                                // scroll events caused by putting the scroll position back must not load more
   const STEP = 5;                                  // each column shows its 5 newest leads, and 5 more every time it is scrolled to the bottom
@@ -66,11 +66,11 @@
         <td data-label="Stage">${badge(l.status)}</td><td data-label="Priority">${prioLevel(l) ? priorityChip(l) : "—"}</td><td data-label="Follow-up">${fuChip(l)}</td><td data-label="Agent">${l.agent || "—"}</td>
         <td data-label="Actions"><div class="acts"><a class="act act-call" href="${telHref(l.mobile)}" data-lead="${l.dbId}" aria-label="Call ${l.name}"><i data-lucide="phone"></i></a><a class="act act-wa" href="${waHref(l.mobile)}" data-lead="${l.dbId}" target="_blank" rel="noopener" aria-label="WhatsApp ${l.name}"><i data-lucide="message-circle"></i></a><button class="act" data-menu="${l.dbId}" aria-label="More for ${l.name}"><i data-lucide="more-vertical"></i></button></div></td></tr>`) : html`<tr><td colspan="7" class="empty">No leads found.</td></tr>`}</tbody></table></div>`;
   }
-  function funnel(counts, total) {
+  function funnel(f) {
     const W = 300, H = 26, GAP = 3, n = PIPELINE.length;
-    const seg = (st, i) => { const w = W * (0.45 + 0.55 * ((counts[st] || 0) / Math.max(1, total))), y = i * (H + GAP), x = (W - w) / 2;
-      return html`<g class="f-seg s-${slug(st)}"><title>${st}: ${counts[st] || 0}</title><polygon points="${x},${y} ${x + w},${y} ${x + w * 0.94},${y + H} ${x + w * 0.06},${y + H}"></polygon><text x="${W / 2}" y="${y + H / 2 + 4}" text-anchor="middle">${counts[st] || 0}</text></g>`; };
-    return html`<svg class="f-svg" viewBox="0 0 ${W} ${n * (H + GAP) - GAP}" role="img" aria-label="Pipeline funnel">${PIPELINE.map(seg)}</svg>`;
+    const seg = (st, i) => { const w = W * (0.45 + 0.55 * (f.reached[i] / Math.max(1, f.total))), y = i * (H + GAP), x = (W - w) / 2;
+      return html`<g class="f-seg s-${slug(st)}"><title>${st}: ${f.reached[i]} reached · ${f.here[i]} furthest here</title><polygon points="${x},${y} ${x + w},${y} ${x + w * 0.94},${y + H} ${x + w * 0.06},${y + H}"></polygon><text x="${W / 2}" y="${y + H / 2 + 4}" text-anchor="middle">${f.reached[i]}</text></g>`; };
+    return html`<svg class="f-svg" viewBox="0 0 ${W} ${n * (H + GAP) - GAP}" role="img" aria-label="Pipeline funnel: ${PIPELINE.map((st, i) => st + " " + f.reached[i]).join(", ")}">${PIPELINE.map(seg)}</svg>`;
   }
   const memberNames = () => state.team.filter((m) => (m.status || "Active") === "Active").map((m) => m.name);
 
@@ -79,6 +79,7 @@
     const keepLeft = (page.querySelector(".kb") || {}).scrollLeft || 0, keepTop = {}; page.querySelectorAll(".kb-body").forEach((b) => (keepTop[b.dataset.drop] = b.scrollTop));
     const L = scoped(), counts = {}; L.forEach((l) => (counts[l.status] = (counts[l.status] || 0) + 1));
     const bkDates = bookDatesOf(state.bookings), bookedL = pool().filter((l) => { const d = bookedAt(l, bkDates); return d && inRangeTs(d, state.range); });   // booked = moved to Booking Done / Post Sale inside the period
+    const pf = pipelineFunnel(pool(), state.range, bkDates);     // the cone: leads that reached each stage in the period (stage history)
     const ids = new Set(bookedL.map((l) => l.dbId)), active = L.filter((l) => !CLOSED.includes(l.status)).length;
     const booked = bookedL.length, comm = state.bookings.filter((b) => ids.has(b.enquiry_id)).reduce((t, b) => t + Number(b.commission_amount || 0), 0);
     const kpis = [["Total Leads", L.length.toLocaleString("en-IN"), "", "users", 1], ["Active in Pipeline", active, "", "filter"], ["In Negotiation", counts["On Negotiations"] || 0, "", "handshake"],
@@ -96,7 +97,7 @@
       <div class="kpis k6 pl-kpis">${kpis.map(kpiCard)}</div>
       ${state.view === "kanban" ? board(L) : list(L)}
       <div class="pl-bottom">
-        <section class="card p"><h3 class="sec">Pipeline Summary</h3><div class="pl-sum">${funnel(counts, L.length)}<ul class="pl-leg">${PIPELINE.map((st) => html`<li class="s-${slug(st)}"><i></i><span>${st}</span><b>${counts[st] || 0}</b><small>(${pct(counts[st] || 0, L.length)}%)</small></li>`)}<li class="s-Booking-Cancelled"><i></i><span>Booking Cancelled</span><b>${counts["Booking Cancelled"] || 0}</b><small>(${pct(counts["Booking Cancelled"] || 0, L.length)}%)</small></li><li class="s-Spam"><i></i><span>Spam</span><b>${counts.Spam || 0}</b><small>(${pct(counts.Spam || 0, L.length)}%)</small></li></ul></div></section>
+        <section class="card p"><h3 class="sec">Pipeline Summary</h3><p class="muted f-note">Leads that reached each stage during ${RANGES[state.range] || "this period"}.</p><div class="pl-sum">${funnel(pf)}<ul class="pl-leg">${PIPELINE.map((st, i) => html`<li class="s-${slug(st)}"><i></i><span>${st}</span><b>${pf.reached[i]}</b><small>(${pct(pf.reached[i], pf.total)}%)</small></li>`)}<li class="s-Booking-Cancelled"><i></i><span>Booking Cancelled</span><b>${pf.cancelled}</b></li><li class="s-Spam"><i></i><span>Spam</span><b>${pf.spam}</b></li></ul></div></section>
         <section class="card p"><h3 class="sec">Conversion &amp; Performance</h3><div class="chart-box"><canvas id="pchart" aria-label="Leads, bookings and conversion rate for the last six months"></canvas></div></section>
         <section class="card p"><h3 class="sec">Lead Actions</h3><div class="pl-act">
           <button class="btn ${state.select ? "gold" : "outline"}" id="pselect"><i data-lucide="check-square"></i>${state.select ? "Selecting: " + nSel + " chosen" : "Select leads"}</button>

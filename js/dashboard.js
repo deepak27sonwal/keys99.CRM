@@ -57,15 +57,7 @@
     return { labels: keys.map(lab), leads: keys.map((k) => n.get(k)), conv: keys.map((k) => c.get(k)), visits: keys.map((k) => vs.get(k)) };
   }
 
-  // Funnel: each stage shows how many leads have reached it (that stage or any later one), so it only ever narrows.
-  // Spam is outside the funnel. "here" = leads currently sitting in the stage.
-  function buildFunnel(L) {
-    const live = L.filter((l) => !FUNNEL_OUT.includes(l.status)), at = (l) => PIPELINE.indexOf(l.status);
-    const reached = PIPELINE.map((_, i) => live.filter((l) => at(l) >= i).length);
-    const here = PIPELINE.map((st) => L.filter((l) => l.status === st).length);
-    const cancelled = L.filter((l) => l.status === "Booking Cancelled").length;
-    return { reached, here, spam: L.length - live.length - cancelled, cancelled, total: live.length };
-  }
+  // Funnel: each stage shows the leads that reached it (entered that stage or a later one) during the selected period, from the stage history; it only ever narrows. See pipelineFunnel (util.js).
   function funnelView(f) {
     if (!f.total) return html`<div class="empty-sm">${f.spam ? "No leads in the pipeline for this period. " + f.spam + " marked Spam." : "No leads in this period."}</div>`;
     const W = 320, H = 34, GAP = 4, MIN = 0.5, n = PIPELINE.length;
@@ -102,8 +94,8 @@
     if (srcs.length > 5) srcs = [...srcs.slice(0, 5), ["Others", srcs.slice(5).reduce((t, x) => t + x[1], 0)]];
     const COLORS = ["#0f7a6b", "#e8a91f", "#3b6fe0", "#9b6fe0", "#2e86de", "#c3c9cf"];
 
-    // pipeline (current status of leads created in range)
-    const funnel = buildFunnel(cur.L);
+    // pipeline: leads that reached each stage in the range
+    const funnel = pipelineFunnel(leads, state.range, bkDates);
 
     // upcoming visits, follow-ups, agents, developers, recent
     const now = new Date();
@@ -141,7 +133,7 @@
         <section class="card p"><div class="ch"><h3>Lead Trend</h3><div class="legend"><span><i style="background:#0f7a6b"></i>New Leads</span><span><i style="background:#e8a91f"></i>Bookings</span><span><i style="background:#3b82f6"></i>Site Visits</span></div></div><div class="chart-box"><canvas id="trend"></canvas></div></section>
         <section class="card p"><div class="ch"><h3>Lead Source</h3></div>${srcs.length ? html`<div class="donut-wrap"><div class="donut"><canvas id="src"></canvas><div class="mid"><b>${cur.total}</b><span>Total Leads</span></div></div>
           <ul class="dl-list">${srcs.map(([n, v], i) => html`<li><i style="background:${COLORS[i]}"></i><span>${n}</span><em>${Math.round((v / cur.total) * 100)}%</em></li>`)}</ul></div>` : html`<div class="empty-sm">No leads in this period.</div>`}</section>
-        <section class="card p funnel"><div class="ch"><h3>Sales Pipeline</h3>${more()}</div>${funnelView(funnel)}</section>
+        <section class="card p funnel"><div class="ch"><h3>Sales Pipeline</h3>${more()}</div><p class="muted f-note">Leads that reached each stage during ${rangeName()}.</p>${funnelView(funnel)}</section>
       </div>
       <div class="grid g-3">
         <section class="card p"><div class="ch"><i data-lucide="calendar-check"></i><h3>Upcoming Site Visits</h3></div>
