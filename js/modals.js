@@ -110,7 +110,7 @@ function fieldError(el, form) {
     if (Math.abs(k - Math.round(k)) > 1e-6) stepMsg = st === 1 ? "Enter a whole number" : st < 1 ? "Use at most " + (String(st).split(".")[1] || "").length + " decimal places" : "Use a multiple of " + st;   // reported only when no clearer rule below fires first
   }
   if (name === "booking_value" && !(Number(val) > 0)) return "Booking value must be more than 0";
-  if (name === "agreement_rate" && !(Number(val) >= 0 && Number(val) <= 100)) return "Agreement rate must be between 0 and 100";
+  if (name === "agreement_rate" && !(Number(val) >= 0 && Number(val) <= 100)) return "Commission rate must be between 0 and 100";
   if (name === "monthly_target" && Number(val) < 0) return "Target can't be negative";
   if ((name === "follow_up" || name === "visit_at") && changed && val < nowLocal()) return "Pick a date and time in the future";
   if (name === "date" && changed && val < todayStr()) return "Pick today or a later date";
@@ -340,7 +340,7 @@ function bindDeveloper(pj, dv, projects, { strict = false } = {}) {
   ["input", "change"].forEach((ev) => pj.addEventListener(ev, sync)); sync();
 }
 // "Channel partner" pick for a lead: active partners (plus the one already on the lead, even if inactive); blank = none.
-const partnerPick = (partners, value, { cls = "full", hidden = false } = {}) => html`<label class="${cls}" data-partner ${hidden ? raw('style="display:none"') : raw("")}>Channel partner<select name="channel_partner_id" data-search data-placeholder="Search and choose a partner"><option value="">— None —</option>${partners.filter((p) => p.status !== "Inactive" || String(p.id) === String(value)).map((p) => html`<option value="${p.id}" ${String(p.id) === String(value) ? raw("selected") : raw("")}>${p.name}${p.firm ? " · " + p.firm : ""}${p.status === "Inactive" ? " (inactive)" : ""}</option>`)}</select>${partners.length ? raw("") : html`<small class="asg-note">No channel partners yet. An admin can add them in Settings.</small>`}</label>`;
+const partnerPick = (partners, value, { cls = "full", hidden = false } = {}) => html`<label class="${cls}" data-partner ${hidden ? raw('style="display:none"') : raw("")}>Channel partner<select name="channel_partner_id" data-search data-placeholder="Search and choose a partner"><option value="">— None —</option>${partners.filter((p) => p.status !== "Inactive" || String(p.id) === String(value)).map((p) => html`<option value="${p.id}" ${String(p.id) === String(value) ? raw("selected") : raw("")}>${p.firm || p.name}${p.status === "Inactive" ? " (inactive)" : ""}</option>`)}</select>${partners.length ? raw("") : html`<small class="asg-note">No channel partners yet. An admin can add them in Settings.</small>`}</label>`;
 async function openAddLead(done, preset = {}) {
   const m = await Data.mastersCached().catch(() => ({ teams: [], departments: [], cities: [], localities: [], designations: [] }));
   const props = await Data.getPropertyNames().catch(() => ({ projects: [], developers: [] })), partners = await Data.partnersCached();
@@ -598,9 +598,9 @@ async function openBooking(lead, done, bookingId) {          // bookingId: edit 
     ${field("Wing No", "wing_no", (old && old.wing_no) || "")}${field("Flat No *", "flat_no", (old && old.flat_no) || "", "text", "required")}
     ${moneyField("Agreement / Consideration value (₹) *", "booking_value", val0, { min: 1, step: 1, required: true, cls: "full" })}
     ${moneyField("Booking amount (₹)", "booking_amount", amt0, { min: 0, step: 1, cls: "full" })}
-    ${field("Agreement rate (%) *", "agreement_rate", rate0, "number", 'required min="0" max="100" step="0.01"')}${selectField("Commission status", "commission_status", ["Pending", "Received"], (old && old.commission_status) || "Pending")}
+    ${field("Commission rate (%) *", "agreement_rate", rate0, "number", 'required min="0" max="100" step="0.01"')}${selectField("Commission status", "commission_status", ["Pending", "Received"], (old && old.commission_status) || "Pending")}
     ${field("Project closing manager name", "closing_manager_name", (old && old.closing_manager_name) || "")}${field("Closing manager mobile no", "closing_manager_mobile", (old && old.closing_manager_mobile) || "", "tel", 'pattern="[0-9+ \\-]{10,15}" placeholder="10 digits"')}
-    <p class="full muted" style="font-size:12px">Commission = agreement value × agreement rate.</p></div>`,
+    <p class="full muted" style="font-size:12px">Commission = agreement value × commission rate.</p></div>`,
     async (f) => {
       const value = Number(f.booking_value), rate = Number(f.agreement_rate), config = [f.property_type, f.bhk].filter(Boolean).join(" · ");
       if (!f.property_type || !f.bhk) throw new Error("choose the configuration (property type and BHK)");

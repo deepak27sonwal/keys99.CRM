@@ -1,4 +1,4 @@
-// Bookings & Deals (Sales): every booking with its deal value, agreement rate and commission, and a way to create a new booking.
+// Bookings & Deals (Sales): every booking with its deal value, commission rate and commission, and a way to create a new booking.
 // Same data as Booked Customers (Post Sales) but from the sales side: who booked what, for how much, and what commission is due or received.
 (async function () {
   const page = await mountShell("bookings");
@@ -34,8 +34,8 @@
       <td data-label="Customer"><div class="row">${avatar(l.name || "?", 32)}<div><b>${l.name || "Unknown"}</b><div class="muted sm">${l.mobile || ""}</div></div></div></td>
       <td data-label="Project"><b>${b.project || "—"}</b><div class="muted sm">${b.developer || ""}</div></td>
       <td data-label="Unit">${(b.wing_no ? b.wing_no + "-" : "") + (b.flat_no || "—")}<div class="muted sm">${String(b.configuration || "").replace(" · ", ", ")}</div></td>
-      <td data-label="Deal value" class="num">${fmtMoney(num(b.booking_value))}</td>
-      <td data-label="Rate" class="num">${num(b.agreement_rate)}%</td>
+      <td data-label="Deal value" class="num">${fmtMoney(num(b.booking_value))}${num(b.booking_amount) ? html`<div class="muted sm">Booking ${fmtMoney(num(b.booking_amount))}</div>` : raw("")}</td>
+      <td data-label="Commission rate" class="num">${num(b.agreement_rate)}%</td>
       <td data-label="Commission" class="num">${fmtMoney(num(b.commission_amount))}<div><span class="badge ${b.commission_status === "Received" ? "b-Completed" : "b-Scheduled"}">${b.commission_status || "Pending"}</span></div></td>
       <td data-label="Booked on">${day(b.booking_date)}</td>
       <td data-label="Agent">${l.agent || "Unassigned"}</td>
@@ -48,7 +48,7 @@
         ${sel("dlProj", "Project", uniq("project"), state.project)}${sel("dlDev", "Developer", uniq("developer"), state.developer)}${sel("dlComm", "Commission", ["Pending", "Received"], state.comm)}
         <select class="select" id="dlRange" aria-label="Period">${Object.entries(RANGES).map(([key, v]) => html`<option value="${key}" ${key === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select>
         <select class="select" id="dlSort" aria-label="Sort by"><option value="date" ${state.sort === "date" ? raw("selected") : raw("")}>Newest first</option><option value="value" ${state.sort === "value" ? raw("selected") : raw("")}>Highest value</option><option value="comm" ${state.sort === "comm" ? raw("selected") : raw("")}>Highest commission</option></select></div>
-      <section class="card p dl-card">${all.length ? html`<div class="table-wrap"><table class="rp-t dl-t"><thead><tr><th>Customer</th><th>Project</th><th>Unit</th><th class="num">Deal value</th><th class="num">Rate</th><th class="num">Commission</th><th>Booked on</th><th>Agent</th><th class="num"></th></tr></thead><tbody>${tableRows}</tbody></table></div>
+      <section class="card p dl-card">${all.length ? html`<div class="table-wrap"><table class="rp-t dl-t"><thead><tr><th>Customer</th><th>Project</th><th>Unit</th><th class="num">Deal value</th><th class="num">Commission rate</th><th class="num">Commission</th><th>Booked on</th><th>Agent</th><th class="num"></th></tr></thead><tbody>${tableRows}</tbody></table></div>
         <div class="dl-pg"><span>Showing ${(state.page - 1) * PER + 1} – ${(state.page - 1) * PER + slice.length} of ${all.length} bookings</span><div class="btns"><button class="btn" id="dlPrev" ${state.page <= 1 ? raw("disabled") : raw("")}>Previous</button><button class="btn" id="dlNext" ${state.page >= pages ? raw("disabled") : raw("")}>Next</button></div></div>`
         : emptyState({ icon: "handshake", title: bookings.length ? "No bookings match" : "No bookings yet", text: bookings.length ? "Try a different search, period or filter." : "When a lead becomes a booking it shows up here. You can also create one directly.", action: bookings.length ? "" : '<button type="button" class="btn primary" id="dlAdd2"><i data-lucide="plus"></i>Add Booking</button>' })}</section>`);
     const q = page.querySelector("#dlQ"); q.oninput = () => { state.q = q.value; state.page = 1; const pos = q.selectionStart; draw(); const n = page.querySelector("#dlQ"); n.focus(); n.setSelectionRange(pos, pos); };
@@ -57,8 +57,8 @@
     const refresh = async () => { if (await load()) draw(); };
     page.querySelectorAll("#dlAdd,#dlAdd2").forEach((b) => (b.onclick = () => psAddBooking(leads, bookings, refresh)));
     page.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => { const r = all.find((x) => String(x.b.id) === b.dataset.edit); if (r && r.l.dbId) openBooking(r.l, refresh, r.b.id); }));
-    page.querySelector("#dlCsv").onclick = () => downloadCsv("keys99-bookings.csv", ["Customer", "Mobile", "Project", "Developer", "Wing", "Flat", "Configuration", "Deal value", "Agreement rate %", "Commission", "Commission status", "Booked on", "Agent"],
-      all.map(({ b, l }) => [l.name || "", l.mobile || "", b.project || "", b.developer || "", b.wing_no || "", b.flat_no || "", b.configuration || "", num(b.booking_value), num(b.agreement_rate), num(b.commission_amount), b.commission_status || "Pending", b.booking_date || "", l.agent || ""]));
+    page.querySelector("#dlCsv").onclick = () => downloadCsv("keys99-bookings.csv", ["Customer", "Mobile", "Project", "Developer", "Wing", "Flat", "Configuration", "Deal value", "Booking amount", "Commission rate %", "Commission", "Commission status", "Booked on", "Agent"],
+      all.map(({ b, l }) => [l.name || "", l.mobile || "", b.project || "", b.developer || "", b.wing_no || "", b.flat_no || "", b.configuration || "", num(b.booking_value), b.booking_amount == null ? "" : num(b.booking_amount), num(b.agreement_rate), num(b.commission_amount), b.commission_status || "Pending", b.booking_date || "", l.agent || ""]));
   }
   Data.onRemote(async () => { if (await load()) draw(); });
   document.getElementById("globalSearch").onkeydown = (e) => { if (e.key === "Enter" && e.target.value.trim()) location.href = "leads.html?q=" + encodeURIComponent(e.target.value.trim()); };

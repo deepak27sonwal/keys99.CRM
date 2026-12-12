@@ -5,6 +5,8 @@ const PS_STAGE_COLOR = { "Post Sale": "#3b82f6", "Agreement scheduled": "#e8a91f
 const PS_AGREEMENT = ["Stamp Duty Received", "Registration Amount Received", "GST Received", "Draft pending", "Draft shared", "Agreement schedule", "Agreement done"];
 // "agreement completed": Agreement done, or any of the three Received statuses (they can only follow the agreement)
 const psSigned = (status) => ["Agreement done", "Stamp Duty Received", "Registration Amount Received", "GST Received"].includes(status);
+// Exact rupee amount, Indian grouping, paise only when there are any: 12345678 -> "₹ 1,23,45,678", 5000000.5 -> "₹ 50,00,000.50" (never rounded to L / Cr)
+function psMoney(n) { n = Number(n) || 0; const neg = n < 0, a = Math.abs(n), frac = Math.round(a * 100) % 100; return (neg ? "-" : "") + "₹ " + Math.floor(Math.round(a * 100) / 100).toLocaleString("en-IN") + (frac ? "." + String(frac).padStart(2, "0") : ""); }
 const psNum = (x) => Number(x) || 0;
 const psDay = (d) => { const t = new Date(d); t.setHours(0, 0, 0, 0); return t; };
 // the day-string ("YYYY-MM-DD") of a date column as a local Date at midnight (null when empty)
@@ -133,9 +135,9 @@ function psAddBooking(leads, bookings, refresh) {
 }
 
 // short line about the latest payment: "₹ 10 L on 02 Dec 2026"
-const psLastPaid = (m) => (m.lastPay ? fmtMoney(m.lastPay.amount) + " on " + psDate(m.lastPay.paid_on).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "");
+const psLastPaid = (m) => (m.lastPay ? psMoney(m.lastPay.amount) + " on " + psDate(m.lastPay.paid_on).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "");
 
 // the search + filter bar sticks just below the top bar on phones: tell the stylesheet how tall the top bar is
 function psStickyOffset() { const tb = document.querySelector(".topbar"); document.documentElement.style.setProperty("--tb-h", (tb ? Math.round(tb.getBoundingClientRect().height) : 56) + "px"); }
 // sale value text: a booked lead with no booking record has no value yet
-const psVal = (m) => (m.pending ? "—" : fmtMoney(m.value));
+const psVal = (m) => (m.pending ? "—" : psMoney(m.value));
