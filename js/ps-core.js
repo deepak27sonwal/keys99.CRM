@@ -34,6 +34,16 @@ function psCost(agreement, stampPct = PS_STAMP_PCT, reg = PS_REG_VALUE) {
 // Stamp duty, registration and GST each read Received or Pending; when all three are received the booking moves to Agreement scheduled.
 const PS_CHARGES = [["stamp", "stamp_duty_received", "Stamp duty"], ["reg", "registration_received", "Registration"], ["gst", "gst_received", "GST"]];
 function psCharges(a) { const c = {}; PS_CHARGES.forEach(([k, col]) => { c[k] = !!(a && a[col]); }); c.all = c.stamp && c.reg && c.gst; c.count = [c.stamp, c.reg, c.gst].filter(Boolean).length; return c; }
+// The money a booking still has to bring in. A = agreement value, B = booking (token) amount, D = demands raised, P = payments recorded, and the stamp duty / registration / GST each count once, when received.
+//   toDemand = A - B - D (what can still be demanded, never below 0)      pendingPay = D - P (demanded but not yet paid)
+//   outstanding = Total - B - charges received - P (everything still to collect, pending charges included)
+const psR2 = (n) => Math.round(n * 100) / 100;
+function psDues(m, b) {
+  const c = m.cost, ch = m.chg || psCharges(null), all = c.stamp + c.registration + c.gst, got = (ch.stamp ? c.stamp : 0) + (ch.reg ? c.registration : 0) + (ch.gst ? c.gst : 0);
+  m.booking = psNum(b && b.booking_amount); m.chargesPaid = psR2(got); m.chargesPending = psR2(Math.max(0, all - got));
+  m.toDemand = psR2(Math.max(0, m.value - m.booking - m.demanded)); m.pendingPay = psR2(Math.max(0, m.demanded - m.paid)); m.outstanding = psR2(Math.max(0, c.total - m.booking - got - m.paid));
+  return m;
+}
 // One model per booking from the raw rows. `leads` are the CRM leads (Data.getLeads), `raw` = { ps, d, p, r } from Data.getPostSales().
 function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const byLead = new Map(leads.map((l) => [l.dbId, l])), by = (rows) => { const m = new Map(); (rows || []).forEach((x) => { (m.get(x.booking_id) || m.set(x.booking_id, []).get(x.booking_id)).push(x); }); return m; };
@@ -52,6 +62,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     m.lastPay = [...pays].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on)) || y.id - x.id)[0] || null;     // the latest payment (amount and date)
     m.chg = psCharges(a);
     m.cost = psCost(m.value, a.stamp_duty_pct == null ? PS_STAMP_PCT : a.stamp_duty_pct, a.registration_value == null ? PS_REG_VALUE : a.registration_value);
+    psDues(m, b);
     m.stage = psStage(m, today);
     const open = m.demands.filter((d) => d.balance > 0 && d.due).sort((x, y) => x.due - y.due)[0];
     m.nextDemand = open || null;
@@ -88,7 +99,7 @@ function psKpis(models) {
 // Status chip: Completed, Payment Ongoing (in the payment stages with at least one payment recorded), else Active.
 const psStatus = (m) => (m.paid > 0 && (m.demanded <= 0 || m.paid < m.demanded) ? "Payment Ongoing" : "Active");
 // Progress = payments received / sale value (a completed booking is 100%).
-const psProgress = (m) => (m.value > 0 ? Math.min(100, Math.round((m.paid / m.value) * 100)) : 0);
+const psProgress = (m) => (m.value > 0 ? Math.min(100, Math.round(((m.booking || 0) + m.paid) / m.value * 100)) : 0);     // booking amount + payments, of the agreement value
 const psPhone10 = (p) => String(p || "").replace(/\D/g, "").slice(-10);
 // One record per person: bookings whose leads share a phone number (last 10 digits) or an e-mail address belong to the same customer.
 function psCustomers(models) {
@@ -110,7 +121,7 @@ function psCustomers(models) {
 // the money panel: total sale value, paid, outstanding, brokerage expected / received / outstanding
 function psSummary(models) {
   const t = (f) => models.reduce((s, m) => s + f(m), 0);
-  return { value: t((m) => m.value), paid: t((m) => m.paid), outstanding: t((m) => Math.max(0, m.value - m.paid)), expected: t((m) => m.expected), received: t((m) => m.received), brokerageOut: t((m) => Math.max(0, m.expected - m.received)) };
+  return { value: t((m) => m.value), paid: t((m) => m.paid), outstanding: t((m) => (m.pending ? 0 : m.outstanding)), expected: t((m) => m.expected), received: t((m) => m.received), brokerageOut: t((m) => Math.max(0, m.expected - m.received)) };
 }
 // dated things coming up in the next `days` days (from today): unpaid demands, the agreement due date, the manual next-action date
 function psUpcoming(models, days = 7, today = psDay(new Date())) {
