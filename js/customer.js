@@ -5,7 +5,7 @@
   const ORDER = PIPELINE;
   const kv = (rows) => html`<dl class="kv2">${rows.map(([k, v]) => html`<dt>${k}</dt><dd>${v || "—"}</dd>`)}</dl>`;
   const title = (icon, text, extra) => html`<div class="ch"><i data-lucide="${icon}"></i><h3>${text}</h3>${extra ? html`<div style="margin-left:auto">${extra}</div>` : raw("")}</div>`;
-  const state = { tab: "Overview" };
+  const state = { tab: "Overview", ph: { status: "idle", files: new Map(), urls: {}, err: "" } };     // ph: the photos of this customer's visits, loaded when the Site Visits tab opens
   let lead, cust;
 
   async function load() {
@@ -17,6 +17,45 @@
     } catch (e) { page.innerHTML = '<div class="card empty">Could not load customer: ' + esc(e.message) + "</div>"; return false; }
   }
   if (!(await load())) return;
+
+  // ---- site-visit photos shown under each visit (loaded when the Site Visits tab opens) ----
+  async function loadPhotos() {
+    const ph = state.ph = { status: "loading", files: new Map(), urls: {}, err: "" };
+    draw();     // shows "Loading photos…"
+    try {
+      const rows = await Promise.all(cust.visits.map(async (v) => [v.id, (await Data.listVisitFiles(v.id)).filter((f) => /^image\//.test(f.type))]));
+      const paths = rows.flatMap(([, fs]) => fs.map((f) => f.path));
+      ph.urls = await Data.signedUrls(paths); rows.forEach(([vid, fs]) => ph.files.set(vid, fs)); ph.status = "ready";
+    } catch (e) { ph.status = "error"; ph.err = e.message || "Photos could not be loaded."; }
+    if (state.ph === ph && state.tab === "Site Visits") draw();
+  }
+  // the visit's photos grouped by project (untagged uploads under "Other photos"), as [[heading, [file]]]
+  function photoGroups(v) {
+    const tags = v.project_photos || {}, g = new Map();
+    (state.ph.files.get(v.id) || []).forEach((f) => { const k = tags[f.path] || ""; if (!g.has(k)) g.set(k, []); g.get(k).push(f); });
+    return [...g].sort((a, b) => (a[0] ? 0 : 1) - (b[0] ? 0 : 1));
+  }
+  function visitPhotos(v) {
+    const groups = photoGroups(v); if (!groups.length) return raw("");
+    return html`<div class="svp">${groups.map(([k, fs]) => html`<div class="ph-h"><i data-lucide="image"></i><b>${k || "Other photos"} (${fs.length})</b></div><div class="photos">${fs.map((f) => html`<a href="${state.ph.urls[f.path] || "#"}" class="ph" data-lb="${f.path}" data-v="${v.id}" title="${f.name}" target="_blank" rel="noopener"><img src="${state.ph.urls[f.path] || ""}" alt="${(k || v.project || "Site visit") + " photo"}" loading="lazy"></a>`)}</div>`)}</div>`;
+  }
+  // a simple full-screen viewer: previous / next / Esc, focus kept inside, focus returned on close
+  function openLightbox(items, at, opener) {
+    let i = at;
+    const ov = document.createElement("div"); ov.className = "lb"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Site visit photos");
+    ov.innerHTML = '<button type="button" class="lb-x" aria-label="Close">×</button><button type="button" class="lb-p" aria-label="Previous photo">‹</button><figure><img alt=""><figcaption></figcaption></figure><button type="button" class="lb-n" aria-label="Next photo">›</button>';
+    const img = ov.querySelector("img"), cap = ov.querySelector("figcaption"), btns = [...ov.querySelectorAll("button")];
+    const show = () => { img.src = items[i].url; img.alt = items[i].caption; cap.textContent = items[i].caption + " · " + (i + 1) + " of " + items.length; ov.querySelector(".lb-p").hidden = ov.querySelector(".lb-n").hidden = items.length < 2; };
+    const close = () => { document.removeEventListener("keydown", key, true); ov.remove(); if (opener && opener.focus) opener.focus(); };
+    const step = (d) => { i = (i + d + items.length) % items.length; show(); };
+    const key = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); close(); } else if (e.key === "ArrowLeft") step(-1); else if (e.key === "ArrowRight") step(1);
+      else if (e.key === "Tab") { const vis = btns.filter((b) => !b.hidden), k = vis.indexOf(document.activeElement); e.preventDefault(); vis[(k + (e.shiftKey ? -1 : 1) + vis.length) % vis.length].focus(); }
+    };
+    ov.querySelector(".lb-x").onclick = close; ov.querySelector(".lb-p").onclick = () => step(-1); ov.querySelector(".lb-n").onclick = () => step(1);
+    ov.addEventListener("mousedown", (e) => { if (e.target === ov) close(); });
+    document.body.appendChild(ov); document.addEventListener("keydown", key, true); show(); ov.querySelector(".lb-x").focus();
+  }
 
   function projects() {
     const m = new Map();
@@ -57,7 +96,7 @@
 
     const other = {
       Interactions: html`<section class="card p">${title("bell", "All Interactions")}${timelineList(tl)}</section>`,
-      "Site Visits": html`<section class="card p">${title("calendar-check", "Site Visits", html`<button class="btn sm" id="visitBtn2"><i data-lucide="plus" style="width:13px"></i>Schedule</button>`)}${cust.visits.length ? html`<ul class="list">${cust.visits.map((v) => html`<li><div class="grow"><b>${v.project || "—"}</b><small>${fmtDate(v.visit_at)}</small>${(v.other_projects || []).length ? html`<small>Also visited: ${v.other_projects.join(", ")}</small>` : raw("")}${photoSummary(v) ? html`<small>Photos: ${photoSummary(v)}</small>` : raw("")}</div><span class="badge b-${v.status}">${v.status}</span></li>`)}</ul>` : html`<div class="empty-sm">No site visits yet.</div>`}</section>`,
+      "Site Visits": html`<section class="card p">${title("calendar-check", "Site Visits", html`<button class="btn sm" id="visitBtn2"><i data-lucide="plus" style="width:13px"></i>Schedule</button>`)}${cust.visits.length ? html`<ul class="list">${cust.visits.map((v) => html`<li><div class="grow sv-info"><b>${v.project || "—"}</b><small>${fmtDate(v.visit_at)}</small>${(v.other_projects || []).length ? html`<small>Also visited: ${v.other_projects.join(", ")}</small>` : raw("")}${photoSummary(v) ? html`<small>Photos: ${photoSummary(v)}</small>` : raw("")}</div><span class="badge b-${v.status}">${v.status}</span>${visitPhotos(v)}</li>`)}</ul>${state.ph.status === "loading" ? html`<div class="empty-sm">Loading photos…</div>` : state.ph.status === "error" ? html`<div class="empty-sm">Photos are unavailable right now: ${state.ph.err}</div>` : raw("")}` : html`<div class="empty-sm">No site visits yet.</div>`}</section>`,
       Deals: html`<section class="card p">${title("handshake", "Deals & Bookings")}${cust.bookings.length ? html`<table class="mini-t"><thead><tr><th>Project</th><th>Flat</th><th>Date</th><th>Value</th><th>Rate</th><th>Commission</th><th>Status</th></tr></thead><tbody>${cust.bookings.map((b) => html`<tr><td>${b.project}</td><td>${(b.wing_no ? b.wing_no + "-" : "") + (b.flat_no || "—")}</td><td>${fmtDayTime(bookingTs(b))}</td><td>${fmtMoney(b.booking_value)}</td><td>${b.agreement_rate}%</td><td>${fmtMoney(b.commission_amount)}</td><td>${b.commission_status}</td></tr>`)}</tbody></table>` : html`<div class="empty-sm">No bookings yet.</div>`}</section>`,
       Documents: html`<section class="card p">${title("file-text", "Documents")}<div class="empty-sm">Document uploads are not set up yet.</div></section>`,
       Notes: html`<section class="card p">${title("sticky-note", "Notes", html`<button class="btn sm" id="noteBtn2"><i data-lucide="plus" style="width:13px"></i>Add Note</button>`)}${lead.notes ? html`<p style="margin-bottom:12px">${lead.notes}</p>` : raw("")}${lead.acts.filter((a) => a.title === "Note").length ? html`<ul class="list">${[...lead.acts].filter((a) => a.title === "Note").reverse().map((a) => html`<li><div class="grow"><b style="font-weight:500">${a.description}</b><small>${fmtDate(a.at)}${a.by ? " • " + a.by : ""}</small></div></li>`)}</ul>` : html`<div class="empty-sm">No notes yet.</div>`}</section>`,
@@ -84,7 +123,13 @@
         ${lead.status === "Spam" ? html`<div class="lr"><label>Spam reason</label><b>${lead.lostReason || "—"}</b></div>` : raw("")}</section>`);
 
     const on = (sel, fn) => { const el = page.querySelector(sel); if (el) el.onclick = fn; };
-    page.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; draw(); }));
+    page.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; if (b.dataset.tab === "Site Visits") state.ph.status = "idle"; draw(); }));     // opening the tab reloads the photos
+    page.querySelectorAll("a[data-lb]").forEach((a) => (a.onclick = (e) => {
+      const all = [...page.querySelectorAll("a[data-lb]")], items = all.map((x) => { const vv = cust.visits.find((q) => String(q.id) === x.dataset.v) || {}; return { url: x.getAttribute("href"), caption: (x.querySelector("img").alt || "Site visit photo") + (vv.visit_at ? " · " + fmtDate(vv.visit_at) : "") }; });
+      if (!items[all.indexOf(a)].url || items[all.indexOf(a)].url === "#") return;     // no link: let the browser do its default
+      e.preventDefault(); openLightbox(items, all.indexOf(a), a);
+    }));
+    if (state.tab === "Site Visits" && state.ph.status === "idle") loadPhotos();
     on("#transferBtn", () => openTransfer(lead, async (n) => { if (window.ME && window.ME.role === "employee" && n) location.href = "leads.html"; else await done(); }));
     on("#editBtn", () => openEditLead(lead, done)); on("#editBtn2", () => openEditLead(lead, done)); on("#followBtn", () => openFollowUp(lead, done)); on("#waTpl", () => openWhatsApp(lead));
     on("#dealBtn", () => openBooking(lead, done)); on("#visitBtn", () => openSiteVisit(lead, done)); on("#visitBtn2", () => openSiteVisit(lead, done)); on("#noteBtn2", () => openNote(lead, done));
@@ -101,5 +146,5 @@
     };
   }
   draw();
-  Data.onRemote(() => load().then((ok) => ok && draw()));
+  Data.onRemote(() => load().then((ok) => { if (ok) { state.ph.status = "idle"; draw(); } }));
 })();
