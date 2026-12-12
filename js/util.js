@@ -195,6 +195,25 @@ function bookedAt(lead, bookDates) {
   return rec ? new Date(rec + "T00:00:00") : new Date(lead.createdAt);
 }
 const bookDatesOf = (bookings) => { const m = new Map(); (bookings || []).forEach((b) => { if (!b.booking_date) return; const cur = m.get(b.enquiry_id); if (!cur || b.booking_date < cur) m.set(b.enquiry_id, b.booking_date); }); return m; };
+// The sales cone for a period, from the stage history ("Stage changed" entries) so it matches the visit / booking figures and the period picker:
+// a lead reaches a stage when it ENTERS that stage or a later one inside the period (creation = entering New Leads). Spam / Booking Cancelled are counted apart.
+// A lead with no recorded entry into its current stage (created before the history existed) is placed by its booking date (booked) or created date.
+// Returns { reached[] (one per PIPELINE stage, only ever narrows), here[] (furthest stage reached in the period), spam, cancelled, total }.
+function pipelineFunnel(leads, rangeKey, bookDates) {
+  const b = rangeKey ? rangeBounds(rangeKey) : { from: null, to: null }, n = PIPELINE.length;
+  const inP = (ts) => { if (!b.from) return true; const d = new Date(ts); return d >= b.from && d < b.to; };
+  const reached = new Array(n).fill(0), here = new Array(n).fill(0); let spam = 0, cancelled = 0, total = 0;
+  (leads || []).forEach((l) => {
+    const ev = (l.acts || []).filter((a) => a && a.type === "stage" && a.at && a.to).map((a) => ({ to: a.to, at: a.at }));
+    if (!ev.some((e) => e.to === l.status)) ev.push({ to: l.status, at: BOOKED.includes(l.status) ? bookedAt(l, bookDates) : l.createdAt });
+    ev.push({ to: "New Leads", at: l.createdAt });
+    let top = -1, sp = false, cx = false;
+    ev.forEach((e) => { if (!e.at || !inP(e.at)) return; const i = PIPELINE.indexOf(e.to); if (i >= 0) top = Math.max(top, i); else if (e.to === "Spam") sp = true; else if (e.to === "Booking Cancelled") cx = true; });
+    if (sp) spam++; if (cx) cancelled++;
+    if (top >= 0) { total++; here[top]++; for (let i = 0; i <= top; i++) reached[i]++; }
+  });
+  return { reached, here, spam, cancelled, total };
+}
 const inRangeTs = (ts, key, now = new Date()) => { const b = rangeBounds(key, now); if (!b.from) return true; const d = new Date(ts); return d >= b.from && d < b.to; };
 // the same project? (mirrors the database rule): a missing project can't be "another project"; otherwise equal names or one name starting with the other
 const normProj = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");

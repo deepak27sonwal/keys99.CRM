@@ -2194,3 +2194,4 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 .op-th button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:#334155;color:#fff;cursor:pointer;line-height:1;font-size:13px}
 .op-err{color:var(--red);font-size:12px;margin-top:6px}
 .up-box{max-width:420px}.up-bar{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:10px 0 6px}.up-bar i{display:block;height:100%;width:0;background:var(--green);transition:width .15s}.up-txt{font-weight:600;margin:6px 0 0}
+.f-note{font-size:12px;margin:-2px 0 6px}
