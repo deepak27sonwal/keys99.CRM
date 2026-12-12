@@ -62,11 +62,31 @@ const V = {
   phone: (s) => { const d = String(s).replace(/[\s\-().]/g, ""); return /^(\+?91|0)?[6-9]\d{9}$/.test(d) || /^\+\d{8,15}$/.test(d); },
   email: (s) => /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(s),
   url: (s) => /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?(\/\S*)?$/i.test(s),
+  pan: (s) => /^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(s),
+  gst: (s) => /^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][0-9A-Za-z][Zz][0-9A-Za-z]$/.test(s),
+  rera: (s) => /^[A-Za-z0-9][A-Za-z0-9/\-. ]{4,29}$/.test(s),
+  percent: (s) => Number(s) >= 0 && Number(s) <= 100,
   hasLetter: (s) => /\p{L}/u.test(s),                       // any script: Latin, Devanagari, Tamil, Bengali, Telugu, Arabic...
 };
 const nowLocal = () => { const d = new Date(Date.now() - 5 * 60000); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
 const todayStr = () => nowLocal().slice(0, 10);
 const labelOf = (el) => { const l = el.closest("label"); const t = l ? [...l.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ") : ""; return t.replace(/\*|\(.*?\)/g, "").replace(/\s+/g, " ").trim() || el.name; };
+// Reusable value rules: each takes (value, label) and returns an error message, or "" when the value is fine.
+// An input opts in with data-rule="pan"; the field names below keep using their rule automatically (RULE_ALIAS), so older forms behave as before.
+const FIELD_RULES = {
+  name: (v, l) => (v.length < 2 ? l + " needs at least 2 characters" : !V.hasLetter(v) ? l + " must contain letters" : ""),
+  phone: (v) => (V.phone(v) ? "" : "Enter a valid mobile number, e.g. 98765 43210"),
+  email: (v) => (V.email(v) ? "" : "Enter a valid email address, e.g. name@example.com"),
+  url: (v) => (V.url(v) ? "" : "Enter a valid website, e.g. example.com"),
+  amount: (v) => (/\d/.test(v) ? "" : "Include an amount, e.g. ₹ 70L – 1.2Cr"),
+  rera: (v) => (V.rera(v) ? "" : "Enter a valid RERA number (5–30 letters, digits, - or /)"),
+  pan: (v) => (V.pan(v) ? "" : "Enter a valid PAN, e.g. ABCDE1234F"),
+  gst: (v) => (V.gst(v) ? "" : "Enter a valid 15-character GSTIN, e.g. 27ABCDE1234F1Z5"),
+  percent: (v, l) => (V.percent(v) ? "" : l.replace(/\s*\(.*\)\s*$/, "") + " must be between 0 and 100"),
+  text: (v) => (v.length < 3 ? "Write at least 3 characters" : ""),
+};
+const RULE_ALIAS = { name: "name", firm: "name", contact_person: "name", closing_manager_name: "name", designation: "name", team: "name", developer: "name", project: "name", location: "name", city: "name", agent: "name",
+  mobile: "phone", phone: "phone", closing_manager_mobile: "phone", email: "email", website: "url", budget: "amount", price_range: "amount", rera_no: "rera", pan: "pan", gst: "gst", commission_pct: "percent", text: "text" };
 // Returns an error message for one control, or "" when it is fine. A date that has not been changed is never complained about (an overdue follow-up must not block saving other edits).
 function fieldError(el, form) {
   let val = String(el.value || "").trim(); const name = el.name, label = labelOf(el), changed = el.dataset.init !== el.value;
@@ -83,20 +103,7 @@ function fieldError(el, form) {
     return "";
   }
   if (!val) return el.dataset.req === "1" ? (el.tagName === "SELECT" ? "Choose " : "Enter ") + label.toLowerCase() : "";
-  if (["name", "firm", "contact_person", "closing_manager_name", "designation", "team", "developer", "project", "location", "city", "agent"].includes(name)) {
-    if (val.length < 2) return label + " needs at least 2 characters";
-    if (!V.hasLetter(val)) return label + " must contain letters";
-  }
-  if (name === "closing_manager_mobile" && !V.phone(val)) return "Enter a valid mobile number, e.g. 98765 43210";
-  if (name === "mobile" || name === "phone") { if (!V.phone(val)) return "Enter a valid mobile number, e.g. 98765 43210"; }
-  if (name === "email" && !V.email(val)) return "Enter a valid email address, e.g. name@example.com";
-  if (name === "website" && !V.url(val)) return "Enter a valid website, e.g. example.com";
-  if ((name === "budget" || name === "price_range") && !/\d/.test(val)) return "Include an amount, e.g. ₹ 70L – 1.2Cr";
-  if (name === "rera_no" && !/^[A-Za-z0-9][A-Za-z0-9/\-. ]{4,29}$/.test(val)) return "Enter a valid RERA number (5–30 letters, digits, - or /)";
-  if (name === "pan" && !/^[A-Za-z]{5}[0-9]{4}[A-Za-z]$/.test(val)) return "Enter a valid PAN, e.g. ABCDE1234F";
-  if (name === "gst" && !/^[0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][0-9A-Za-z][Zz][0-9A-Za-z]$/.test(val)) return "Enter a valid 15-character GSTIN, e.g. 27ABCDE1234F1Z5";
-  if (name === "commission_pct" && !(Number(val) >= 0 && Number(val) <= 100)) return "Commission share must be between 0 and 100";
-  if (name === "text" && val.length < 3) return "Write at least 3 characters";
+  { const rule = FIELD_RULES[el.dataset.rule || RULE_ALIAS[name]]; if (rule) { const m = rule(val, label, el); if (m) return m; } }     // the shared value rules
   let stepMsg = "";
   if (changed && el.type === "number" && el.step && el.step !== "any" && Number(el.step) > 0 && Number.isFinite(Number(val))) {   // only when edited: an older saved value that is off-step must not block other changes   // native validation is off, so honour the field's own step
     const st = Number(el.step), base = el.min !== "" && Number.isFinite(Number(el.min)) ? Number(el.min) : 0, k = (Number(val) - base) / st;
@@ -121,6 +128,7 @@ function setupValidation(form) {
     const lab = c.closest("label"); c.dataset.init = c.value;
     const own = lab ? [...lab.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(" ") : "";
     if (c.required || /\*/.test(own)) c.dataset.req = "1";
+    if (c.dataset.format === "upper") c.addEventListener("input", () => { const a = c.selectionStart, b = c.selectionEnd, u = c.value.toUpperCase(); if (u !== c.value) { c.value = u; try { c.setSelectionRange(a, b); } catch { /* not supported */ } } });     // PAN / GSTIN: capitals as you type
     if (c.tagName === "INPUT" && ["text", "tel", "email", "search"].includes(c.type) && c.maxLength < 0) c.maxLength = 120;
     if (c.tagName === "TEXTAREA" && c.maxLength < 0) c.maxLength = 2000;
     if (lab && !lab.querySelector(".f-err")) { const m = document.createElement("small"); m.className = "f-err"; m.setAttribute("role", "alert"); lab.appendChild(m); }
