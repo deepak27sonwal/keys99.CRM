@@ -87,7 +87,7 @@ const Data = {
       id: "L-" + r.id, dbId: r.id, name: r.name || "Unknown", mobile: r.phone || "", email: r.email || "",
       requirement: r.interest || "", budget: r.budget || "", project: r.project || "", developer: r.developer || "",
       location: r.location || "", addedBy: typeof r.added_by === "string" ? r.added_by : "", agent, agentEmail: typeof r.manager_email === "string" ? r.manager_email : "", status: r.status || "New Leads", followUpTs: r.follow_up, followUp: fmtDate(r.follow_up),
-      source: r.source || "Website", propertyType: r.property_type || "", bhk: r.bhk || "", priority: r.priority || "",
+      source: r.source || "Website", partnerId: r.channel_partner_id || null, propertyType: r.property_type || "", bhk: r.bhk || "", priority: r.priority || "",
       notes: r.notes || "", lostReason: r.lost_reason || "", createdAt: r.created_at, acts: Array.isArray(r.activities) ? r.activities : [],
       touched: (r.status && r.status !== "New Leads") || !!r.follow_up || (Array.isArray(r.activities) && r.activities.some((a) => a && /@/.test(a.by || ""))),   // someone has worked on it (status moved, follow-up set, or a person logged something)
       src: { platform: r.meta_platform || "", page: r.meta_page_name || "", form: r.meta_form_name || "", formId: r.meta_form_id || "", campaignId: r.meta_campaign_id || "", campaign: r.meta_campaign_name || "", adset: r.meta_adset_name || "", ad: r.meta_ad_name || "",
@@ -154,7 +154,7 @@ const Data = {
 
   async updateLead(dbId, p) {
     const m = { status: "status", followUp: "follow_up", budget: "budget", location: "location", propertyType: "property_type",
-      bhk: "bhk", priority: "priority", notes: "notes", lostReason: "lost_reason", agent: "manager_name", project: "project", developer: "developer" };
+      bhk: "bhk", priority: "priority", partnerId: "channel_partner_id", notes: "notes", lostReason: "lost_reason", agent: "manager_name", project: "project", developer: "developer" };
     const row = {};
     for (const [k, col] of Object.entries(m)) if (k in p) row[col] = p[k] === "" ? null : p[k];
     if ("agentEmail" in p) row.manager_email = p.agentEmail || null;          // keep the lead's email alert address in step with the person
@@ -188,7 +188,7 @@ const Data = {
   async addLead(f) {
     const { error } = await this.client.from("enquiries").insert({
       name: f.name, phone: f.mobile, email: f.email || null, interest: f.requirement || null, budget: f.budget || null,
-      project: f.project || null, developer: f.developer || null, location: f.location || null, property_type: f.property_type || null, bhk: f.bhk || null, source: f.source || null, status: f.status || "New Leads",
+      project: f.project || null, developer: f.developer || null, location: f.location || null, property_type: f.property_type || null, bhk: f.bhk || null, source: f.source || null, channel_partner_id: f.channel_partner_id ? Number(f.channel_partner_id) : null, status: f.status || "New Leads",
       ...(window.ME && window.ME.role === "employee" && window.ME.member ? { manager_name: window.ME.member.name, manager_email: window.ME.member.email || null } : f.agent ? { manager_name: f.agent, manager_email: f.agentEmail || null } : {}),   // an employee's new lead is always theirs; an admin picks the owner in the form
     });
     if (error) throw error;
@@ -351,6 +351,18 @@ const Data = {
     const { data, error } = await this.client.rpc("phone_matches", args); if (error) throw error; return (data && data[0]) || null;
   },
 
+  // ---- channel partners (Settings): the firms / people who bring leads ----
+  async getChannelPartners() { const { data, error } = await this.client.from("channel_partners").select("*").order("name").limit(1000); if (error) throw error; return data || []; },
+  async partnersCached() { if (!this._cp) { try { this._cp = await this.getChannelPartners(); } catch { this._cp = []; } } return this._cp; },
+  async saveChannelPartner(id, f) {
+    const s = await this.session(), t = (x) => (String(x == null ? "" : x).trim() || null);
+    const row = { name: String(f.name).trim(), firm: t(f.firm), phone: String(f.phone).trim(), email: t(f.email), city: t(f.city), commission_pct: f.commission_pct === "" || f.commission_pct == null ? null : Number(f.commission_pct),
+      rera_no: t(f.rera_no), pan: t(f.pan) && String(f.pan).trim().toUpperCase(), gst: t(f.gst) && String(f.gst).trim().toUpperCase(), status: f.status === "Inactive" ? "Inactive" : "Active", notes: t(f.notes) };
+    const { error } = await (id ? this.client.from("channel_partners").update(row).eq("id", id) : this.client.from("channel_partners").insert({ ...row, created_by: s ? s.user.email : null }));
+    this._cp = null;
+    if (error) throw new Error(/channel_partners_phone_key|duplicate key/.test(error.message || "") ? "A channel partner with this phone number already exists." : error.message);
+  },
+  async deleteChannelPartner(id) { const { error } = await this.client.from("channel_partners").delete().eq("id", id); if (error) throw error; this._cp = null; },
   async getTemplates() { const { data, error } = await this.client.from("message_templates").select("*").order("id").limit(200); if (error) return []; return data || []; },
   async saveTemplate(id, t) {
     const row = { title: String(t.title || "").trim(), body: String(t.body || "").trim() }; if (!row.title || !row.body) throw new Error("Title and message are required");

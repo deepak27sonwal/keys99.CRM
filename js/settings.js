@@ -2,16 +2,17 @@
 (async function () {
   const page = await mountShell("settings");
   if (!page) return;
-  const TABS = [["teams", "Teams", "Team", "users"], ["departments", "Departments", "Department", "briefcase"], ["designations", "Designations", "Designation", "badge-check"], ["cities", "Cities", "City", "building"], ["localities", "Localities", "Locality", "map-pin"], ["templates", "WhatsApp templates", "Template", "message-circle"]];
-  const state = { tpl: [], tab: "teams", q: "", city: null, dept: null, m: { teams: [], departments: [], cities: [], localities: [], designations: [] }, members: [], projects: [], developers: [], leads: [], err: "" };
+  const TABS = [["teams", "Teams", "Team", "users"], ["departments", "Departments", "Department", "briefcase"], ["designations", "Designations", "Designation", "badge-check"], ["cities", "Cities", "City", "building"], ["localities", "Localities", "Locality", "map-pin"], ["templates", "WhatsApp templates", "Template", "message-circle"], ["channel_partners", "Channel partners", "Channel partner", "handshake"]];
+  const state = { tpl: [], cp: [], tab: "teams", q: "", city: null, dept: null, m: { teams: [], departments: [], cities: [], localities: [], designations: [] }, members: [], projects: [], developers: [], leads: [], err: "" };
   const k = (x) => String(x || "").trim().toLowerCase(), cnt = (arr, fn) => arr.filter(fn).length;
   const lastPart = (loc) => String(loc || "").split(",").map((x) => x.trim()).filter(Boolean).pop() || "";
   const headParts = (loc) => String(loc || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, -1).join(", ");
 
+  const tabCount = (key) => (key === "templates" ? state.tpl.length : key === "channel_partners" ? state.cp.length : state.m[key].length);
   async function load() {
     try {
       const [m, members, projects, developers, leads] = await Promise.all([Data.getMasters(), Data.getTeam(), Data.getProjects().catch(() => []), Data.getDevelopers().catch(() => []), Data.getLeads().catch(() => [])]);
-      Object.assign(state, { m, members, projects, developers, leads, err: "" }); state.tpl = await Data.getTemplates();
+      Object.assign(state, { m, members, projects, developers, leads, err: "" }); state.tpl = await Data.getTemplates(); state.cp = await Data.getChannelPartners().catch(() => []);
       if (!state.city || !m.cities.some((c) => c.id === state.city)) state.city = m.cities.length ? m.cities[0].id : null;
       if (!state.dept || !m.departments.some((d) => d.id === state.dept)) state.dept = m.departments.length ? m.departments[0].id : null;
     } catch (e) { state.err = e.message || String(e); }
@@ -52,10 +53,11 @@
   function draw() {
     if (state.err) { page.innerHTML = '<div class="card empty">Could not load settings: ' + esc(state.err) + "</div>"; return; }
     if (state.tab === "templates") return drawTemplates();
+    if (state.tab === "channel_partners") return drawPartners();
     const [, label, noun, icon] = TABS.find((t) => t[0] === state.tab), list = rows(), loc = isChild(state.tab), par = parent(state.tab), noCity = loc && !par.list.length;
     render(page, html`
       <div class="page-head"><div><h1>Settings</h1><p class="sub">The lists below fill the dropdowns across the CRM (team members, leads, projects), so names stay the same everywhere.</p></div></div>
-      <div class="tabs-pill" role="tablist">${TABS.map(([key, l, , ic]) => html`<button type="button" role="tab" class="pill ${key === state.tab ? "active" : ""}" aria-selected="${key === state.tab}" data-tab="${key}">${l} (${key === "templates" ? state.tpl.length : state.m[key].length})</button>`)}</div>
+      <div class="tabs-pill" role="tablist">${TABS.map(([key, l, , ic]) => html`<button type="button" role="tab" class="pill ${key === state.tab ? "active" : ""}" aria-selected="${key === state.tab}" data-tab="${key}">${l} (${tabCount(key)})</button>`)}</div>
       <section class="card p st-card">
         <div class="st-bar fbar"><div class="fb-s"><input class="select st-q" id="stQ" type="search" placeholder="Search ${label.toLowerCase()}…" value="${state.q}" aria-label="Search ${label}"></div><div class="frow">
           ${loc && par.list.length ? html`<label class="st-city">${par.label}<select class="select" id="stCity" aria-label="${par.label}">${par.list.map((c) => html`<option value="${c.id}" ${c.id === par.id ? raw("selected") : raw("")}>${c.name}</option>`)}</select></label>` : raw("")}
@@ -72,7 +74,7 @@
   function drawTemplates() {
     render(page, html`
       <div class="page-head"><div><h1>Settings</h1><p class="sub">The lists below fill the dropdowns across the CRM (team members, leads, projects), so names stay the same everywhere.</p></div></div>
-      <div class="tabs-pill" role="tablist">${TABS.map(([key, l]) => html`<button type="button" role="tab" class="pill ${key === state.tab ? "active" : ""}" aria-selected="${key === state.tab}" data-tab="${key}">${l} (${key === "templates" ? state.tpl.length : state.m[key].length})</button>`)}</div>
+      <div class="tabs-pill" role="tablist">${TABS.map(([key, l]) => html`<button type="button" role="tab" class="pill ${key === state.tab ? "active" : ""}" aria-selected="${key === state.tab}" data-tab="${key}">${l} (${tabCount(key)})</button>`)}</div>
       <section class="card p st-card"><div class="st-bar"><p class="sub" style="flex:1;margin:0">Ready messages for WhatsApp. Use <code>{name}</code>, <code>{project}</code>, <code>{agent}</code> and <code>{phone}</code>; they are filled in for each lead.</p><button type="button" class="btn gold" id="tpAdd"><i data-lucide="plus"></i>Add template</button></div>
         ${state.tpl.length ? html`<ul class="st-list">${state.tpl.map((t) => html`<li><i data-lucide="message-circle" class="st-ic"></i><div class="st-main"><b>${t.title}</b><small class="tp-body">${t.body}</small></div>
           <button type="button" class="icon-btn" data-tedit="${t.id}" aria-label="Edit ${t.title}"><i data-lucide="pencil"></i></button><button type="button" class="icon-btn" data-tdel="${t.id}" aria-label="Delete ${t.title}"><i data-lucide="trash-2"></i></button></li>`)}</ul>`
@@ -86,6 +88,48 @@
     openModal(t ? "Edit template" : "Add template", html`<div class="form">${field("Title *", "title", t ? t.title : "", "text", 'required maxlength="60" placeholder="e.g. Site visit invite"', "full")}
       <label class="full">Message * <small class="muted">({name} {project} {agent} {phone})</small><textarea name="body" rows="5" required maxlength="900" placeholder="Hi {name}, thank you for your interest in {project}…">${t ? t.body : ""}</textarea></label></div>`,
       async (f) => { await Data.saveTemplate(t ? t.id : null, f); toast("Saved"); await refresh(); }, "Save");
+  }
+
+  // ---- Channel partners: the firms / people who bring leads. A lead can be linked to one (Source = Channel Partner). ----
+  const leadsOf = (p) => state.leads.filter((l) => l.partnerId === p.id).length;
+  function drawPartners() {
+    const q = k(state.q), list = state.cp.filter((p) => !q || k([p.name, p.firm, p.phone, p.email, p.city, p.rera_no].join(" ")).includes(q));
+    render(page, html`
+      <div class="page-head"><div><h1>Settings</h1><p class="sub">The lists below fill the dropdowns across the CRM (team members, leads, projects), so names stay the same everywhere.</p></div></div>
+      <div class="tabs-pill" role="tablist">${TABS.map(([key, l]) => html`<button type="button" role="tab" class="pill ${key === state.tab ? "active" : ""}" aria-selected="${key === state.tab}" data-tab="${key}">${l} (${tabCount(key)})</button>`)}</div>
+      <section class="card p st-card"><div class="st-bar"><p class="sub" style="flex:1;margin:0">The firms and people who bring you leads. Pick one on a lead whose source is Channel Partner.</p>
+        <label class="pp-search fb-s"><i data-lucide="search"></i><input id="cpq" type="search" placeholder="Search partners…" value="${state.q}" aria-label="Search channel partners"></label>
+        <button type="button" class="btn gold" id="cpAdd"><i data-lucide="plus"></i>Add channel partner</button></div>
+        ${list.length ? html`<ul class="st-list">${list.map((p) => html`<li data-id="${p.id}"><i data-lucide="handshake" class="st-ic"></i><div class="st-main"><b>${p.name}${p.firm ? " · " + p.firm : ""}</b>
+          <small>${[p.phone, p.email, p.city, p.rera_no ? "RERA " + p.rera_no : "", p.commission_pct != null ? p.commission_pct + "% share" : ""].filter(Boolean).join(" · ")}</small></div>
+          <span class="badge ${p.status === "Active" ? "b-Completed" : "b-Cancelled"}">${p.status}</span><span class="st-use">${leadsOf(p)} ${leadsOf(p) === 1 ? "lead" : "leads"}</span>
+          <button type="button" class="icon-btn" data-cpedit="${p.id}" aria-label="Edit ${p.name}"><i data-lucide="pencil"></i></button><button type="button" class="icon-btn" data-cpdel="${p.id}" aria-label="Delete ${p.name}"><i data-lucide="trash-2"></i></button></li>`)}</ul>`
+          : html`<div class="empty-sm">${state.q ? "Nothing matches your search." : "No channel partners yet. Add the first one."}</div>`}</section>`);
+    page.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; state.q = ""; draw(); }));
+    const qi = page.querySelector("#cpq"); qi.oninput = () => { state.q = qi.value; const pos = qi.selectionStart; drawPartners(); const n = page.querySelector("#cpq"); n.focus(); try { n.setSelectionRange(pos, pos); } catch { /* not supported */ } };
+    page.querySelector("#cpAdd").onclick = () => openPartner(null);
+    page.querySelectorAll("[data-cpedit]").forEach((b) => (b.onclick = () => openPartner(state.cp.find((p) => p.id === Number(b.dataset.cpedit)))));
+    page.querySelectorAll("[data-cpdel]").forEach((b) => (b.onclick = async () => {
+      const p = state.cp.find((x) => x.id === Number(b.dataset.cpdel)); if (!p) return; const n = leadsOf(p);
+      if (!confirm('Delete the channel partner "' + p.name + '"?' + (n ? " " + n + (n === 1 ? " lead is" : " leads are") + " linked to them; they stay, without a partner." : ""))) return;
+      try { await Data.deleteChannelPartner(p.id); toast("Deleted"); await refresh(); } catch (e) { alert("Could not delete: " + e.message); }
+    }));
+  }
+  function openPartner(p) {
+    const cities = state.m.cities.map((c) => c.name);
+    openModal(p ? "Edit channel partner" : "Add channel partner", html`<div class="form">
+      ${field("Contact name *", "name", p ? p.name : "", "text", 'required maxlength="80"')}${field("Firm / company", "firm", p ? p.firm || "" : "", "text", 'maxlength="100"')}
+      ${field("Phone *", "phone", p ? p.phone : "", "tel", 'required maxlength="20"')}${field("Email", "email", p ? p.email || "" : "", "email", 'maxlength="120"')}
+      ${comboField("City", "city", p ? p.city || "" : "", { placeholder: "Pick a city or type one" })}${field("Commission share (%)", "commission_pct", p && p.commission_pct != null ? p.commission_pct : "", "number", 'step="0.01" min="0" max="100"')}
+      ${field("RERA number", "rera_no", p ? p.rera_no || "" : "", "text", 'maxlength="30"')}${field("PAN", "pan", p ? p.pan || "" : "", "text", 'maxlength="10" style="text-transform:uppercase"')}
+      ${field("GSTIN", "gst", p ? p.gst || "" : "", "text", 'maxlength="15" style="text-transform:uppercase"')}${selectField("Status", "status", ["Active", "Inactive"], p ? p.status : "Active")}
+      <label class="full">Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Anything worth remembering about this partner">${p ? p.notes || "" : ""}</textarea></label></div>`,
+      async (f) => {
+        const dig = (x) => String(x || "").replace(/\D/g, "").slice(-10);
+        if (state.cp.some((x) => (!p || x.id !== p.id) && dig(x.phone) === dig(f.phone))) throw new Error("A channel partner with this phone number already exists.");
+        await Data.saveChannelPartner(p ? p.id : null, f); toast(p ? "Saved" : "Channel partner added"); await refresh();
+      }, p ? "Save" : "Add");
+    const mod = [...document.querySelectorAll(".overlay.open")].pop().querySelector(".modal"); wireCombo(mod, "city", () => cities);
   }
 
   const refresh = async () => { await load(); draw(); };
