@@ -100,10 +100,10 @@
       <section class="card p st-card"><div class="st-bar"><p class="sub" style="flex:1;margin:0">The firms and people who bring you leads. Pick one on a lead whose source is Channel Partner.</p>
         <label class="pp-search fb-s"><i data-lucide="search"></i><input id="cpq" type="search" placeholder="Search partners…" value="${state.q}" aria-label="Search channel partners"></label>
         <button type="button" class="btn gold" id="cpAdd"><i data-lucide="plus"></i>Add channel partner</button></div>
-        ${list.length ? html`<ul class="st-list">${list.map((p) => html`<li data-id="${p.id}"><i data-lucide="handshake" class="st-ic"></i><div class="st-main"><b>${p.name}${p.firm ? " · " + p.firm : ""}</b>
+        ${list.length ? html`<ul class="st-list">${list.map((p) => html`<li data-id="${p.id}"><i data-lucide="handshake" class="st-ic"></i><div class="st-main"><b class="cp-firm">${p.firm || p.name}</b>${p.firm ? html`<span class="cp-contact">${p.name}</span>` : raw("")}
           <small>${[p.phone, p.email, p.city, p.rera_no ? "RERA " + p.rera_no : "", p.commission_pct != null ? p.commission_pct + "% share" : ""].filter(Boolean).join(" · ")}</small></div>
           <span class="badge ${p.status === "Active" ? "b-Completed" : "b-Cancelled"}">${p.status}</span><span class="st-use">${leadsOf(p)} ${leadsOf(p) === 1 ? "lead" : "leads"}</span>
-          <button type="button" class="icon-btn" data-cpedit="${p.id}" aria-label="Edit ${p.name}"><i data-lucide="pencil"></i></button><button type="button" class="icon-btn" data-cpdel="${p.id}" aria-label="Delete ${p.name}"><i data-lucide="trash-2"></i></button></li>`)}</ul>`
+          <button type="button" class="icon-btn" data-cpedit="${p.id}" aria-label="Edit ${p.firm || p.name}"><i data-lucide="pencil"></i></button><button type="button" class="icon-btn" data-cpdel="${p.id}" aria-label="Delete ${p.firm || p.name}"><i data-lucide="trash-2"></i></button></li>`)}</ul>`
           : html`<div class="empty-sm">${state.q ? "Nothing matches your search." : "No channel partners yet. Add the first one."}</div>`}</section>`);
     page.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; state.q = ""; draw(); }));
     const qi = page.querySelector("#cpq"); qi.oninput = () => { state.q = qi.value; const pos = qi.selectionStart; drawPartners(); const n = page.querySelector("#cpq"); n.focus(); try { n.setSelectionRange(pos, pos); } catch { /* not supported */ } };
@@ -111,18 +111,19 @@
     page.querySelectorAll("[data-cpedit]").forEach((b) => (b.onclick = () => openPartner(state.cp.find((p) => p.id === Number(b.dataset.cpedit)))));
     page.querySelectorAll("[data-cpdel]").forEach((b) => (b.onclick = async () => {
       const p = state.cp.find((x) => x.id === Number(b.dataset.cpdel)); if (!p) return; const n = leadsOf(p);
-      if (!confirm('Delete the channel partner "' + p.name + '"?' + (n ? " " + n + (n === 1 ? " lead is" : " leads are") + " linked to them; they stay, without a partner." : ""))) return;
+      if (!confirm('Delete the channel partner "' + (p.firm || p.name) + '"?' + (n ? " " + n + (n === 1 ? " lead is" : " leads are") + " linked to them; they stay, without a partner." : ""))) return;
       try { await Data.deleteChannelPartner(p.id); toast("Deleted"); await refresh(); } catch (e) { alert("Could not delete: " + e.message); }
     }));
   }
   function openPartner(p) {
     const cities = state.m.cities.map((c) => c.name);
     openModal(p ? "Edit channel partner" : "Add channel partner", html`<div class="form">
-      ${field("Contact name *", "name", p ? p.name : "", "text", 'required maxlength="80"')}${field("Firm / company", "firm", p ? p.firm || "" : "", "text", 'maxlength="100"')}
-      ${field("Phone *", "phone", p ? p.phone : "", "tel", 'required maxlength="20"')}${field("Email", "email", p ? p.email || "" : "", "email", 'maxlength="120"')}
-      ${comboField("City", "city", p ? p.city || "" : "", { placeholder: "Pick a city or type one" })}${field("Commission share (%)", "commission_pct", p && p.commission_pct != null ? p.commission_pct : "", "number", 'step="0.01" min="0" max="100"')}
-      ${field("RERA number", "rera_no", p ? p.rera_no || "" : "", "text", 'maxlength="30"')}${field("PAN", "pan", p ? p.pan || "" : "", "text", 'maxlength="10" style="text-transform:uppercase"')}
-      ${field("GSTIN", "gst", p ? p.gst || "" : "", "text", 'maxlength="15" style="text-transform:uppercase"')}${selectField("Status", "status", ["Active", "Inactive"], p ? p.status : "Active")}
+      ${field("Company name *", "firm", p ? p.firm || "" : "", "text", 'required maxlength="100" data-rule="name"', "full")}
+      ${field("Contact name *", "name", p ? p.name : "", "text", 'required maxlength="80" data-rule="name"')}${field("Phone *", "phone", p ? p.phone : "", "tel", 'required maxlength="20" data-rule="phone"')}
+      ${field("Email", "email", p ? p.email || "" : "", "email", 'maxlength="120" data-rule="email"')}${comboField("City", "city", p ? p.city || "" : "", { placeholder: "Pick a city or type one" })}
+      ${field("Commission share (%)", "commission_pct", p && p.commission_pct != null ? p.commission_pct : "", "number", 'step="0.01" min="0" max="100" data-rule="percent"')}${field("RERA number", "rera_no", p ? p.rera_no || "" : "", "text", 'maxlength="30" data-rule="rera"')}
+      ${field("PAN", "pan", p ? p.pan || "" : "", "text", 'maxlength="10" data-rule="pan" data-format="upper"')}${field("GSTIN", "gst", p ? p.gst || "" : "", "text", 'maxlength="15" data-rule="gst" data-format="upper"')}
+      ${selectField("Status", "status", ["Active", "Inactive"], p ? p.status : "Active", "full")}
       <label class="full">Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Anything worth remembering about this partner">${p ? p.notes || "" : ""}</textarea></label></div>`,
       async (f) => {
         const dig = (x) => String(x || "").replace(/\D/g, "").slice(-10);
