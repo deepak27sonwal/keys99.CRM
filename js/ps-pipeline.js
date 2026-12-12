@@ -204,6 +204,14 @@
     if (site) { const r = doc.splitTextToSize("Site Address : " + site, 270); doc.text(r, 297.5, y + 30, { align: "center" }); }
     return y + 86;
   }
+  // "Powered by keys99.com" at the foot of every page of a PDF (call once, just before saving).
+  function pdfFooter(doc) {
+    for (let i = 1; i <= doc.getNumberOfPages(); i++) {
+      doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(120);
+      const w = doc.getTextWidth("Powered by keys99.com"), x = (doc.internal.pageSize.getWidth() - w) / 2, y = doc.internal.pageSize.getHeight() - 24, pw = doc.getTextWidth("Powered by ");
+      doc.text("Powered by ", x, y); doc.setTextColor(15, 122, 107); doc.textWithLink("keys99.com", x + pw, y, { url: "https://keys99.com" }); doc.setTextColor(0);
+    }
+  }
   function pdfBank(doc, pr, y) {
     const L = 48, R = 547, W = R - L, bank = [["Name of Beneficiary", pr.bank_beneficiary], ["Name Of Bank", pr.bank_name], ["Beneficiary account", pr.bank_account], ["IFSC Code", pr.bank_ifsc], ["Address Of Bank", pr.bank_branch]].filter(([, v]) => v);
     if (!bank.length) return y;
@@ -242,7 +250,7 @@
     if (pr.rera_no) para("RERA Registration No : " + pr.rera_no, { gap: 2 });
     if (devName) { font(false, 10); doc.text("For ", L, y); font(true, 10); doc.text(devName, L + 20, y); y += 40; }
     para("Authorized Signatory", { gap: 0 }); para("(This is a computer generated letter, signature not required.)", { size: 9, gap: 0 });
-    doc.save(pdfName("Demand-Letter", m, d.title));
+    pdfFooter(doc); doc.save(pdfName("Demand-Letter", m, d.title));
   }
   // Booking details (mandate projects): a one-page confirmation of the booking in the developer's letterhead, shared like a payment demand.
   async function bookingLetter(m, pr) {
@@ -265,7 +273,7 @@
     if (pr.rera_no) para("RERA Registration No : " + pr.rera_no, { gap: 2 });
     if (devName) { font(false, 10); doc.text("For ", L, y); font(true, 10); doc.text(devName, L + 20, y); y += 40; }
     para("Authorized Signatory", { gap: 0 }); para("(This is a computer generated letter, signature not required.)", { size: 9, gap: 0 });
-    doc.save(pdfName("Booking-Details", m));
+    pdfFooter(doc); doc.save(pdfName("Booking-Details", m));
   }
   async function shareBooking(m) {
     let pr = null; try { pr = (await Data.getProjects()).find((p) => k(p.name) === k(m.project)) || null; } catch { /* no letterhead */ }
