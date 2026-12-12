@@ -143,10 +143,10 @@
       toast("Agreement saved"); await refresh(); });
     aside.querySelectorAll("[data-chg]").forEach((b) => (b.onclick = guard(async () => {
       const col = b.dataset.chg, def = PS_CHARGES.find((c) => c[1] === col), now = !m.chg[def[0]], next = { ...m.chg, [def[0]]: now }, all = next.stamp && next.reg && next.gst, patch = { [col]: now };
-      const move = all && ["Draft pending", "Draft shared"].includes(m.agreement.status); if (move) patch.agreement_status = "Agreement schedule";     // all three in: the agreement is scheduled
+      const move = all && ["Draft pending", "Draft shared"].includes(m.agreement.status), moved = all && m.stage === "Post Sale"; if (move) patch.agreement_status = "Agreement schedule";     // all three in: the agreement is scheduled
       await Data.savePostSales(m.id, patch);
-      await logPS(m, def[2] + (now ? " received" : " pending"), def[2] + ": " + (now ? "Received" : "Pending") + (all ? " · all three received, moved to Agreement scheduled" : ""));
-      toast(all ? "All three received — moved to Agreement scheduled" : def[2] + " marked " + (now ? "received" : "pending")); await refresh(); })));
+      await logPS(m, def[2] + (now ? " received" : " pending"), def[2] + ": " + (now ? "Received" : "Pending") + (moved ? " · all three received, moved to Agreement scheduled" : ""));
+      toast(moved ? "All three received — moved to Agreement scheduled" : def[2] + " marked " + (now ? "received" : "pending")); await refresh(); })));
     $("#pCost").onsubmit = guard(async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), pct = Number(f.stamp_duty_pct), reg = Number(f.registration_value);
       if (!(pct >= 0 && pct <= 100)) throw new Error("Stamp duty must be between 0 and 100%."); if (!(reg >= 0)) throw new Error("Registration must be 0 or more.");
