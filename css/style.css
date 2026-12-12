@@ -2205,3 +2205,5 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 .cp-firm{display:block;font-size:17px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}.cp-contact{display:block;font-size:14px;color:var(--text);margin-top:1px}
 .st-bar .pp-search{flex:0 1 260px;min-width:180px}.st-bar .pp-search input{padding:7px 0;font-size:14px}
 @media(max-width:900px){.st-bar .pp-search{flex:none;width:100%;min-width:0}}
+.ps-chg{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.ps-chg span,.chg-st{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;border:1px solid transparent}
+.ps-chg .rec,.chg-st.rec{background:#e3f6ee;color:#0f7a6b;border-color:#bfe8da}.ps-chg .pen,.chg-st.pen{background:#fdf1d9;color:#8a5a00;border-color:#f3dba5}
