@@ -1835,3 +1835,9 @@ create policy "signed-in read channel partners" on public.channel_partners for s
 -- the partner a lead came through (the partner can be deleted: the lead keeps its other details)
 alter table public.enquiries add column if not exists channel_partner_id bigint references public.channel_partners(id) on delete set null;
 create index if not exists enquiries_channel_partner_idx on public.enquiries (channel_partner_id);
+
+-- Stamp duty, registration and GST: each is Received or Pending. All three received moves the booking to Agreement scheduled.
+alter table public.post_sales
+  add column if not exists stamp_duty_received boolean not null default false,
+  add column if not exists registration_received boolean not null default false,
+  add column if not exists gst_received boolean not null default false;

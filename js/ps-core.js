@@ -16,7 +16,7 @@ function psStage(m) {
   const st = m.agreement.status, done = psSigned(st), settled = m.demands.length > 0 && m.demands.every((d) => d.balance <= 0) && m.received >= m.expected;     // every single demand paid, not just the totals
   if (done && settled) return "Closed";
   if (done) return "Agreement done";     // Agreement done and the Stamp Duty / Registration / GST Received statuses (they only follow the agreement)
-  if (st === "Agreement schedule") return "Agreement scheduled";
+  if (st === "Agreement schedule" || (m.chg && m.chg.all)) return "Agreement scheduled";     // the agreement is scheduled by hand, or automatically once stamp duty, registration and GST are all received
   return "Post Sale";
 }
 
@@ -29,6 +29,9 @@ function psCost(agreement, stampPct = PS_STAMP_PCT, reg = PS_REG_VALUE) {
   const stamp = Math.round(v * pct) / 100, gst = Math.round(v * gstPct) / 100, registration = v > 0 ? r : 0;
   return { agreement: v, stampPct: pct, regSetting: r, stamp, registration, gstPct, gst, total: v + stamp + registration + gst };
 }
+// Stamp duty, registration and GST each read Received or Pending; when all three are received the booking moves to Agreement scheduled.
+const PS_CHARGES = [["stamp", "stamp_duty_received", "Stamp duty"], ["reg", "registration_received", "Registration"], ["gst", "gst_received", "GST"]];
+function psCharges(a) { const c = {}; PS_CHARGES.forEach(([k, col]) => { c[k] = !!(a && a[col]); }); c.all = c.stamp && c.reg && c.gst; c.count = [c.stamp, c.reg, c.gst].filter(Boolean).length; return c; }
 // One model per booking from the raw rows. `leads` are the CRM leads (Data.getLeads), `raw` = { ps, d, p, r } from Data.getPostSales().
 function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const byLead = new Map(leads.map((l) => [l.dbId, l])), by = (rows) => { const m = new Map(); (rows || []).forEach((x) => { (m.get(x.booking_id) || m.set(x.booking_id, []).get(x.booking_id)).push(x); }); return m; };
@@ -45,6 +48,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
       agreement, demands, payments: pays, receipts: recs, demanded: demands.reduce((t, d) => t + d.amount, 0), paid: pays.reduce((t, p) => t + psNum(p.amount), 0),
       expected: psNum(b.commission_amount), received: recs.reduce((t, r) => t + psNum(r.amount), 0), lastPaid: pays.map((p) => p.paid_on).sort().pop() || "" };
     m.lastPay = [...pays].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on)) || y.id - x.id)[0] || null;     // the latest payment (amount and date)
+    m.chg = psCharges(a);
     m.cost = psCost(m.value, a.stamp_duty_pct == null ? PS_STAMP_PCT : a.stamp_duty_pct, a.registration_value == null ? PS_REG_VALUE : a.registration_value);
     m.stage = psStage(m, today);
     const open = m.demands.filter((d) => d.balance > 0 && d.due).sort((x, y) => x.due - y.due)[0];

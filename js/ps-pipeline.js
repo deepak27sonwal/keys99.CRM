@@ -31,7 +31,7 @@
   const kpi = (label, val, sub, icon, cls = "") => html`<div class="kpi ps-kpi ${cls}"><i data-lucide="${icon}"></i><div><div class="val">${val}</div><div class="lbl">${label}</div>${sub ? html`<div class="sub-l">${sub}</div>` : raw("")}</div></div>`;
   function card(m, col) {
     const done = false, bar = m.demanded ? Math.min(100, Math.round((m.paid / m.demanded) * 100)) : 0;
-    const lines = html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${psVal(m)}</b></div><div class="ps-ln"><i data-lucide="calendar"></i>Booked: ${fmtDayTime(m.bookedTs)}</div><div class="ps-ln"><i data-lucide="calculator"></i>Total value: <b>${m.pending ? "—" : fmtMoney(m.cost.total)}</b></div><div class="ps-ln"><i data-lucide="file-text"></i>Status: <b>${m.agreement.status}</b></div>
+    const lines = html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${psVal(m)}</b></div><div class="ps-ln"><i data-lucide="calendar"></i>Booked: ${fmtDayTime(m.bookedTs)}</div><div class="ps-ln"><i data-lucide="calculator"></i>Total value: <b>${m.pending ? "—" : fmtMoney(m.cost.total)}</b></div><div class="ps-ln"><i data-lucide="file-text"></i>Status: <b>${m.agreement.status}</b></div>${m.pending ? raw("") : html`<div class="ps-chg">${PS_CHARGES.map(([k, , n]) => html`<span class="${m.chg[k] ? "rec" : "pen"}" title="${n}: ${m.chg[k] ? "Received" : "Pending"}">${n} · ${m.chg[k] ? "Received" : "Pending"}</span>`)}</div>`}
       ${m.demanded ? html`<div class="ps-ln"><i data-lucide="wallet"></i>Paid: <b>${fmtMoney(m.paid)}</b> / ${fmtMoney(m.demanded)} (${bar}%)</div><div class="ps-bar"><i style="width:${bar}%"></i></div>` : raw("")}${m.expected ? html`<div class="ps-ln"><i data-lucide="hand-coins"></i>Brokerage: <b>${fmtMoney(m.received)}</b> / ${fmtMoney(m.expected)}</div>` : raw("")}`;
     const due = done ? html`<div class="ps-due"><i data-lucide="calendar"></i>Closed: ${m.lastPaid ? shortD(psDate(m.lastPaid)) : "—"}</div>` : m.nextDue ? html`<div class="ps-due ${m.overdue ? "over" : ""}"><i data-lucide="calendar"></i>Due: ${shortD(m.nextDue)}</div>` : raw("");
     return html`<div class="kb-card ps-card" ${m.pending ? raw("data-pending") : raw("")} data-bk="${m.id}" tabindex="0" role="button" aria-label="${m.name}, ${m.bk}, ${m.stage}" style="--stage:${PS_STAGE_COLOR[m.stage]}">
@@ -97,6 +97,8 @@
   const onKey = (e) => { if (e.key === "Escape" && panel && !document.querySelector(".overlay.open")) closePanel(); };
   function closePanel() { state.sel = null; if (panel) { panel.remove(); panel = null; document.removeEventListener("keydown", onKey); } }
   const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert("Could not save: " + (e.message || e)); } };
+  // Received / Pending toggle for one of the three charges
+  const chgBtn = (m, k) => { const col = PS_CHARGES.find((c) => c[0] === k), on = m.chg[k]; return html`<span class="chg-st ${on ? "rec" : "pen"}">${on ? "Received" : "Pending"}</span> <button type="button" class="btn sm" data-chg="${col[1]}">${on ? "Mark pending" : "Mark received"}</button>`; };
   function renderPanel() {
     const m = M.find((x) => x.id === state.sel); if (!panel) return; if (!m) { closePanel(); return; }
     const a = m.agreement, ps = (d) => (d ? ymd(d) : "");
@@ -109,10 +111,10 @@
       if (window.lucide) lucide.createIcons(); return;
     }
     aside.innerHTML = html`<div class="psp-h"><div><b>${m.name}</b><small>${m.bk} · ${m.project}${m.flat ? " · " + m.flat : ""}</small></div><div class="psp-hb"><button type="button" class="btn sm" id="pHist"><i data-lucide="history"></i>History</button><button type="button" class="icon-btn" id="pClose" aria-label="Close"><i data-lucide="x"></i></button></div></div>
-      <div class="psp-b"><div class="ps-chip st-${sc(m.stage)}">${m.agreement.status}</div>
+      <div class="psp-b"><div class="ps-chip st-${sc(m.stage)}">${m.stage === "Agreement scheduled" && m.agreement.status !== "Agreement schedule" ? "Agreement scheduled" : m.agreement.status}</div>
       <section class="psp-s"><h4>Booking</h4><dl class="psp-kv"><dt>Sale value</dt><dd>${psVal(m)}</dd>${Number(m.b.booking_amount) ? html`<dt>Booking amount</dt><dd>${fmtMoney(Number(m.b.booking_amount))}</dd>` : raw("")}<dt>Booked</dt><dd>${fmtDayTime(m.bookedTs)}</dd>${m.config ? html`<dt>Configuration</dt><dd>${m.config}</dd>` : raw("")}${m.b.closing_manager_name || m.b.closing_manager_mobile ? html`<dt>Closing manager</dt><dd>${m.b.closing_manager_name || ""} ${m.b.closing_manager_mobile ? html`<a href="${telHref(m.b.closing_manager_mobile)}">${m.b.closing_manager_mobile}</a>` : raw("")}</dd>` : raw("")}
         <dt>Developer</dt><dd>${m.developer || "—"}</dd><dt>Executive</dt><dd>${m.agent || "Unassigned"}</dd><dt>Agreement</dt><dd>${a.status}${!psSigned(a.status) && a.due ? " · due " + shortD(a.due) : ""}</dd>${m.lastPay ? html`<dt>Last payment</dt><dd>${psLastPaid(m)}</dd>` : raw("")}${m.nextDue && m.stage !== "Closed" ? html`<dt>Next due</dt><dd>${shortD(m.nextDue)}</dd>` : raw("")}<dt>Payment progress</dt><dd><div class="pc-prog"><div class="ps-bar"><i style="width:${psProgress(m)}%"></i></div><b>${psProgress(m)}%</b></div></dd></dl><a class="btn sm" href="customer.html?id=${m.lead.id}"><i data-lucide="user"></i>Open lead profile</a> <button type="button" class="btn sm" id="pEditBk"><i data-lucide="pencil"></i>Edit booking details</button></section>
-      <section class="psp-s"><h4>Total value</h4><dl class="psp-kv"><dt>Agreement value</dt><dd>${fmtMoney(m.cost.agreement)}</dd><dt>Stamp duty (${m.cost.stampPct}%)</dt><dd>${fmtMoney(m.cost.stamp)}</dd><dt>Registration</dt><dd>${fmtMoney(m.cost.registration)}</dd><dt>GST (${m.cost.gstPct}%)</dt><dd>${fmtMoney(m.cost.gst)}</dd><dt><b>Total value</b></dt><dd><b>${fmtMoney(m.cost.total)}</b></dd></dl>
+      <section class="psp-s"><h4>Total value</h4><dl class="psp-kv"><dt>Agreement value</dt><dd>${fmtMoney(m.cost.agreement)}</dd><dt>Stamp duty (${m.cost.stampPct}%)</dt><dd>${fmtMoney(m.cost.stamp)} ${chgBtn(m, "stamp")}</dd><dt>Registration</dt><dd>${fmtMoney(m.cost.registration)} ${chgBtn(m, "reg")}</dd><dt>GST (${m.cost.gstPct}%)</dt><dd>${fmtMoney(m.cost.gst)} ${chgBtn(m, "gst")}</dd><dt><b>Total value</b></dt><dd><b>${fmtMoney(m.cost.total)}</b></dd></dl>
         <form id="pCost" class="psp-f"><label>Stamp duty (%)<input type="number" name="stamp_duty_pct" min="0" max="100" step="0.01" value="${m.cost.stampPct}" required></label><label>Registration (₹)<input type="number" name="registration_value" min="0" step="1" value="${m.cost.regSetting}" required></label>
         <p class="full muted" style="font-size:12px;margin:0">GST: ${m.cost.gstPct}% (5% above ₹45 lakh, 1% up to ₹45 lakh) on the agreement value.</p><div class="full"><button class="btn gold sm" type="submit">Save charges</button></div></form></section>
       <section class="psp-s"><h4>Agreement</h4><form id="pAgr" class="psp-f"><label>Status<select name="agreement_status">${PS_AGREEMENT.map((s) => html`<option ${s === a.status ? raw("selected") : raw("")}>${s}</option>`)}</select></label>
@@ -139,6 +141,12 @@
       if (due !== ymd(was.due)) ch.push("Agreement due: " + (due || "none"));
       if (ch.length) await logPS(m, f.agreement_status !== was.status ? "Status" : "Agreement", ch.join("; "));
       toast("Agreement saved"); await refresh(); });
+    aside.querySelectorAll("[data-chg]").forEach((b) => (b.onclick = guard(async () => {
+      const col = b.dataset.chg, def = PS_CHARGES.find((c) => c[1] === col), now = !m.chg[def[0]], next = { ...m.chg, [def[0]]: now }, all = next.stamp && next.reg && next.gst, patch = { [col]: now };
+      const move = all && ["Draft pending", "Draft shared"].includes(m.agreement.status); if (move) patch.agreement_status = "Agreement schedule";     // all three in: the agreement is scheduled
+      await Data.savePostSales(m.id, patch);
+      await logPS(m, def[2] + (now ? " received" : " pending"), def[2] + ": " + (now ? "Received" : "Pending") + (all ? " · all three received, moved to Agreement scheduled" : ""));
+      toast(all ? "All three received — moved to Agreement scheduled" : def[2] + " marked " + (now ? "received" : "pending")); await refresh(); })));
     $("#pCost").onsubmit = guard(async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), pct = Number(f.stamp_duty_pct), reg = Number(f.registration_value);
       if (!(pct >= 0 && pct <= 100)) throw new Error("Stamp duty must be between 0 and 100%."); if (!(reg >= 0)) throw new Error("Registration must be 0 or more.");
