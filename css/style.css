@@ -2210,3 +2210,4 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 
 @media(max-width:600px){.kpis.k6.pp-k{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .unit-in{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--b-ffffff);padding-right:12px}.unit-in input{flex:1;min-width:0;border:0!important;box-shadow:none!important;background:none}.unit-in b{font-weight:600;font-size:13px;color:var(--muted);white-space:nowrap}.unit-in:focus-within{border-color:var(--brand-500);box-shadow:0 0 0 3px rgba(15,122,107,.15)}
+.ps-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.ps-acts .ps-hist-btn{margin-top:0;text-decoration:none}.ps-call-btn{color:var(--t-15803d,#15803d);border-color:color-mix(in srgb,#16a34a 40%,var(--line))}.ps-call-btn:hover{background:color-mix(in srgb,#16a34a 10%,transparent);border-color:#16a34a;color:#15803d}
