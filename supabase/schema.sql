@@ -579,6 +579,9 @@ create policy "employee own team row" on public.team_members for select to authe
 -- admin only: settings, integrations, forms, project distribution, legacy tables
 drop policy if exists "CRM users manage settings" on public.app_settings;
 create policy "admin all settings" on public.app_settings for all to authenticated using (public.is_admin()) with check (public.is_admin());
+insert into public.app_settings (key, value) values ('booking_note_default', '""'::jsonb), ('booking_terms_default', '""'::jsonb) on conflict (key) do nothing;
+drop policy if exists "all read booking defaults" on public.app_settings;
+create policy "all read booking defaults" on public.app_settings for select to authenticated using (key in ('booking_note_default', 'booking_terms_default'));
 drop policy if exists "CRM users manage integrations" on public.integrations;
 create policy "admin all integrations" on public.integrations for all to authenticated using (public.is_admin()) with check (public.is_admin());
 drop policy if exists "CRM users read integration events" on public.integration_events;
