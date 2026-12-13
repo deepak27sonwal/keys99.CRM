@@ -221,7 +221,7 @@
   }
   async function demandLetter(m, d, x) {
     const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 48, R = 547, W = R - L, pr = x.pr || {}, devName = pr.signatory_company || m.developer || "";
-    const rs = (n) => (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
+    const rs = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); }, dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
     const proj = m.project && m.project !== "—" ? m.project : "", site = pr.site_address || "";
     const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
     let y = pdfHeader(doc, pr, proj || "Demand Letter", site);
@@ -255,7 +255,7 @@
   // Booking details (mandate projects): a one-page confirmation of the booking in the developer's letterhead, shared like a payment demand.
   async function bookingLetter(m, pr) {
     const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 40, R = 555, W = R - L, X1 = L + 150, X2 = L + 330, X3 = L + 400;
-    const rs = (n) => (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
+    const rs = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); }, dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
     const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
     const b = m.b || {}, c = m.cost, amt = Number(b.booking_amount) || 0, wing = String(b.wing_no || "").trim(), has = (v) => String(v == null ? "" : v).trim() !== "";
     const dfl = m.bookingDefaults || {}, projUp = String(m.project && m.project !== "—" ? m.project : "").toUpperCase(), fill = (t) => String(t).replace(/\{\s*project\s*name\s*\}/gi, projUp), note = fill(pr.booking_note || dfl.note || "").trim(), terms = fill(pr.booking_terms || dfl.terms || "").split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
