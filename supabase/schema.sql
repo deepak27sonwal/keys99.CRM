@@ -1792,6 +1792,8 @@ alter table public.projects
   add column if not exists bank_branch text,
   add column if not exists signatory_company text,
   add column if not exists letter_terms text,
+  add column if not exists booking_note text,
+  add column if not exists booking_terms text,
   add column if not exists logo_left text,     -- small data: URL (client-resized) shown top-left on the letter
   add column if not exists logo_right text;
 alter table public.payment_demands
