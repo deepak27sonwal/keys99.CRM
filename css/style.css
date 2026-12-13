@@ -376,7 +376,7 @@ table{width:100%;border-collapse:collapse}
 .form label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--t-334155)}
 .form input,.form select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-weight:400}
 .form .full{grid-column:1/-1}
-.modal .actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.modal .actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}
 .banner{background:var(--b-fffbeb);border:1px solid var(--gold-400);color:var(--t-92400e);border-radius:8px;padding:8px 14px;margin-bottom:16px;font-size:13px}
 .empty{padding:40px;text-align:center;color:var(--muted)}
 
