@@ -253,7 +253,7 @@ async function mountPropertyPage(kind) {
     page.querySelector("#ppReg").onclick = () => openForm(null);
     const dfb = page.querySelector("#ppDefTerms"); if (dfb) dfb.onclick = async () => {
       let d = { note: "", terms: "" }; try { d = await Data.getBookingDefaults(); } catch { /* start empty */ }
-      showDialog("Default booking terms", html`<div class="form"><small class="full muted">Used on the Booking details PDF for any project that has no booking note / terms of its own.</small>
+      showDialog("Default booking terms", html`<div class="form"><small class="full muted">Used on the Booking details PDF for any project that has no booking note / terms of its own. Write {project name} where the project's own name should appear.</small>
         <label class="full">Booking note<textarea id="dfNote" rows="3">${d.note}</textarea></label><label class="full">Terms &amp; conditions <small class="muted">(one per line)</small><textarea id="dfTerms" rows="8">${d.terms}</textarea></label></div>`,
         [["Cancel", null], ["Save", async (close) => { await Data.setBookingDefaults({ note: document.getElementById("dfNote").value.trim(), terms: document.getElementById("dfTerms").value.trim() }); toast("Default booking terms saved"); close(); }, "gold"]], true);
     };
