@@ -1638,6 +1638,9 @@ end $$;
 alter table public.bookings
   add column if not exists configuration text,
   add column if not exists wing_no text,
+  add column if not exists floor_no text,
+  add column if not exists carpet_area text,
+  add column if not exists parking_type text,
   add column if not exists flat_no text,
   add column if not exists closing_manager_name text,
   add column if not exists closing_manager_mobile text;
