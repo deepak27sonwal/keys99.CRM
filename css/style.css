@@ -2209,3 +2209,4 @@ input.locked,input[readonly].locked{background:rgba(0,0,0,.045);color:var(--ink,
 .ps-chg .rec,.chg-st.rec{background:#e3f6ee;color:#0f7a6b;border-color:#bfe8da}.ps-chg .pen,.chg-st.pen{background:#fdf1d9;color:#8a5a00;border-color:#f3dba5}
 
 @media(max-width:600px){.kpis.k6.pp-k{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.unit-in{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--b-ffffff);padding-right:12px}.unit-in input{flex:1;min-width:0;border:0!important;box-shadow:none!important;background:none}.unit-in b{font-weight:600;font-size:13px;color:var(--muted);white-space:nowrap}.unit-in:focus-within{border-color:var(--brand-500);box-shadow:0 0 0 3px rgba(15,122,107,.15)}

@@ -262,7 +262,7 @@
     const y0 = pdfHeader(doc, pr, "", pr.site_address || "", 30) - 6;
     // table rows: t = title (centred, full width) | name | kv (key + value across the right) | amt (key, "Rs", figure) | wide (value across both right columns); g = left group label
     const rows = [{ t: "title", k: "BOOKING FORM" }, { t: "name", g: "NAME", k: String(m.name || "").toUpperCase(), v: dmy(b.booked_at || b.booking_date || new Date()) },
-      ...[["Unit No", b.flat_no], ["Unit Type", m.config], ["Wing", wing], ["Floor No", b.floor_no], ["Total Carpet Area", b.carpet_area]].filter(([, v]) => has(v)).map(([k, v], i, a) => ({ t: "kv", g: "UNIT DETAILS", k, v: String(v) })),
+      ...[["Unit No", b.flat_no], ["Unit Type", m.config], ["Wing", wing], ["Floor No", b.floor_no], ["Total Carpet Area", /^\s*\d+(\.\d+)?\s*$/.test(String(b.carpet_area || "")) ? rs(b.carpet_area) + " Sq. ft" : b.carpet_area]].filter(([, v]) => has(v)).map(([k, v], i, a) => ({ t: "kv", g: "UNIT DETAILS", k, v: String(v) })),
       { t: "amt", g: "RATES", k: "Agreement Cost", v: rs(c.agreement) }, { t: "title", k: "CONSIDERATION VALUE", inset: true },
       { t: "amt", g: "STATUTORY DUES", k: `Stamp Duty (${c.stampPct} %)`, v: rs(c.stamp) }, { t: "amt", g: "STATUTORY DUES", k: "Registration", v: rs(c.registration) }, { t: "amt", g: "STATUTORY DUES", k: `GST (${c.gstPct} %)`, v: rs(c.gst) },
       { t: "amt", g: "TOTAL", k: "TOTAL AMOUNT", v: rs(c.total), bold: true }, ...(amt ? [{ t: "amt", g: "TOTAL", k: "Less: booking amount paid", v: "- " + rs(amt) }, { t: "amt", g: "TOTAL", k: "Balance payable", v: rs(Math.max(0, c.total - amt)), bold: true }] : []),
