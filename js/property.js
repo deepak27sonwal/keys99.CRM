@@ -82,7 +82,7 @@ async function mountPropertyPage(kind) {
   function card(e) {
     const sub = isProj ? [e.devs[0], e.locs[0]].filter(Boolean).join(" · ") : e.projs.length + (e.projs.length === 1 ? " project" : " projects") + (e.locs[0] ? " · " + e.locs[0] : "");
     return html`<button class="pp-card" data-open="${e.key}" aria-label="${e.name}: ${e.leads.length} leads, ${e.conv}% converted">
-      <div class="pp-h"><span class="pp-ic"><i data-lucide="${isProj ? "landmark" : "building-2"}"></i></span><div class="pp-t"><b>${e.name}</b><small>${sub || "—"}</small></div><span class="pp-conv ${e.conv >= 10 ? "good" : ""}">${e.conv}%</span></div>
+      <div class="pp-h"><span class="pp-ic"><i data-lucide="${isProj ? "landmark" : "building-2"}"></i></span><div class="pp-nm"><b>${e.name}</b><small>${sub || "—"}</small></div><span class="pp-conv ${e.conv >= 10 ? "good" : ""}">${e.conv}%</span></div>
       ${bar(e)}
       <div class="pp-st"><div><b>${e.leads.length}</b><span>Leads</span></div><div><b>${e.visits.length}</b><span>Visits</span></div><div><b>${e.booked}</b><span>Booked</span></div><div><b>${e.comm ? fmtMoney(e.comm) : "—"}</b><span>Commission</span></div></div>
       <div class="pp-f"><span>${e.reg ? html`<span class="kb-chip">${isProj ? e.reg.status : e.reg.city || "Registered"}</span>` : e.active + " active"}</span><span>${e.last ? "Latest " + relTime(new Date(e.last)) : "No leads yet"}</span></div></button>`;
@@ -211,7 +211,7 @@ async function mountPropertyPage(kind) {
       <div class="page-head"><div><h1>${isProj ? "Projects" : "Developers"}</h1><p class="sub">${isProj ? "How every project is performing: leads, site visits, bookings and commission." : "Your developers at a glance: their projects, leads, bookings and commission."}</p></div>
         <div class="btns"><button class="btn gold" id="ppReg"><i data-lucide="plus"></i>Add ${NOUN}</button><button class="btn outline" id="ppNew"><i data-lucide="user-plus"></i>Add Lead</button></div></div>
       ${state.regErr ? html`<div class="ban pend"><i data-lucide="alert-triangle"></i><div><b>Could not load the saved ${KEY}</b>${state.regErr}</div></div>` : raw("")}
-      <div class="kpis k6">${kpis.map(kpiCard)}</div>
+      <div class="kpis k6 pp-k">${kpis.map(kpiCard)}</div>
       <div class="filters pp-tools fbar"><label class="pp-search fb-s"><i data-lucide="search"></i><input id="ppq" type="search" placeholder="Search ${KEY}, ${isProj ? "developers" : "projects"}, locations…" value="${state.q}" aria-label="Search"></label><div class="frow">
         ${isProj ? sel("developer", "Developer", opts("developer")) : raw("")}${sel("location", "Location", opts("location"))}
         <select class="select" id="ppr" aria-label="Period">${Object.entries(RANGES).map(([k, v]) => html`<option value="${k}" ${k === state.range ? raw("selected") : raw("")}>${v}</option>`)}</select>
