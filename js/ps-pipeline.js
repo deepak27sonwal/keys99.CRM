@@ -271,6 +271,14 @@
     y += rh * rows.length + 20;
     y = pdfBank(doc, pr, y);
     if (pr.rera_no) para("RERA Registration No : " + pr.rera_no, { gap: 2 });
+    const note = String(pr.booking_note || "").trim(), terms = String(pr.booking_terms || "").split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+    const room = (h) => { if (y + h > 790) { doc.addPage(); y = 56; } };
+    if (note || terms.length) {
+      if (note) { const r = doc.splitTextToSize("NOTE : " + note, W); room(r.length * 13); font(false, 9); doc.text(r, L, y); y += r.length * 12 + 6; }
+      terms.forEach((t, i) => { const r = doc.splitTextToSize(`${i + 1}. ${t}`, W - 14); room(r.length * 12 + 2); font(false, 9); doc.text(r, L + 14, y); y += r.length * 12 + 2; });
+      y += 8; room(60); font(true, 10); doc.text("Allottee(s)", L + 40, y + 30); doc.text("Sales Executive", R - 130, y + 30); y += 50;
+    }
+    room(70);
     if (devName) { font(false, 10); doc.text("For ", L, y); font(true, 10); doc.text(devName, L + 20, y); y += 40; }
     para("Authorized Signatory", { gap: 0 }); para("(This is a computer generated letter, signature not required.)", { size: 9, gap: 0 });
     pdfFooter(doc); doc.save(pdfName("Booking-Details", m));
