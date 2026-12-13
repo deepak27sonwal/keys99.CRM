@@ -596,6 +596,7 @@ async function openBooking(lead, done, bookingId) {          // bookingId: edit 
     ${field("Developer", "developer", (old && old.developer) || lead.developer || "")}${field("Booking date & time *", "booked_at", initAt, "datetime-local", "required")}
     ${configPicker({ type: cfg.type, value: cfg.value, label: "Configuration *" })}
     ${field("Wing No", "wing_no", (old && old.wing_no) || "")}${field("Flat No *", "flat_no", (old && old.flat_no) || "", "text", "required")}
+    ${field("Floor No", "floor_no", (old && old.floor_no) || "")}${field("Total carpet area", "carpet_area", (old && old.carpet_area) || "", "text", 'placeholder="e.g. 853 Sqft"')}${field("Parking type", "parking_type", (old && old.parking_type) || "", "text", 'placeholder="e.g. Covered-B-319"', "full")}
     ${moneyField("Agreement / Consideration value (₹) *", "booking_value", val0, { min: 1, step: 1, required: true, cls: "full" })}
     ${moneyField("Booking amount (₹)", "booking_amount", amt0, { min: 0, step: 1, cls: "full" })}
     ${field("Commission rate (%) *", "agreement_rate", rate0, "number", 'required min="0" max="100" step="0.01"')}${selectField("Commission status", "commission_status", ["Pending", "Received"], (old && old.commission_status) || "Pending")}
@@ -613,7 +614,7 @@ async function openBooking(lead, done, bookingId) {          // bookingId: edit 
       const legacyKept = !!old && !old.booked_at && f.booked_at === initAt;     // an older date-only booking whose time was not touched keeps its own booking date
       const dateDay = legacyKept ? old.booking_date : dayKey(new Date(f.booked_at));
       const row = { project: f.project, developer: f.developer || null, ...(legacyKept ? {} : { booking_date: dateDay, booked_at: fromLocalInput(f.booked_at) }), booking_value: value, booking_amount: amount, agreement_rate: rate, commission_amount: Math.round(value * rate) / 100,
-        commission_status: f.commission_status, received_on: f.commission_status === "Received" ? dateDay : null, configuration: config, wing_no: f.wing_no || null, flat_no: f.flat_no,
+        commission_status: f.commission_status, received_on: f.commission_status === "Received" ? dateDay : null, configuration: config, wing_no: f.wing_no || null, flat_no: f.flat_no, floor_no: f.floor_no || null, carpet_area: f.carpet_area || null, parking_type: f.parking_type || null,
         closing_manager_name: f.closing_manager_name || null, closing_manager_mobile: f.closing_manager_mobile || null };
       if (old) await Data.updateBooking(old.id, row); else await Data.addBooking({ enquiry_id: lead.dbId, ...row });
       const changedProject = !!String(f.project || "").trim() && !sameRegisteredProject(props.projects, lead.project, f.project);

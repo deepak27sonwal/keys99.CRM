@@ -254,36 +254,57 @@
   }
   // Booking details (mandate projects): a one-page confirmation of the booking in the developer's letterhead, shared like a payment demand.
   async function bookingLetter(m, pr) {
-    const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 48, R = 547, W = R - L, devName = pr.signatory_company || m.developer || "";
+    const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 40, R = 555, W = R - L, X1 = L + 150, X2 = L + 330, X3 = L + 400;
     const rs = (n) => (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
-    const proj = m.project && m.project !== "—" ? m.project : "", font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
-    let y = pdfHeader(doc, pr, proj || "Booking Details", pr.site_address || "");
-    const para = (t, o = {}) => { font(o.b, o.size || 10); const r = doc.splitTextToSize(t, W); doc.text(r, o.center ? 297.5 : L, y, o.center ? { align: "center" } : undefined); y += r.length * (o.size || 10) * 1.35 + (o.gap == null ? 6 : o.gap); };
-    para("Booking Details", { b: true, center: true, size: 11, gap: 16 });
-    font(false, 10); doc.text("Date: ", R - 85, y); font(true, 10); doc.text(dmy(new Date()), R - 55, y); y += 16;
-    para("To", { b: true, gap: 2 }); para(String(m.name || "").toUpperCase(), { b: true, gap: 2 }); if (m.mobile) para("Mob No. " + m.mobile, { gap: 12 });
-    para(`Dear Sir/Madam, thank you for booking${proj ? ` in our Project "${proj}"` : ""}. The details of your booking are given below.`, { gap: 10 });
-    const b = m.b || {}, c = m.cost, amt = Number(b.booking_amount) || 0, wing = String(b.wing_no || "").trim();
-    const rows = [["Booking no.", m.bk], ["Booking date", b.booked_at || b.booking_date ? dmy(b.booked_at || b.booking_date) : "—"], ["Flat no.", m.flat || "—"], ...(wing ? [["Wing", wing]] : []), ...(m.config ? [["Configuration", m.config]] : []),
-      ["Agreement value", "Rs. " + rs(c.agreement)], [`Stamp duty (${c.stampPct} %)`, "Rs. " + rs(c.stamp)], ["Registration", "Rs. " + rs(c.registration)], [`GST (${c.gstPct} %)`, "Rs. " + rs(c.gst)], ["Total value", "Rs. " + rs(c.total)], ...(amt ? [["Less: booking amount paid in advance", "- Rs. " + rs(amt)], ["Balance payable", "Rs. " + rs(Math.max(0, c.total - amt))]] : [])];
-    const rh = 17, c1 = L + 200; doc.setLineWidth(0.6); doc.setDrawColor(0); doc.rect(L, y, W, rh * rows.length); doc.line(c1, y, c1, y + rh * rows.length);
-    rows.forEach(([lab, val], i) => { const yy = y + rh * i; if (i) doc.line(L, yy, R, yy); const last = i === rows.length - 1; font(true, 10); doc.text(lab, L + 4, yy + 12); font(last, 10); doc.text(String(val), R - 4, yy + 12, { align: "right" }); });
-    y += rh * rows.length + 20;
-    y = pdfBank(doc, pr, y);
-    if (pr.rera_no) para("RERA Registration No : " + pr.rera_no, { gap: 2 });
+    const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
+    const b = m.b || {}, c = m.cost, amt = Number(b.booking_amount) || 0, wing = String(b.wing_no || "").trim(), has = (v) => String(v == null ? "" : v).trim() !== "";
     const dfl = m.bookingDefaults || {}, note = String(pr.booking_note || dfl.note || "").trim(), terms = String(pr.booking_terms || dfl.terms || "").split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
-    const room = (h) => { if (y + h > 790) { doc.addPage(); y = 56; } };
-    if (note || terms.length) {
-      if (note) { const r = doc.splitTextToSize("NOTE : " + note, W); room(r.length * 13); font(false, 9); doc.text(r, L, y); y += r.length * 12 + 6; }
-      terms.forEach((t, i) => { const r = doc.splitTextToSize(`${i + 1}. ${t}`, W - 14); room(r.length * 12 + 2); font(false, 9); doc.text(r, L + 14, y); y += r.length * 12 + 2; });
-      y += 8; room(60); font(true, 10); doc.text("Allottee(s)", L + 40, y + 30); doc.text("Sales Executive", R - 130, y + 30); y += 50;
-    }
-    room(70);
-    if (devName) { font(false, 10); doc.text("For ", L, y); font(true, 10); doc.text(devName, L + 20, y); y += 40; }
-    para("Authorized Signatory", { gap: 0 }); para("(This is a computer generated letter, signature not required.)", { size: 9, gap: 0 });
+    const y0 = pdfHeader(doc, pr, "", pr.site_address || "", 30) - 6;
+    // table rows: t = title (centred, full width) | name | kv (key + value across the right) | amt (key, "Rs", figure) | wide (value across both right columns); g = left group label
+    const rows = [{ t: "title", k: "BOOKING FORM" }, { t: "name", g: "NAME", k: String(m.name || "").toUpperCase(), v: dmy(b.booked_at || b.booking_date || new Date()) },
+      ...[["Unit No", b.flat_no], ["Unit Type", m.config], ["Wing", wing], ["Floor No", b.floor_no], ["Total Carpet Area", b.carpet_area]].filter(([, v]) => has(v)).map(([k, v], i, a) => ({ t: "kv", g: "UNIT DETAILS", k, v: String(v) })),
+      { t: "amt", g: "RATES", k: "Agreement Cost", v: rs(c.agreement) }, { t: "title", k: "CONSIDERATION VALUE", inset: true },
+      { t: "amt", g: "STATUTORY DUES", k: `Stamp Duty (${c.stampPct} %)`, v: rs(c.stamp) }, { t: "amt", g: "STATUTORY DUES", k: "Registration", v: rs(c.registration) }, { t: "amt", g: "STATUTORY DUES", k: `GST (${c.gstPct} %)`, v: rs(c.gst) },
+      { t: "amt", g: "TOTAL", k: "TOTAL AMOUNT", v: rs(c.total), bold: true }, ...(amt ? [{ t: "amt", g: "TOTAL", k: "Less: booking amount paid", v: "- " + rs(amt) }, { t: "amt", g: "TOTAL", k: "Balance payable", v: rs(Math.max(0, c.total - amt)), bold: true }] : []),
+      ...(has(b.parking_type) ? [{ t: "wide", g: "PARKING TYPE", v: String(b.parking_type) }] : []), ...(m.source ? [{ t: "wide", g: "INFO. SOURCE", v: m.source }] : []), { t: "title", k: "CONTACT: " + (m.mobile || "-----------------------") }];
+    const SIZES = [[9, 12, 17], [8.5, 11, 15.5], [8, 10, 14.5], [7.5, 9.5, 13.5], [7, 9, 12.5]];     // [terms font, terms line, table row] — stepped down until everything fits one page
+    const measure = ([f, lh, rh]) => { font(false, f); const nl = (note ? doc.splitTextToSize("        " + note, W - 10).length : 0), tl = terms.reduce((t, x, i) => t + doc.splitTextToSize(`${i + 1}. ${x}`, W - 34).length, 0); return rows.length * rh + (note || terms.length ? 10 + nl * lh + (note ? 6 : 0) + tl * lh + 6 : 0) + 22 + 86; };
+    const sz = SIZES.find((z) => y0 + measure(z) <= 800) || SIZES[SIZES.length - 1], [tf, lh, rh] = sz;
+    doc.setLineWidth(0.6); doc.setDrawColor(0); let y = y0;
+    const hl = (yy, x0) => doc.line(x0, yy, R, yy), vl = (x, a, z) => doc.line(x, a, x, z);
+    rows.forEach((r, i) => {
+      const prev = rows[i - 1], same = prev && r.g && prev.g === r.g, yy = y + rh * i;
+      hl(yy, same ? X1 : r.t === "title" && r.inset ? X1 : L);
+      font(r.t === "title" || r.t === "name" || r.t === "kv" || r.t === "amt" || r.t === "wide" ? true : false, 9.5);
+      if (r.t === "title") { doc.text(r.k, r.inset ? (X1 + R) / 2 : 297.5, yy + rh * 0.68, { align: "center" }); return; }
+      vl(X1, yy, yy + rh); if (r.t !== "wide") vl(X2, yy, yy + rh); if (r.t === "name" || r.t === "amt") vl(X3, yy, yy + rh);
+      if (r.t === "wide") { doc.text(String(r.v), X1 + 6, yy + rh * 0.68); }
+      else if (r.t === "name") { doc.text(r.k, X1 + 6, yy + rh * 0.68); doc.text("Date", (X2 + X3) / 2, yy + rh * 0.68, { align: "center" }); doc.text(r.v, (X3 + R) / 2, yy + rh * 0.68, { align: "center" }); }
+      else if (r.t === "kv") { doc.text(r.k, X1 + 6, yy + rh * 0.68); font(false, 9.5); doc.text(r.v, X2 + 6, yy + rh * 0.68); }
+      else { doc.text(r.k, X1 + 6, yy + rh * 0.68); doc.text("Rs", (X2 + X3) / 2, yy + rh * 0.68, { align: "center" }); font(!!r.bold, 9.5); doc.text(r.v, R - 6, yy + rh * 0.68, { align: "right" }); }
+    });
+    // group labels, centred over their rows
+    const groups = []; rows.forEach((r, i) => { if (!r.g) return; const g = groups[groups.length - 1]; if (g && g.g === r.g && g.end === i - 1) g.end = i; else groups.push({ g: r.g, start: i, end: i }); });
+    font(true, 9.5); groups.forEach((g) => doc.text(g.g, (L + X1) / 2, y + rh * ((g.start + g.end + 1) / 2) + 3, { align: "center" }));
+    y += rh * rows.length; hl(y, L);
+    if (note || terms.length) {     // the note and numbered terms sit inside the same box
+      const top = y; y += 12;
+      if (note) { const r = doc.splitTextToSize("        " + note, W - 10); font(false, tf); doc.text(r, L + 5, y, { maxWidth: W - 10, align: "justify" }); font(true, tf); doc.text("NOTE :", L + 5, y); y += r.length * lh + 6; }
+      terms.forEach((t, i) => { const r = doc.splitTextToSize(`${i + 1}. ${t}`, W - 34); font(false, tf); doc.text(r, L + 24, y); y += r.length * lh; });
+      y += 6; vl(L, top, y); vl(R, top, y);
+    } else { vl(L, y, y); }
+    hl(y, L); vl(L, y, y + 16); vl(R, y, y + 16); font(false, 8.5); doc.text("* This is a computer-generated document. Signature is not required.", L + 4, y + 11); y += 16; hl(y, L);
+    vl(L, y0, y); vl(R, y0, y);
+    y += 34; font(true, 10); doc.text("Allottee(s)", L + 70, y); doc.text("Sales Executive", R - 150, y);
+    if (pr.rera_no) { font(false, 8.5); doc.text("RERA Registration No : " + pr.rera_no, 297.5, y + 26, { align: "center" }); }
     pdfFooter(doc); doc.save(pdfName("Booking-Details", m));
   }
-  async function withDefaults(m) { try { return { ...m, bookingDefaults: await Data.getBookingDefaults() }; } catch { return m; } }
+  async function withDefaults(m) {
+    let out = { ...m, source: m.lead && m.lead.source ? m.lead.source : "" };
+    try { out.bookingDefaults = await Data.getBookingDefaults(); } catch { /* the project's own terms (if any) are used */ }
+    try { if (m.lead && m.lead.partnerId) { const cp = (await Data.partnersCached()).find((x) => String(x.id) === String(m.lead.partnerId)); if (cp) out.source = (out.source ? out.source + " " : "") + (cp.company || cp.name || ""); } } catch { /* source stays as the lead's */ }
+    return out;
+  }
   async function shareBooking(m) {
     let pr = null; try { pr = (await Data.getProjects()).find((p) => k(p.name) === k(m.project)) || null; } catch { /* no letterhead */ }
     if (!pr || !pr.is_mandate) { toast("Booking details are available for mandate projects only"); return; }
