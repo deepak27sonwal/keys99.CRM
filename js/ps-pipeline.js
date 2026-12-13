@@ -271,7 +271,7 @@
     y += rh * rows.length + 20;
     y = pdfBank(doc, pr, y);
     if (pr.rera_no) para("RERA Registration No : " + pr.rera_no, { gap: 2 });
-    const note = String(pr.booking_note || "").trim(), terms = String(pr.booking_terms || "").split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+    const dfl = m.bookingDefaults || {}, note = String(pr.booking_note || dfl.note || "").trim(), terms = String(pr.booking_terms || dfl.terms || "").split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
     const room = (h) => { if (y + h > 790) { doc.addPage(); y = 56; } };
     if (note || terms.length) {
       if (note) { const r = doc.splitTextToSize("NOTE : " + note, W); room(r.length * 13); font(false, 9); doc.text(r, L, y); y += r.length * 12 + 6; }
@@ -283,6 +283,7 @@
     para("Authorized Signatory", { gap: 0 }); para("(This is a computer generated letter, signature not required.)", { size: 9, gap: 0 });
     pdfFooter(doc); doc.save(pdfName("Booking-Details", m));
   }
+  async function withDefaults(m) { try { return { ...m, bookingDefaults: await Data.getBookingDefaults() }; } catch { return m; } }
   async function shareBooking(m) {
     let pr = null; try { pr = (await Data.getProjects()).find((p) => k(p.name) === k(m.project)) || null; } catch { /* no letterhead */ }
     if (!pr || !pr.is_mandate) { toast("Booking details are available for mandate projects only"); return; }
@@ -291,9 +292,9 @@
     const dlg = showDialog("Share booking details with " + m.name, html`<div class="form"><label class="full">Message<textarea id="shMsg" rows="9" maxlength="2000">${text}</textarea></label>
       <label class="full">To (email)<input id="shTo" type="email" value="${found.email}" placeholder="client@example.com"></label>
       <small class="full muted">${hasWa ? "WhatsApp: " + m.mobile : "No mobile number on this booking."} · The PDF downloads; attach it from your downloads when sending by email or WhatsApp.</small></div>`,
-      [["Close", null], ["Send email", async () => { const t = dlg.el.querySelector("#shMsg").value.trim(), to = dlg.el.querySelector("#shTo").value.trim(); if (!t) throw new Error("Write a message first"); if (!/^\S+@\S+\.\S+$/.test(to)) throw new Error("Enter the client's email address"); await bookingLetter(m, pr); await logPS(m, "Booking details shared", "Booking details PDF shared by email").catch(() => {}); location.href = `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(t)}`; }],
-        ["Download PDF", async () => { await bookingLetter(m, pr); await logPS(m, "Booking details downloaded", "Booking details PDF downloaded").catch(() => {}); }],
-        ["Send on WhatsApp", async (close) => { const t = dlg.el.querySelector("#shMsg").value.trim(); if (!t) throw new Error("Write a message first"); if (!hasWa) throw new Error("This booking has no mobile number"); await bookingLetter(m, pr); await logPS(m, "Booking details shared", "Booking details PDF shared on WhatsApp").catch(() => {}); window.open(waHref(m.mobile) + "?text=" + encodeURIComponent(t), "_blank", "noopener"); close(); }, "gold"]], true);
+      [["Close", null], ["Send email", async () => { const t = dlg.el.querySelector("#shMsg").value.trim(), to = dlg.el.querySelector("#shTo").value.trim(); if (!t) throw new Error("Write a message first"); if (!/^\S+@\S+\.\S+$/.test(to)) throw new Error("Enter the client's email address"); await bookingLetter(await withDefaults(m), pr); await logPS(m, "Booking details shared", "Booking details PDF shared by email").catch(() => {}); location.href = `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(t)}`; }],
+        ["Download PDF", async () => { await bookingLetter(await withDefaults(m), pr); await logPS(m, "Booking details downloaded", "Booking details PDF downloaded").catch(() => {}); }],
+        ["Send on WhatsApp", async (close) => { const t = dlg.el.querySelector("#shMsg").value.trim(); if (!t) throw new Error("Write a message first"); if (!hasWa) throw new Error("This booking has no mobile number"); await bookingLetter(await withDefaults(m), pr); await logPS(m, "Booking details shared", "Booking details PDF shared on WhatsApp").catch(() => {}); window.open(waHref(m.mobile) + "?text=" + encodeURIComponent(t), "_blank", "noopener"); close(); }, "gold"]], true);
   }
   async function shareDemand(m, d) {
     let team = [], pr = null; try { team = await Data.getTeamCached(); } catch { /* the message just omits the number */ } try { pr = (await Data.getProjects()).find((p) => k(p.name) === k(m.project)) || null; } catch { /* the letter then has no letterhead */ }

@@ -498,6 +498,9 @@ const Data = {
   // ---- automatic lead assignment (switch lives in app_settings; the rule runs in the database when a lead is saved)
   async getAutoAssign() { const { data, error } = await this.client.from("app_settings").select("value").eq("key", "auto_assign").maybeSingle(); if (error) throw error; return !!(data && data.value === true); },
   async setAutoAssign(on) { const { error } = await this.client.from("app_settings").update({ value: !!on, updated_at: new Date().toISOString() }).eq("key", "auto_assign"); if (error) throw error; },
+  // ---- shared default booking note / terms (used on the Booking details PDF when a project has none of its own)
+  async getBookingDefaults() { const { data, error } = await this.client.from("app_settings").select("key,value").in("key", ["booking_note_default", "booking_terms_default"]); if (error) throw error; const m = Object.fromEntries((data || []).map((r) => [r.key, typeof r.value === "string" ? r.value : ""])); return { note: m.booking_note_default || "", terms: m.booking_terms_default || "" }; },
+  async setBookingDefaults({ note, terms }) { const at = new Date().toISOString(), { error } = await this.client.from("app_settings").upsert([{ key: "booking_note_default", value: String(note || ""), updated_at: at }, { key: "booking_terms_default", value: String(terms || ""), updated_at: at }], { onConflict: "key" }); if (error) throw error; },
   async whoGetsNext(project) { const { data, error } = await this.client.rpc("assignee_for", { p_project: project || "" }); if (error) throw error; return (data && data[0]) || null; },
   async setMemberStatus(id, status) { this._team = null; const { error } = await this.client.from("team_members").update({ status }).eq("id", id); if (error) throw error; },
   // ---- registered developers and projects (the Property pages); leads still point to them by name
