@@ -268,7 +268,7 @@
       { t: "amt", g: "TOTAL", k: "TOTAL AMOUNT", v: rs(c.total), bold: true }, ...(amt ? [{ t: "amt", g: "TOTAL", k: "Less: booking amount paid", v: "- " + rs(amt) }, { t: "amt", g: "TOTAL", k: "Balance payable", v: rs(Math.max(0, c.total - amt)), bold: true }] : []),
       ...(has(b.parking_type) ? [{ t: "wide", g: "PARKING TYPE", v: String(b.parking_type) }] : []), ...(m.source ? [{ t: "wide", g: "INFO. SOURCE", v: m.source }] : []), { t: "title", k: "CONTACT: " + (m.mobile || "-----------------------") }];
     const SIZES = [[9, 12, 17], [8.5, 11, 15.5], [8, 10, 14.5], [7.5, 9.5, 13.5], [7, 9, 12.5]];     // [terms font, terms line, table row] — stepped down until everything fits one page
-    const measure = ([f, lh, rh]) => { font(false, f); const nl = (note ? doc.splitTextToSize("        " + note, W - 10).length : 0), tl = terms.reduce((t, x, i) => t + doc.splitTextToSize(`${i + 1}. ${x}`, W - 34).length, 0); return rows.length * rh + (note || terms.length ? 10 + nl * lh + (note ? 6 : 0) + tl * lh + 6 : 0) + 22 + 86; };
+    const measure = ([f, lh, rh]) => { font(false, f); const nl = (note ? doc.splitTextToSize("        " + note, W - 10).length : 0), tl = terms.reduce((t, x) => t + doc.splitTextToSize(x, W - 10).length, 0); return rows.length * rh + (note || terms.length ? 10 + nl * lh + (note ? 6 : 0) + tl * lh + 6 : 0) + 22 + 86; };
     const sz = SIZES.find((z) => y0 + measure(z) <= 800) || SIZES[SIZES.length - 1], [tf, lh, rh] = sz;
     doc.setLineWidth(0.6); doc.setDrawColor(0); let y = y0;
     const hl = (yy, x0) => doc.line(x0, yy, R, yy), vl = (x, a, z) => doc.line(x, a, x, z);
@@ -290,7 +290,7 @@
     if (note || terms.length) {     // the note and numbered terms sit inside the same box
       const top = y; y += 12;
       if (note) { const r = doc.splitTextToSize("        " + note, W - 10); font(false, tf); doc.text(r, L + 5, y, { maxWidth: W - 10, align: "justify" }); font(true, tf); doc.text("NOTE :", L + 5, y); y += r.length * lh + 6; }
-      terms.forEach((t, i) => { const r = doc.splitTextToSize(`${i + 1}. ${t}`, W - 34); font(false, tf); doc.text(r, L + 24, y); y += r.length * lh; });
+      terms.forEach((t) => { const r = doc.splitTextToSize(t, W - 10); font(false, tf); doc.text(r, L + 5, y); y += r.length * lh; });
       y += 6; vl(L, top, y); vl(R, top, y);
     } else { vl(L, y, y); }
     hl(y, L); vl(L, y, y + 16); vl(R, y, y + 16); font(false, 8.5); doc.text("* This is a computer-generated document. Signature is not required.", L + 4, y + 11); y += 16; hl(y, L);
