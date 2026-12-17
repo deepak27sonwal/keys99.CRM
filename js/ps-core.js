@@ -5,6 +5,8 @@ const PS_STAGE_COLOR = { "Post Sale": "#3b82f6", "Agreement scheduled": "#e8a91f
 const PS_AGREEMENT = ["Stamp Duty Received", "Registration Amount Received", "GST Received", "Draft pending", "Draft shared", "Agreement schedule", "Agreement done"];
 // "agreement completed": Agreement done, or any of the three Received statuses (they can only follow the agreement)
 const psSigned = (status) => ["Agreement done", "Stamp Duty Received", "Registration Amount Received", "GST Received"].includes(status);
+// Exact rupee amount, Indian grouping, paise only when there are any: 12345678 -> "₹ 1,23,45,678", 5000000.5 -> "₹ 50,00,000.50" (never rounded to L / Cr)
+function psMoney(n) { n = Number(n) || 0; const neg = n < 0, a = Math.abs(n), frac = Math.round(a * 100) % 100; return (neg ? "-" : "") + "₹ " + Math.floor(Math.round(a * 100) / 100).toLocaleString("en-IN") + (frac ? "." + String(frac).padStart(2, "0") : ""); }
 const psNum = (x) => Number(x) || 0;
 const psDay = (d) => { const t = new Date(d); t.setHours(0, 0, 0, 0); return t; };
 // the day-string ("YYYY-MM-DD") of a date column as a local Date at midnight (null when empty)
@@ -16,7 +18,7 @@ function psStage(m) {
   const st = m.agreement.status, done = psSigned(st), settled = m.demands.length > 0 && m.demands.every((d) => d.balance <= 0) && m.received >= m.expected;     // every single demand paid, not just the totals
   if (done && settled) return "Closed";
   if (done) return "Agreement done";     // Agreement done and the Stamp Duty / Registration / GST Received statuses (they only follow the agreement)
-  if (st === "Agreement schedule") return "Agreement scheduled";
+  if (st === "Agreement schedule" || (m.chg && m.chg.all)) return "Agreement scheduled";     // the agreement is scheduled by hand, or automatically once stamp duty, registration and GST are all received
   return "Post Sale";
 }
 
@@ -28,6 +30,19 @@ function psCost(agreement, stampPct = PS_STAMP_PCT, reg = PS_REG_VALUE) {
   const v = psNum(agreement), pct = Number.isFinite(Number(stampPct)) ? Number(stampPct) : PS_STAMP_PCT, r = Number.isFinite(Number(reg)) ? Number(reg) : PS_REG_VALUE, gstPct = v > PS_GST_LIMIT ? 5 : 1;
   const stamp = Math.round(v * pct) / 100, gst = Math.round(v * gstPct) / 100, registration = v > 0 ? r : 0;
   return { agreement: v, stampPct: pct, regSetting: r, stamp, registration, gstPct, gst, total: v + stamp + registration + gst };
+}
+// Stamp duty, registration and GST each read Received or Pending; when all three are received the booking moves to Agreement scheduled.
+const PS_CHARGES = [["stamp", "stamp_duty_received", "Stamp duty"], ["reg", "registration_received", "Registration"], ["gst", "gst_received", "GST"]];
+function psCharges(a) { const c = {}; PS_CHARGES.forEach(([k, col]) => { c[k] = !!(a && a[col]); }); c.all = c.stamp && c.reg && c.gst; c.count = [c.stamp, c.reg, c.gst].filter(Boolean).length; return c; }
+// The money a booking still has to bring in. A = agreement value, B = booking (token) amount, D = demands raised, P = payments recorded, and the stamp duty / registration / GST each count once, when received.
+//   toDemand = A - B - D (what can still be demanded, never below 0)      pendingPay = D - P (demanded but not yet paid)
+//   outstanding = Total - B - charges received - P (everything still to collect, pending charges included)
+const psR2 = (n) => Math.round(n * 100) / 100;
+function psDues(m, b) {
+  const c = m.cost, ch = m.chg || psCharges(null), all = c.stamp + c.registration + c.gst, got = (ch.stamp ? c.stamp : 0) + (ch.reg ? c.registration : 0) + (ch.gst ? c.gst : 0);
+  m.booking = psNum(b && b.booking_amount); m.chargesPaid = psR2(got); m.chargesPending = psR2(Math.max(0, all - got));
+  m.toDemand = psR2(Math.max(0, m.value - m.booking - m.demanded)); m.pendingPay = psR2(Math.max(0, m.demanded - m.paid)); m.outstanding = psR2(Math.max(0, c.total - m.booking - got - m.paid));
+  return m;
 }
 // One model per booking from the raw rows. `leads` are the CRM leads (Data.getLeads), `raw` = { ps, d, p, r } from Data.getPostSales().
 function psModel(bookings, leads, raw, today = psDay(new Date())) {
@@ -45,7 +60,9 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
       agreement, demands, payments: pays, receipts: recs, demanded: demands.reduce((t, d) => t + d.amount, 0), paid: pays.reduce((t, p) => t + psNum(p.amount), 0),
       expected: psNum(b.commission_amount), received: recs.reduce((t, r) => t + psNum(r.amount), 0), lastPaid: pays.map((p) => p.paid_on).sort().pop() || "" };
     m.lastPay = [...pays].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on)) || y.id - x.id)[0] || null;     // the latest payment (amount and date)
+    m.chg = psCharges(a);
     m.cost = psCost(m.value, a.stamp_duty_pct == null ? PS_STAMP_PCT : a.stamp_duty_pct, a.registration_value == null ? PS_REG_VALUE : a.registration_value);
+    psDues(m, b);
     m.stage = psStage(m, today);
     const open = m.demands.filter((d) => d.balance > 0 && d.due).sort((x, y) => x.due - y.due)[0];
     m.nextDemand = open || null;
@@ -82,7 +99,7 @@ function psKpis(models) {
 // Status chip: Completed, Payment Ongoing (in the payment stages with at least one payment recorded), else Active.
 const psStatus = (m) => (m.paid > 0 && (m.demanded <= 0 || m.paid < m.demanded) ? "Payment Ongoing" : "Active");
 // Progress = payments received / sale value (a completed booking is 100%).
-const psProgress = (m) => (m.value > 0 ? Math.min(100, Math.round((m.paid / m.value) * 100)) : 0);
+const psProgress = (m) => (m.value > 0 ? Math.min(100, Math.round(((m.booking || 0) + m.paid) / m.value * 100)) : 0);     // booking amount + payments, of the agreement value
 const psPhone10 = (p) => String(p || "").replace(/\D/g, "").slice(-10);
 // One record per person: bookings whose leads share a phone number (last 10 digits) or an e-mail address belong to the same customer.
 function psCustomers(models) {
@@ -97,14 +114,14 @@ function psCustomers(models) {
   return groups.filter((g) => g.models.length).map((g) => {
     const ms = g.models, latest = [...ms].sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs))[0], value = ms.reduce((t, m) => t + m.value, 0), paid = ms.reduce((t, m) => t + m.paid, 0), leads = ms.map((m) => m.lead);
     return { key: psPhone10(latest.mobile) || (latest.lead.email || "") || String(latest.lead.dbId), name: latest.name, mobile: latest.mobile, email: latest.lead.email || "", leadId: latest.lead.id, models: ms, bookings: ms.length,
-      signed: ms.filter((m) => psSigned(m.agreement.status)).length, demanded: ms.reduce((t, m) => t + m.demanded, 0), paid, value, progress: value > 0 ? Math.min(100, Math.round((paid / value) * 100)) : 0,
+      signed: ms.filter((m) => psSigned(m.agreement.status)).length, demanded: ms.reduce((t, m) => t + m.demanded, 0), paid, value, progress: value > 0 ? Math.min(100, Math.round((ms.reduce((t, m) => t + (m.booking || 0) + m.paid, 0) / value) * 100)) : 0,
       active: true, created: new Date(Math.min(...leads.map((l) => +new Date(l.createdAt)))) };
   }).sort((a, b) => b.models.length - a.models.length || a.name.localeCompare(b.name));
 }
 // the money panel: total sale value, paid, outstanding, brokerage expected / received / outstanding
 function psSummary(models) {
   const t = (f) => models.reduce((s, m) => s + f(m), 0);
-  return { value: t((m) => m.value), paid: t((m) => m.paid), outstanding: t((m) => Math.max(0, m.value - m.paid)), expected: t((m) => m.expected), received: t((m) => m.received), brokerageOut: t((m) => Math.max(0, m.expected - m.received)) };
+  return { value: t((m) => m.value), paid: t((m) => m.paid), outstanding: t((m) => (m.pending ? 0 : m.outstanding)), expected: t((m) => m.expected), received: t((m) => m.received), brokerageOut: t((m) => Math.max(0, m.expected - m.received)) };
 }
 // dated things coming up in the next `days` days (from today): unpaid demands, the agreement due date, the manual next-action date
 function psUpcoming(models, days = 7, today = psDay(new Date())) {
@@ -129,9 +146,9 @@ function psAddBooking(leads, bookings, refresh) {
 }
 
 // short line about the latest payment: "₹ 10 L on 02 Dec 2026"
-const psLastPaid = (m) => (m.lastPay ? fmtMoney(m.lastPay.amount) + " on " + psDate(m.lastPay.paid_on).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "");
+const psLastPaid = (m) => (m.lastPay ? psMoney(m.lastPay.amount) + " on " + psDate(m.lastPay.paid_on).toLocaleDateString("en-US", { day: "2-digit", month: "short", year: "numeric" }) : "");
 
 // the search + filter bar sticks just below the top bar on phones: tell the stylesheet how tall the top bar is
 function psStickyOffset() { const tb = document.querySelector(".topbar"); document.documentElement.style.setProperty("--tb-h", (tb ? Math.round(tb.getBoundingClientRect().height) : 56) + "px"); }
 // sale value text: a booked lead with no booking record has no value yet
-const psVal = (m) => (m.pending ? "—" : fmtMoney(m.value));
+const psVal = (m) => (m.pending ? "—" : psMoney(m.value));

@@ -31,14 +31,14 @@
   const kpi = (label, val, sub, icon, cls = "") => html`<div class="kpi ps-kpi ${cls}"><i data-lucide="${icon}"></i><div><div class="val">${val}</div><div class="lbl">${label}</div>${sub ? html`<div class="sub-l">${sub}</div>` : raw("")}</div></div>`;
   function card(m, col) {
     const done = false, bar = m.demanded ? Math.min(100, Math.round((m.paid / m.demanded) * 100)) : 0;
-    const lines = html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${psVal(m)}</b></div><div class="ps-ln"><i data-lucide="calendar"></i>Booked: ${fmtDayTime(m.bookedTs)}</div><div class="ps-ln"><i data-lucide="calculator"></i>Total value: <b>${m.pending ? "—" : fmtMoney(m.cost.total)}</b></div><div class="ps-ln"><i data-lucide="file-text"></i>Status: <b>${m.agreement.status}</b></div>
-      ${m.demanded ? html`<div class="ps-ln"><i data-lucide="wallet"></i>Paid: <b>${fmtMoney(m.paid)}</b> / ${fmtMoney(m.demanded)} (${bar}%)</div><div class="ps-bar"><i style="width:${bar}%"></i></div>` : raw("")}${m.expected ? html`<div class="ps-ln"><i data-lucide="hand-coins"></i>Brokerage: <b>${fmtMoney(m.received)}</b> / ${fmtMoney(m.expected)}</div>` : raw("")}`;
+    const lines = html`<div class="ps-ln"><i data-lucide="indian-rupee"></i>Sale Value: <b>${psVal(m)}</b></div>${Number(m.b.booking_amount) ? html`<div class="ps-ln"><i data-lucide="banknote"></i>Booking amount: <b>${psMoney(Number(m.b.booking_amount))}</b></div>` : raw("")}<div class="ps-ln"><i data-lucide="calendar"></i>Booked: ${fmtDayTime(m.bookedTs)}</div><div class="ps-ln"><i data-lucide="calculator"></i>Total value: <b>${m.pending ? "—" : psMoney(m.cost.total)}</b></div><div class="ps-ln"><i data-lucide="file-text"></i>Status: <b>${m.agreement.status}</b></div>${m.pending ? raw("") : html`<div class="ps-chg">${PS_CHARGES.map(([k, , n]) => html`<span class="${m.chg[k] ? "rec" : "pen"}" title="${n}: ${m.chg[k] ? "Received" : "Pending"}">${n} · ${m.chg[k] ? "Received" : "Pending"}</span>`)}</div>`}
+      ${m.demanded ? html`<div class="ps-ln"><i data-lucide="wallet"></i>Paid: <b>${psMoney(m.paid)}</b> / ${psMoney(m.demanded)} (${bar}%)</div><div class="ps-bar"><i style="width:${bar}%"></i></div>` : raw("")}${m.expected ? html`<div class="ps-ln"><i data-lucide="hand-coins"></i>Brokerage: <b>${psMoney(m.received)}</b> / ${psMoney(m.expected)}</div>` : raw("")}`;
     const due = done ? html`<div class="ps-due"><i data-lucide="calendar"></i>Closed: ${m.lastPaid ? shortD(psDate(m.lastPaid)) : "—"}</div>` : m.nextDue ? html`<div class="ps-due ${m.overdue ? "over" : ""}"><i data-lucide="calendar"></i>Due: ${shortD(m.nextDue)}</div>` : raw("");
     return html`<div class="kb-card ps-card" ${m.pending ? raw("data-pending") : raw("")} data-bk="${m.id}" tabindex="0" role="button" aria-label="${m.name}, ${m.bk}, ${m.stage}" style="--stage:${PS_STAGE_COLOR[m.stage]}">
       <div class="kb-top">${avatar(m.name, 34)}<div class="kb-nm"><b>${m.name}</b>${m.mobile ? html`<small><a href="${telHref(m.mobile)}" data-lead="${m.lead.dbId}">${m.mobile}</a></small>` : raw("")}</div><span class="ps-bk">${m.bk}</span></div>
       <div class="ps-proj"><span class="ps-thumb"><i data-lucide="building-2"></i></span><div><b>${m.project}</b><small>${m.flat ? m.flat : "—"}${m.config ? " (" + m.config + ")" : ""}</small></div></div>
       <div class="ps-meta">${m.developer ? html`<span><i data-lucide="building"></i>${m.developer}</span>` : raw("")}<span class="${m.agent ? "" : "none"}"><i data-lucide="user-check"></i>${m.agent || "Unassigned"}</span>${m.b.closing_manager_name ? html`<span><i data-lucide="briefcase"></i>CM: ${m.b.closing_manager_name}</span>` : raw("")}</div>
-      ${lines}${!psSigned(m.agreement.status) && m.agreement.due ? html`<div class="ps-ln"><i data-lucide="file-clock"></i>Agreement due: ${shortD(m.agreement.due)}</div>` : raw("")}${m.lastPay ? html`<div class="ps-ln"><i data-lucide="receipt"></i>Last paid: ${psLastPaid(m)}</div>` : raw("")}<div class="ps-chip st-${sc(m.stage)}">${m.chip}</div>${due}${m.pending ? raw("") : html`<button type="button" class="ps-hist-btn" data-pshist="${m.id}"><i data-lucide="history"></i>History</button>`}</div>`;
+      ${lines}${!psSigned(m.agreement.status) && m.agreement.due ? html`<div class="ps-ln"><i data-lucide="file-clock"></i>Agreement due: ${shortD(m.agreement.due)}</div>` : raw("")}${m.lastPay ? html`<div class="ps-ln"><i data-lucide="receipt"></i>Last paid: ${psLastPaid(m)}</div>` : raw("")}<div class="ps-chip st-${sc(m.stage)}">${m.chip}</div>${due}<div class="ps-acts">${m.pending ? raw("") : html`<button type="button" class="ps-hist-btn" data-pshist="${m.id}"><i data-lucide="history"></i>History</button>`}${m.mobile ? html`<a class="ps-hist-btn ps-call-btn" href="${telHref(m.mobile)}" data-lead="${m.lead.dbId}" aria-label="Call ${m.name}"><i data-lucide="phone"></i>Call</a>` : raw("")}</div></div>`;
   }
   function board(L) {
     return html`<div class="kb ps-kb" role="list">${PS_STAGES.map((st) => { const cq = (state.cq[st] || "").toLowerCase(), items = L.filter((m) => m.stage === st && (!cq || [m.name, m.mobile, m.project, m.bk, m.flat, m.agent, m.developer].join(" ").toLowerCase().includes(cq))).sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs)), shown = Math.max(STEP, state.shown[st] || STEP), more = items.length - shown;
@@ -50,7 +50,7 @@
     return html`<div class="card table-wrap"><table class="leads-t pl-t ps-t"><thead><tr><th>Booking</th><th>Customer</th><th>Project / Flat</th><th>Stage</th><th>Agreement</th><th>Paid</th><th>Brokerage</th><th>Due</th></tr></thead><tbody>
       ${rows.length ? rows.map((m) => html`<tr class="lead-row" data-bk="${m.id}" tabindex="0"><td data-label="Booking"><b>${m.bk}</b></td><td data-label="Customer"><div class="row">${avatar(m.name, 28)}<b>${m.name}</b></div></td>
         <td data-label="Project / Flat">${m.project}<small class="muted"> ${m.flat}</small></td><td data-label="Stage"><span class="ps-chip st-${sc(m.stage)}">${m.agreement.status}</span></td><td data-label="Agreement">${m.agreement.status}</td>
-        <td data-label="Paid">${fmtMoney(m.paid)} / ${fmtMoney(m.demanded)}</td><td data-label="Brokerage">${fmtMoney(m.received)} / ${fmtMoney(m.expected)}</td><td data-label="Due" class="${m.overdue ? "ps-over" : ""}">${m.nextDue ? shortD(m.nextDue) : "—"}</td></tr>`) : html`<tr><td colspan="8"><div class="empty-sm">No bookings match.</div></td></tr>`}</tbody></table></div>`;
+        <td data-label="Paid">${psMoney(m.paid)} / ${psMoney(m.demanded)}</td><td data-label="Brokerage">${psMoney(m.received)} / ${psMoney(m.expected)}</td><td data-label="Due" class="${m.overdue ? "ps-over" : ""}">${m.nextDue ? shortD(m.nextDue) : "—"}</td></tr>`) : html`<tr><td colspan="8"><div class="empty-sm">No bookings match.</div></td></tr>`}</tbody></table></div>`;
   }
   function draw() {
     const L = pool(), K = psKpis(L), narrow = matchMedia("(max-width:600px)").matches, short = (t) => (narrow ? t.replace(/^All /, "") : t), sel = (key, label, opts) => html`<select class="select" data-f="${key}" data-search aria-label="${label}"><option value="">${short(label)}</option>${opts.map((o) => html`<option value="${o}" ${o === state[key] ? raw("selected") : raw("")}>${o}</option>`)}</select>`;
@@ -60,7 +60,7 @@
       <div class="page-head ps-head"><div class="ps-title"><span class="ps-ic"><i data-lucide="layers"></i></span><div><h1>Post Sales Pipeline</h1><p class="sub">Leads moved to Post Sale, from agreement to payment and closure.</p></div></div>
         <div class="btns"><button class="btn gold" id="psAdd"><i data-lucide="plus"></i>Add Booking (Post Sale)</button></div></div>
       <div class="kpis k7 ps-kpis">${kpi("Total Bookings", K.total, "", "users")}${kpi("Agreements Completed", K.signed, "(" + K.signedPct + "%)", "file-check")}${kpi("Agreement Pending", K.pending, "", "file-clock")}
-        ${kpi("Demands Raised", K.demandCount, fmtMoney(K.demanded), "layers")}${kpi("Payments Received", K.payCount, fmtMoney(K.paid) + " (" + K.paidPct + "%)", "indian-rupee")}${kpi("Brokerage Expected", fmtMoney(K.expected), "", "handshake")}${kpi("Brokerage Received", fmtMoney(K.received), "(" + K.recPct + "%)", "wallet")}</div>
+        ${kpi("Demands Raised", K.demandCount, psMoney(K.demanded), "layers")}${kpi("Payments Received", K.payCount, psMoney(K.paid) + " (" + K.paidPct + "%)", "indian-rupee")}${kpi("Brokerage Expected", psMoney(K.expected), "", "handshake")}${kpi("Brokerage Received", psMoney(K.received), "(" + K.recPct + "%)", "wallet")}</div>
       <div class="ps-filters"><label class="ps-search"><i data-lucide="search"></i><input id="psq" type="search" placeholder="Search customer, booking no, project, phone…" value="${state.q}" aria-label="Search bookings"></label><div class="ps-frow">
         ${sel("project", "All Projects", uniq((m) => m.project))}${sel("developer", "All Developers", uniq((m) => m.developer))}${sel("exec", "All Executives", uniq((m) => m.agent))}
         <select class="select" data-f="range" aria-label="Booking period">${Object.entries(RANGE).map(([v, l]) => html`<option value="${v}" ${v === state.range ? raw("selected") : raw("")}>${l}</option>`)}</select>
@@ -97,6 +97,8 @@
   const onKey = (e) => { if (e.key === "Escape" && panel && !document.querySelector(".overlay.open")) closePanel(); };
   function closePanel() { state.sel = null; if (panel) { panel.remove(); panel = null; document.removeEventListener("keydown", onKey); } }
   const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert("Could not save: " + (e.message || e)); } };
+  // Received / Pending toggle for one of the three charges
+  const chgBtn = (m, k) => { const col = PS_CHARGES.find((c) => c[0] === k), on = m.chg[k]; return html`<span class="chg-st ${on ? "rec" : "pen"}">${on ? "Received" : "Pending"}</span> <button type="button" class="btn sm" data-chg="${col[1]}">${on ? "Mark pending" : "Mark received"}</button>`; };
   function renderPanel() {
     const m = M.find((x) => x.id === state.sel); if (!panel) return; if (!m) { closePanel(); return; }
     const a = m.agreement, ps = (d) => (d ? ymd(d) : "");
@@ -109,29 +111,32 @@
       if (window.lucide) lucide.createIcons(); return;
     }
     aside.innerHTML = html`<div class="psp-h"><div><b>${m.name}</b><small>${m.bk} · ${m.project}${m.flat ? " · " + m.flat : ""}</small></div><div class="psp-hb"><button type="button" class="btn sm" id="pHist"><i data-lucide="history"></i>History</button><button type="button" class="icon-btn" id="pClose" aria-label="Close"><i data-lucide="x"></i></button></div></div>
-      <div class="psp-b"><div class="ps-chip st-${sc(m.stage)}">${m.agreement.status}</div>
-      <section class="psp-s"><h4>Booking</h4><dl class="psp-kv"><dt>Sale value</dt><dd>${psVal(m)}</dd>${Number(m.b.booking_amount) ? html`<dt>Booking amount</dt><dd>${fmtMoney(Number(m.b.booking_amount))}</dd>` : raw("")}<dt>Booked</dt><dd>${fmtDayTime(m.bookedTs)}</dd>${m.config ? html`<dt>Configuration</dt><dd>${m.config}</dd>` : raw("")}${m.b.closing_manager_name || m.b.closing_manager_mobile ? html`<dt>Closing manager</dt><dd>${m.b.closing_manager_name || ""} ${m.b.closing_manager_mobile ? html`<a href="${telHref(m.b.closing_manager_mobile)}">${m.b.closing_manager_mobile}</a>` : raw("")}</dd>` : raw("")}
-        <dt>Developer</dt><dd>${m.developer || "—"}</dd><dt>Executive</dt><dd>${m.agent || "Unassigned"}</dd><dt>Agreement</dt><dd>${a.status}${!psSigned(a.status) && a.due ? " · due " + shortD(a.due) : ""}</dd>${m.lastPay ? html`<dt>Last payment</dt><dd>${psLastPaid(m)}</dd>` : raw("")}${m.nextDue && m.stage !== "Closed" ? html`<dt>Next due</dt><dd>${shortD(m.nextDue)}</dd>` : raw("")}<dt>Payment progress</dt><dd><div class="pc-prog"><div class="ps-bar"><i style="width:${psProgress(m)}%"></i></div><b>${psProgress(m)}%</b></div></dd></dl><a class="btn sm" href="customer.html?id=${m.lead.id}"><i data-lucide="user"></i>Open lead profile</a> <button type="button" class="btn sm" id="pEditBk"><i data-lucide="pencil"></i>Edit booking details</button></section>
-      <section class="psp-s"><h4>Total value</h4><dl class="psp-kv"><dt>Agreement value</dt><dd>${fmtMoney(m.cost.agreement)}</dd><dt>Stamp duty (${m.cost.stampPct}%)</dt><dd>${fmtMoney(m.cost.stamp)}</dd><dt>Registration</dt><dd>${fmtMoney(m.cost.registration)}</dd><dt>GST (${m.cost.gstPct}%)</dt><dd>${fmtMoney(m.cost.gst)}</dd><dt><b>Total value</b></dt><dd><b>${fmtMoney(m.cost.total)}</b></dd></dl>
+      <div class="psp-b"><div class="ps-chip st-${sc(m.stage)}">${m.stage === "Agreement scheduled" && m.agreement.status !== "Agreement schedule" ? "Agreement scheduled" : m.agreement.status}</div>
+      <section class="psp-s"><h4>Booking</h4><dl class="psp-kv"><dt>Sale value</dt><dd>${psVal(m)}</dd>${Number(m.b.booking_amount) ? html`<dt>Booking amount</dt><dd>${psMoney(Number(m.b.booking_amount))}</dd>` : raw("")}<dt>Booked</dt><dd>${fmtDayTime(m.bookedTs)}</dd>${m.config ? html`<dt>Configuration</dt><dd>${m.config}</dd>` : raw("")}${m.b.closing_manager_name || m.b.closing_manager_mobile ? html`<dt>Closing manager</dt><dd>${m.b.closing_manager_name || ""} ${m.b.closing_manager_mobile ? html`<a href="${telHref(m.b.closing_manager_mobile)}">${m.b.closing_manager_mobile}</a>` : raw("")}</dd>` : raw("")}
+        <dt>Developer</dt><dd>${m.developer || "—"}</dd><dt>Executive</dt><dd>${m.agent || "Unassigned"}</dd><dt>Agreement</dt><dd>${a.status}${!psSigned(a.status) && a.due ? " · due " + shortD(a.due) : ""}</dd>${m.lastPay ? html`<dt>Last payment</dt><dd>${psLastPaid(m)}</dd>` : raw("")}${m.nextDue && m.stage !== "Closed" ? html`<dt>Next due</dt><dd>${shortD(m.nextDue)}</dd>` : raw("")}<dt>Payment progress</dt><dd><div class="pc-prog"><div class="ps-bar"><i style="width:${psProgress(m)}%"></i></div><b>${psProgress(m)}%</b></div></dd></dl><a class="btn sm" href="customer.html?id=${m.lead.id}"><i data-lucide="user"></i>Open lead profile</a> <button type="button" class="btn sm" id="pEditBk"><i data-lucide="pencil"></i>Edit booking details</button> <button type="button" class="btn sm" id="pBkLetter" hidden><i data-lucide="file-down"></i>Booking details (PDF)</button></section>
+      <section class="psp-s"><h4>Total value</h4><dl class="psp-kv"><dt>Agreement value</dt><dd>${psMoney(m.cost.agreement)}</dd><dt>Stamp duty (${m.cost.stampPct}%)</dt><dd>${psMoney(m.cost.stamp)} ${chgBtn(m, "stamp")}</dd><dt>Registration</dt><dd>${psMoney(m.cost.registration)} ${chgBtn(m, "reg")}</dd><dt>GST (${m.cost.gstPct}%)</dt><dd>${psMoney(m.cost.gst)} ${chgBtn(m, "gst")}</dd><dt><b>Total value</b></dt><dd><b>${psMoney(m.cost.total)}</b></dd></dl>
+        <dl class="psp-kv psp-dues"><dt>Booking amount received</dt><dd>${psMoney(m.booking)}</dd><dt>Charges received</dt><dd>${psMoney(m.chargesPaid)}</dd><dt>Charges pending</dt><dd>${psMoney(m.chargesPending)}</dd><dt>Left to demand</dt><dd>${psMoney(m.toDemand)}</dd><dt>Pending payment (demanded, unpaid)</dt><dd>${psMoney(m.pendingPay)}</dd><dt><b>Total outstanding</b></dt><dd><b>${psMoney(m.outstanding)}</b></dd></dl>
         <form id="pCost" class="psp-f"><label>Stamp duty (%)<input type="number" name="stamp_duty_pct" min="0" max="100" step="0.01" value="${m.cost.stampPct}" required></label><label>Registration (₹)<input type="number" name="registration_value" min="0" step="1" value="${m.cost.regSetting}" required></label>
         <p class="full muted" style="font-size:12px;margin:0">GST: ${m.cost.gstPct}% (5% above ₹45 lakh, 1% up to ₹45 lakh) on the agreement value.</p><div class="full"><button class="btn gold sm" type="submit">Save charges</button></div></form></section>
       <section class="psp-s"><h4>Agreement</h4><form id="pAgr" class="psp-f"><label>Status<select name="agreement_status">${PS_AGREEMENT.map((s) => html`<option ${s === a.status ? raw("selected") : raw("")}>${s}</option>`)}</select></label>
         <label>Agreement due<input type="date" name="agreement_due" value="${ps(a.due)}"></label>
         <div class="full"><button class="btn gold sm" type="submit">Save agreement</button></div></form></section>
       <section class="psp-s"><h4>Payment demands <button type="button" class="btn sm" id="pAddD"><i data-lucide="plus"></i>Add demand</button></h4>
-        ${m.demands.length ? html`<ul class="psp-l">${m.demands.map((d) => html`<li><div><b>${d.title}</b><small>${fmtMoney(d.amount)} · due ${d.due ? shortD(d.due) : "—"} · paid ${fmtMoney(d.paid)}</small></div>
+        ${m.demands.length ? html`<ul class="psp-l">${m.demands.map((d) => html`<li><div><b>${d.title}</b><small>${psMoney(d.amount)} · due ${d.due ? shortD(d.due) : "—"} · paid ${psMoney(d.paid)}</small></div>
           <span class="ps-chip ${d.balance === 0 ? "st-completed" : d.due && d.due < psDay(new Date()) ? "st-payment-follow-up" : "st-payment-demands"}">${d.balance === 0 ? "Paid" : d.due && d.due < psDay(new Date()) ? "Overdue" : "Open"}</span>
           <span class="psp-act">${d.balance > 0 ? html`<button type="button" class="btn sm" data-pay="${d.id}">Record payment</button>` : raw("")}<button type="button" class="icon-btn" data-sh="${d.id}" aria-label="Share demand with client" title="Share by email / WhatsApp"><i data-lucide="send"></i></button><button type="button" class="icon-btn" data-ed="${d.id}" aria-label="Edit demand"><i data-lucide="pencil"></i></button>${admin ? html`<button type="button" class="icon-btn" data-dd="${d.id}" aria-label="Delete demand"><i data-lucide="trash-2"></i></button>` : raw("")}</span></li>`)}</ul>` : html`<div class="empty-sm">No demands raised yet.</div>`}
-        <div class="psp-tot">Demanded <b>${fmtMoney(m.demanded)}</b> · Paid <b>${fmtMoney(m.paid)}</b> · Balance <b>${fmtMoney(Math.max(0, m.demanded - m.paid))}</b></div></section>
-      <section class="psp-s"><h4>Payments received</h4>${m.payments.length ? html`<ul class="psp-l">${[...m.payments].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on))).map((p) => html`<li><div><b>${fmtMoney(p.amount)}</b><small>${shortD(psDate(p.paid_on))}${p.mode ? " · " + p.mode : ""}${p.ref_no ? " · " + p.ref_no : ""}</small></div>${admin ? html`<button type="button" class="icon-btn" data-dp="${p.id}" aria-label="Delete payment"><i data-lucide="trash-2"></i></button>` : raw("")}</li>`)}</ul>` : html`<div class="empty-sm">No payments recorded.</div>`}</section>
+        <div class="psp-tot">Demanded <b>${psMoney(m.demanded)}</b> · Paid <b>${psMoney(m.paid)}</b> · Balance <b>${psMoney(Math.max(0, m.demanded - m.paid))}</b></div></section>
+      <section class="psp-s"><h4>Payments received</h4>${m.payments.length ? html`<ul class="psp-l">${[...m.payments].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on))).map((p) => html`<li><div><b>${psMoney(p.amount)}</b><small>${shortD(psDate(p.paid_on))}${p.mode ? " · " + p.mode : ""}${p.ref_no ? " · " + p.ref_no : ""}</small></div>${admin ? html`<button type="button" class="icon-btn" data-dp="${p.id}" aria-label="Delete payment"><i data-lucide="trash-2"></i></button>` : raw("")}</li>`)}</ul>` : html`<div class="empty-sm">No payments recorded.</div>`}</section>
       <section class="psp-s"><h4>Brokerage <button type="button" class="btn sm" id="pAddR"><i data-lucide="plus"></i>Add receipt</button></h4>
-        <div class="psp-tot">Expected <b>${fmtMoney(m.expected)}</b> · Received <b>${fmtMoney(m.received)}</b> · Pending <b>${fmtMoney(Math.max(0, m.expected - m.received))}</b></div>
-        ${m.receipts.length ? html`<ul class="psp-l">${[...m.receipts].sort((x, y) => String(y.received_on).localeCompare(String(x.received_on))).map((r) => html`<li><div><b>${fmtMoney(r.amount)}</b><small>${shortD(psDate(r.received_on))}${r.notes ? " · " + r.notes : ""}</small></div>${admin ? html`<button type="button" class="icon-btn" data-dr="${r.id}" aria-label="Delete receipt"><i data-lucide="trash-2"></i></button>` : raw("")}</li>`)}</ul>` : raw("")}</section></div>`.__raw;
+        <div class="psp-tot">Expected <b>${psMoney(m.expected)}</b> · Received <b>${psMoney(m.received)}</b> · Pending <b>${psMoney(Math.max(0, m.expected - m.received))}</b></div>
+        ${m.receipts.length ? html`<ul class="psp-l">${[...m.receipts].sort((x, y) => String(y.received_on).localeCompare(String(x.received_on))).map((r) => html`<li><div><b>${psMoney(r.amount)}</b><small>${shortD(psDate(r.received_on))}${r.notes ? " · " + r.notes : ""}</small></div>${admin ? html`<button type="button" class="icon-btn" data-dr="${r.id}" aria-label="Delete receipt"><i data-lucide="trash-2"></i></button>` : raw("")}</li>`)}</ul>` : raw("")}</section></div>`.__raw;
     if (window.lucide) lucide.createIcons(); if (window.Dropdown) Dropdown.upgrade(aside);
     const $ = (s) => aside.querySelector(s);
     $("#pClose").onclick = closePanel;
     $("#pHist").onclick = () => openPsHistory(m);
     $("#pEditBk").onclick = () => openBooking(m.lead, refresh);
+    $("#pBkLetter").onclick = guard(() => shareBooking(m));
+    Data.getProjects().then((ps) => { const pr = ps.find((p) => k(p.name) === k(m.project)), btn = aside.querySelector("#pBkLetter"); if (btn && pr && pr.is_mandate) btn.hidden = false; }).catch(() => {});     // the Booking details PDF is only for mandate projects
     $("#pAgr").onsubmit = guard(async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), was = m.agreement, due = f.agreement_due || "";
       await Data.savePostSales(m.id, { agreement_status: f.agreement_status, agreement_due: due || null });
@@ -139,20 +144,26 @@
       if (due !== ymd(was.due)) ch.push("Agreement due: " + (due || "none"));
       if (ch.length) await logPS(m, f.agreement_status !== was.status ? "Status" : "Agreement", ch.join("; "));
       toast("Agreement saved"); await refresh(); });
+    aside.querySelectorAll("[data-chg]").forEach((b) => (b.onclick = guard(async () => {
+      const col = b.dataset.chg, def = PS_CHARGES.find((c) => c[1] === col), now = !m.chg[def[0]], next = { ...m.chg, [def[0]]: now }, all = next.stamp && next.reg && next.gst, patch = { [col]: now };
+      const move = all && ["Draft pending", "Draft shared"].includes(m.agreement.status), moved = all && m.stage === "Post Sale"; if (move) patch.agreement_status = "Agreement schedule";     // all three in: the agreement is scheduled
+      await Data.savePostSales(m.id, patch);
+      await logPS(m, def[2] + (now ? " received" : " pending"), def[2] + ": " + (now ? "Received" : "Pending") + (moved ? " · all three received, moved to Agreement scheduled" : ""));
+      toast(moved ? "All three received — moved to Agreement scheduled" : def[2] + " marked " + (now ? "received" : "pending")); await refresh(); })));
     $("#pCost").onsubmit = guard(async (e) => {
       e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), pct = Number(f.stamp_duty_pct), reg = Number(f.registration_value);
       if (!(pct >= 0 && pct <= 100)) throw new Error("Stamp duty must be between 0 and 100%."); if (!(reg >= 0)) throw new Error("Registration must be 0 or more.");
       const was = m.cost; await Data.savePostSales(m.id, { stamp_duty_pct: pct, registration_value: reg });
-      const ch = []; if (pct !== was.stampPct) ch.push("Stamp duty: " + was.stampPct + "% → " + pct + "%"); if (reg !== was.regSetting) ch.push("Registration: " + fmtMoney(was.regSetting) + " → " + fmtMoney(reg));
+      const ch = []; if (pct !== was.stampPct) ch.push("Stamp duty: " + was.stampPct + "% → " + pct + "%"); if (reg !== was.regSetting) ch.push("Registration: " + psMoney(was.regSetting) + " → " + psMoney(reg));
       if (ch.length) await logPS(m, "Charges", ch.join("; ")); toast("Charges saved"); await refresh(); });
     $("#pAddD").onclick = () => demandDialog(m);
     $("#pAddR").onclick = () => receiptDialog(m);
     aside.querySelectorAll("[data-pay]").forEach((b) => (b.onclick = () => paymentDialog(m, m.demands.find((d) => String(d.id) === b.dataset.pay))));
     aside.querySelectorAll("[data-sh]").forEach((b) => (b.onclick = () => shareDemand(m, m.demands.find((d) => String(d.id) === b.dataset.sh))));
     aside.querySelectorAll("[data-ed]").forEach((b) => (b.onclick = () => demandDialog(m, m.demands.find((d) => String(d.id) === b.dataset.ed))));
-    aside.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this demand? Payments linked to it stay on the booking.")) return; { const d = m.demands.find((x) => String(x.id) === b.dataset.dd); await Data.psDelete("payment_demands", Number(b.dataset.dd)); await logPS(m, "Deleted demand", d ? d.title + " · " + fmtMoney(d.amount) : "A payment demand was deleted"); } await refresh(); })));
-    aside.querySelectorAll("[data-dp]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this payment?")) return; { const p = m.payments.find((x) => String(x.id) === b.dataset.dp); await Data.psDelete("payments", Number(b.dataset.dp)); await logPS(m, "Deleted payment", p ? fmtMoney(p.amount) + " on " + shortD(psDate(p.paid_on)) : "A payment was deleted"); } await refresh(); })));
-    aside.querySelectorAll("[data-dr]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this brokerage receipt?")) return; { const r = m.receipts.find((x) => String(x.id) === b.dataset.dr); await Data.psDelete("brokerage_receipts", Number(b.dataset.dr)); await logPS(m, "Deleted brokerage receipt", r ? fmtMoney(r.amount) + " on " + shortD(psDate(r.received_on)) : "A brokerage receipt was deleted"); } await refresh(); })));
+    aside.querySelectorAll("[data-dd]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this demand? Payments linked to it stay on the booking.")) return; { const d = m.demands.find((x) => String(x.id) === b.dataset.dd); await Data.psDelete("payment_demands", Number(b.dataset.dd)); await logPS(m, "Deleted demand", d ? d.title + " · " + psMoney(d.amount) : "A payment demand was deleted"); } await refresh(); })));
+    aside.querySelectorAll("[data-dp]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this payment?")) return; { const p = m.payments.find((x) => String(x.id) === b.dataset.dp); await Data.psDelete("payments", Number(b.dataset.dp)); await logPS(m, "Deleted payment", p ? psMoney(p.amount) + " on " + shortD(psDate(p.paid_on)) : "A payment was deleted"); } await refresh(); })));
+    aside.querySelectorAll("[data-dr]").forEach((b) => (b.onclick = guard(async () => { if (!confirm("Delete this brokerage receipt?")) return; { const r = m.receipts.find((x) => String(x.id) === b.dataset.dr); await Data.psDelete("brokerage_receipts", Number(b.dataset.dr)); await logPS(m, "Deleted brokerage receipt", r ? psMoney(r.amount) + " on " + shortD(psDate(r.received_on)) : "A brokerage receipt was deleted"); } await refresh(); })));
   }
   // ---- history of one Post Sale booking: stage moves, status changes (logged on the lead), and the demands / payments / receipts rows ----
   const logPS = async (m, title, description) => { try { await Data.addActivity(m.lead, "Post Sale · " + title, description); } catch { /* the change itself is saved */ } };
@@ -163,10 +174,10 @@
       if (a.type === "stage" && a.to === "Post Sale") t.push({ type: "stage", title: "Moved to Post Sale", description: a.from ? "From " + a.from : "", ts: a.at, by: by(a.by) });
       else if (String(a.title || "").startsWith("Post Sale")) t.push({ type: "doc", title: a.title, description: a.description || "", ts: a.at, by: by(a.by) });
     });
-    if (m.b && (m.b.created_at || m.b.booked_at)) t.push({ type: "deal", title: "Booking recorded", description: (m.project || "") + (m.value ? " · " + fmtMoney(m.value) : ""), ts: m.b.booked_at || m.b.created_at, by: by(m.b.created_by) });
-    m.demands.forEach((d) => d.created_at && t.push({ type: "deal", title: "Payment demand raised", description: d.title + " · " + fmtMoney(d.amount) + (d.due ? " · due " + shortD(d.due) : ""), ts: d.created_at, by: by(d.created_by) }));
-    m.payments.forEach((p) => p.created_at && t.push({ type: "call", title: "Payment recorded", description: fmtMoney(p.amount) + " on " + shortD(psDate(p.paid_on)) + (p.mode ? " · " + p.mode : "") + (p.ref_no ? " · " + p.ref_no : ""), ts: p.created_at, by: by(p.created_by) }));
-    m.receipts.forEach((r) => r.created_at && t.push({ type: "deal", title: "Brokerage received", description: fmtMoney(r.amount) + " on " + shortD(psDate(r.received_on)) + (r.notes ? " · " + r.notes : ""), ts: r.created_at, by: by(r.created_by) }));
+    if (m.b && (m.b.created_at || m.b.booked_at)) t.push({ type: "deal", title: "Booking recorded", description: (m.project || "") + (m.value ? " · " + psMoney(m.value) : ""), ts: m.b.booked_at || m.b.created_at, by: by(m.b.created_by) });
+    m.demands.forEach((d) => d.created_at && t.push({ type: "deal", title: "Payment demand raised", description: d.title + " · " + psMoney(d.amount) + (d.due ? " · due " + shortD(d.due) : ""), ts: d.created_at, by: by(d.created_by) }));
+    m.payments.forEach((p) => p.created_at && t.push({ type: "call", title: "Payment recorded", description: psMoney(p.amount) + " on " + shortD(psDate(p.paid_on)) + (p.mode ? " · " + p.mode : "") + (p.ref_no ? " · " + p.ref_no : ""), ts: p.created_at, by: by(p.created_by) }));
+    m.receipts.forEach((r) => r.created_at && t.push({ type: "deal", title: "Brokerage received", description: psMoney(r.amount) + " on " + shortD(psDate(r.received_on)) + (r.notes ? " · " + r.notes : ""), ts: r.created_at, by: by(r.created_by) }));
     return t.sort((a, b) => new Date(b.ts) - new Date(a.ts));
   }
   const openPsHistory = (m) => { const items = psHistory(m); showDialog("Post Sale history · " + m.name, items.length ? timelineList(items) : html`<div class="empty-sm">No post-sale activity yet.</div>`, [["Close", null]], true); if (window.lucide) lucide.createIcons(); };
@@ -182,17 +193,38 @@
   }
   // Demand letter (A4 PDF) in the developer's format. jsPDF is loaded on first use; its built-in font has no rupee sign, so amounts read "Rs.".
   const loadJsPdf = () => window.jspdf ? Promise.resolve(window.jspdf) : new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"; sc.onload = () => ok(window.jspdf); sc.onerror = () => no(new Error("Could not load the PDF library")); document.head.appendChild(sc); });
-  async function demandLetter(m, d, x) {
-    const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 48, R = 547, W = R - L, pr = x.pr || {}, devName = pr.signatory_company || m.developer || "";
-    const rs = (n) => (Number(n) || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
-    const proj = m.project && m.project !== "—" ? m.project : "", site = pr.site_address || "";
-    const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
-    let y = 40;
+  // File name for a PDF: <Kind>-<Customer>-<Flat>-<Project>[-<Extra>].pdf, symbols and spaces turned into single hyphens.
+  const pdfName = (kind, m, extra) => [kind, m.name, m.flat, m.project && m.project !== "—" ? m.project : "", extra].filter(Boolean).join("-").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") + ".pdf";
+  // Letter pieces shared by the demand letter and the booking details: letterhead (logos, project, site address) and the bank block. Each takes the current y and returns the next one.
+  function pdfHeader(doc, pr, title, site, y = 40) {
+    const L = 48, R = 547;
     const logo = (src, left) => { if (!src) return; try { const ip = doc.getImageProperties(src), sc = Math.min(110 / ip.width, 64 / ip.height), w = ip.width * sc, h = ip.height * sc; doc.addImage(src, ip.fileType || "PNG", left ? L : R - w, y, w, h); } catch { /* a bad logo never blocks the letter */ } };
     logo(pr.logo_left, true); logo(pr.logo_right, false);
-    font(true, 11); doc.text(proj || "Demand Letter", 297.5, y + 16, { align: "center" }); font(false, 10);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(11); doc.text(title, 297.5, y + 16, { align: "center" }); doc.setFont("helvetica", "normal"); doc.setFontSize(10);
     if (site) { const r = doc.splitTextToSize("Site Address : " + site, 270); doc.text(r, 297.5, y + 30, { align: "center" }); }
-    y += 86;
+    return y + 86;
+  }
+  // "Powered by keys99.com" at the foot of every page of a PDF (call once, just before saving).
+  function pdfFooter(doc) {
+    for (let i = 1; i <= doc.getNumberOfPages(); i++) {
+      doc.setPage(i); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(120);
+      const w = doc.getTextWidth("Powered by keys99.com"), x = (doc.internal.pageSize.getWidth() - w) / 2, y = doc.internal.pageSize.getHeight() - 24, pw = doc.getTextWidth("Powered by ");
+      doc.text("Powered by ", x, y); doc.setTextColor(15, 122, 107); doc.textWithLink("keys99.com", x + pw, y, { url: "https://keys99.com" }); doc.setTextColor(0);
+    }
+  }
+  function pdfBank(doc, pr, y) {
+    const L = 48, R = 547, W = R - L, bank = [["Name of Beneficiary", pr.bank_beneficiary], ["Name Of Bank", pr.bank_name], ["Beneficiary account", pr.bank_account], ["IFSC Code", pr.bank_ifsc], ["Address Of Bank", pr.bank_branch]].filter(([, v]) => v);
+    if (!bank.length) return y;
+    const bh = 16, h = bh * (bank.length + 1); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.rect(L, y, W, h); doc.text("Bank Details for Installment / GST", 297.5, y + 11, { align: "center" }); doc.line(L + 110, y + bh, L + 110, y + h);
+    bank.forEach(([lab, val], i) => { const yy = y + bh * (i + 1); doc.line(L, yy, R, yy); doc.setFont("helvetica", "bold"); doc.setFontSize(9); doc.text(lab, L + 4, yy + 11); doc.setFont("helvetica", "normal"); doc.text(doc.splitTextToSize(String(val), W - 120)[0], L + 116, yy + 11); });
+    return y + h + 22;
+  }
+  async function demandLetter(m, d, x) {
+    const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 48, R = 547, W = R - L, pr = x.pr || {}, devName = pr.signatory_company || m.developer || "";
+    const rs = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); }, dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
+    const proj = m.project && m.project !== "—" ? m.project : "", site = pr.site_address || "";
+    const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
+    let y = pdfHeader(doc, pr, proj || "Demand Letter", site);
     const para = (t, o = {}) => { font(o.b, o.size || 10); const r = doc.splitTextToSize(t, W); doc.text(r, o.center ? 297.5 : L, y, o.center ? { align: "center" } : undefined); y += r.length * (o.size || 10) * 1.35 + (o.gap == null ? 6 : o.gap); };
     para("Demand Letter", { b: true, center: true, size: 11, gap: 16 });
     font(false, 10); doc.text("Date: ", R - 85, y); font(true, 10); doc.text(dmy(new Date()), R - 55, y); y += 16;
@@ -202,10 +234,11 @@
     para("Dear Sir/Madam,", { b: true, gap: 4 });
     const pct = Number(d.stage_pct) || 0;
     para(`We are pleased to inform you that${x.stage ? ` the construction of the above mentioned flat has reached the following stage: "${x.stage}".` : " a payment demand has been raised against the above mentioned flat."}${pct ? ` The payment due from you against the present stage of construction as per work is ${pct.toFixed(2)} % completed.` : ""}`, { gap: 10 });
-    // amounts: the stage % applies to the agreement value; GST (5% / 1%) is charged on what is due; payments recorded are the agreement part
-    const agr = Number(m.value) || 0, gstPct = m.cost.gstPct, due = pct && agr ? Math.round(agr * pct) / 100 : Number(d.amount) || 0, gstDue = Math.round(due * gstPct) / 100, got = x.paidAll, gstGot = Math.round(got * gstPct) / 100;
-    const balance = Math.max(0, due - got), gstPend = Math.max(0, gstDue - gstGot), total = balance + gstPend;
-    const rows = [...(agr ? [["Total Agreement Value", agr]] : []), [pct ? `Total Due Payment (${pct.toFixed(2)} %)` : "Total Due Payment", due], [`GST due ${gstPct} %`, gstDue], ["Payment Received till date", got], ["Total GST received", gstGot], ["Payment Balance till date", balance], ["GST pending", gstPend], ["Total amount pending (Agreement value and GST)", total]];
+    // amounts: the agreement value only. Stamp duty, registration and GST are one-time charges, listed below with their status (not added to every demand).
+    const agr = Number(m.value) || 0, B = Number(m.booking) || 0, at = m.demands.findIndex((z) => z.id === d.id), upto = (at < 0 ? m.demands : m.demands.slice(0, at + 1)).reduce((t, z) => t + z.amount, 0) || Number(d.amount) || 0, got = x.paidAll;
+    const payable = Math.max(0, upto - got), toDemand = Math.max(0, agr - B - m.demands.reduce((t, z) => t + z.amount, 0)), c = m.cost, ch = m.chg || {}, pendCh = (ch.stamp ? 0 : c.stamp) + (ch.reg ? 0 : c.registration) + (ch.gst ? 0 : c.gst), total = payable + pendCh, st = (on) => (on ? "Received" : "Pending");
+    const rows = [...(agr ? [["Total Agreement Value", agr]] : []), ...(B ? [["Less: booking amount paid in advance", B], ["Net agreement value payable", Math.max(0, agr - B)]] : []), ["Demand raised till date", upto], ["Payment received till date", got], ["Balance payable now", payable], ["Balance still to be demanded", toDemand],
+      [`Stamp duty (${c.stampPct} %) - ${st(ch.stamp)}`, c.stamp], [`Registration - ${st(ch.reg)}`, c.registration], [`GST (${c.gstPct} %) - ${st(ch.gst)}`, c.gst], ["Total amount pending (with pending charges)", total]];
     const rh = 15, c1 = R - 150, c2 = R - 118;
     doc.setLineWidth(0.6); doc.setDrawColor(0); doc.rect(L, y, W, rh * (rows.length + 1)); font(true, 10); doc.text("Description", (L + c1) / 2, y + 11, { align: "center" }); doc.text("Amount", (c2 + R) / 2 + 20, y + 11, { align: "center" });
     doc.line(c1, y, c1, y + rh * (rows.length + 1)); doc.line(c2, y + rh, c2, y + rh * (rows.length + 1));
@@ -213,16 +246,76 @@
     y += rh * (rows.length + 1) + 18;
     const byDate = d.due ? "on or before " + x.shortD : "within 7 days", terms = String(pr.letter_terms || "").trim();
     para(`You are requested to remit a sum of Rs.${rs(total)}/- (${inWords(total.toFixed(2))}) Against the above mentioned flat ${byDate}.${terms ? " " + terms : ""}`, { gap: 12 });
-    const bank = [["Name of Beneficiary", pr.bank_beneficiary], ["Name Of Bank", pr.bank_name], ["Beneficiary account", pr.bank_account], ["IFSC Code", pr.bank_ifsc], ["Address Of Bank", pr.bank_branch]].filter(([, v]) => v);
-    if (bank.length) {
-      const bh = 16, h = bh * (bank.length + 1); font(true, 10); doc.rect(L, y, W, h); doc.text("Bank Details for Installment / GST", 297.5, y + 11, { align: "center" }); doc.line(L + 110, y + bh, L + 110, y + h);
-      bank.forEach(([lab, val], i) => { const yy = y + bh * (i + 1); doc.line(L, yy, R, yy); font(true, 9); doc.text(lab, L + 4, yy + 11); font(false, 9); doc.text(doc.splitTextToSize(String(val), W - 120)[0], L + 116, yy + 11); });
-      y += h + 22;
-    }
+    y = pdfBank(doc, pr, y);
     if (pr.rera_no) para("RERA Registration No : " + pr.rera_no, { gap: 2 });
     if (devName) { font(false, 10); doc.text("For ", L, y); font(true, 10); doc.text(devName, L + 20, y); y += 40; }
     para("Authorized Signatory", { gap: 0 }); para("(This is a computer generated letter, signature not required.)", { size: 9, gap: 0 });
-    doc.save(("Demand-Letter-" + m.bk + "-" + String(d.title).replace(/[^\w]+/g, "-")).replace(/-+$/, "") + ".pdf");
+    pdfFooter(doc); doc.save(pdfName("Demand-Letter", m, d.title));
+  }
+  // Booking details (mandate projects): a one-page confirmation of the booking in the developer's letterhead, shared like a payment demand.
+  async function bookingLetter(m, pr) {
+    const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 40, R = 555, W = R - L, X1 = L + 150, X2 = L + 330, X3 = L + 400;
+    const rs = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); }, dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
+    const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
+    const b = m.b || {}, c = m.cost, amt = Number(b.booking_amount) || 0, wing = String(b.wing_no || "").trim(), has = (v) => String(v == null ? "" : v).trim() !== "";
+    const dfl = m.bookingDefaults || {}, projUp = String(m.project && m.project !== "—" ? m.project : "").toUpperCase(), fill = (t) => String(t).replace(/\{\s*project\s*name\s*\}/gi, projUp), note = fill(pr.booking_note || dfl.note || "").trim(), terms = fill(pr.booking_terms || dfl.terms || "").split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+    const y0 = pdfHeader(doc, pr, "", pr.site_address || "", 30) - 6;
+    // table rows: t = title (centred, full width) | name | kv (key + value across the right) | amt (key, "Rs", figure) | wide (value across both right columns); g = left group label
+    const rows = [{ t: "title", k: "BOOKING FORM" }, { t: "name", g: "NAME", k: String(m.name || "").toUpperCase(), v: dmy(b.booked_at || b.booking_date || new Date()) },
+      ...[["Unit No", b.flat_no], ["Unit Type", m.config], ["Wing", wing], ["Floor No", b.floor_no], ["Total Carpet Area", /^\s*\d+(\.\d+)?\s*$/.test(String(b.carpet_area || "")) ? rs(b.carpet_area) + " Sq. ft" : b.carpet_area]].filter(([, v]) => has(v)).map(([k, v], i, a) => ({ t: "kv", g: "UNIT DETAILS", k, v: String(v) })),
+      { t: "amt", g: "RATES", k: "Agreement Cost", v: rs(c.agreement) }, { t: "title", k: "CONSIDERATION VALUE", inset: true },
+      { t: "amt", g: "STATUTORY DUES", k: `Stamp Duty (${c.stampPct} %)`, v: rs(c.stamp) }, { t: "amt", g: "STATUTORY DUES", k: "Registration", v: rs(c.registration) }, { t: "amt", g: "STATUTORY DUES", k: `GST (${c.gstPct} %)`, v: rs(c.gst) },
+      { t: "amt", g: "TOTAL", k: "TOTAL AMOUNT", v: rs(c.total), bold: true }, ...(amt ? [{ t: "amt", g: "TOTAL", k: "Less: booking amount paid", v: "- " + rs(amt) }, { t: "amt", g: "TOTAL", k: "Balance payable", v: rs(Math.max(0, c.total - amt)), bold: true }] : []),
+      ...(has(b.parking_type) ? [{ t: "wide", g: "PARKING TYPE", v: String(b.parking_type) }] : []), ...(m.source ? [{ t: "wide", g: "INFO. SOURCE", v: m.source }] : []), { t: "title", k: "CONTACT: " + (m.mobile || "-----------------------") }];
+    const SIZES = [[9, 12, 17], [8.5, 11, 15.5], [8, 10, 14.5], [7.5, 9.5, 13.5], [7, 9, 12.5]];     // [terms font, terms line, table row] — stepped down until everything fits one page
+    const measure = ([f, lh, rh]) => { font(false, f); const nl = (note ? doc.splitTextToSize("        " + note, W - 10).length : 0), tl = terms.reduce((t, x) => t + doc.splitTextToSize(x, W - 10).length, 0); return rows.length * rh + (note || terms.length ? 10 + nl * lh + (note ? 6 : 0) + tl * lh + 6 : 0) + 22 + 86; };
+    const sz = SIZES.find((z) => y0 + measure(z) <= 800) || SIZES[SIZES.length - 1], [tf, lh, rh] = sz;
+    doc.setLineWidth(0.6); doc.setDrawColor(0); let y = y0;
+    const hl = (yy, x0) => doc.line(x0, yy, R, yy), vl = (x, a, z) => doc.line(x, a, x, z);
+    rows.forEach((r, i) => {
+      const prev = rows[i - 1], same = prev && r.g && prev.g === r.g, yy = y + rh * i;
+      hl(yy, same ? X1 : r.t === "title" && r.inset ? X1 : L);
+      font(r.t === "title" || r.t === "name" || r.t === "kv" || r.t === "amt" || r.t === "wide" ? true : false, 9.5);
+      if (r.t === "title") { doc.text(r.k, r.inset ? (X1 + R) / 2 : 297.5, yy + rh * 0.68, { align: "center" }); return; }
+      vl(X1, yy, yy + rh); if (r.t !== "wide") vl(X2, yy, yy + rh); if (r.t === "name" || r.t === "amt") vl(X3, yy, yy + rh);
+      if (r.t === "wide") { doc.text(String(r.v), X1 + 6, yy + rh * 0.68); }
+      else if (r.t === "name") { doc.text(r.k, X1 + 6, yy + rh * 0.68); doc.text("Date", (X2 + X3) / 2, yy + rh * 0.68, { align: "center" }); doc.text(r.v, (X3 + R) / 2, yy + rh * 0.68, { align: "center" }); }
+      else if (r.t === "kv") { doc.text(r.k, X1 + 6, yy + rh * 0.68); font(false, 9.5); doc.text(r.v, X2 + 6, yy + rh * 0.68); }
+      else { doc.text(r.k, X1 + 6, yy + rh * 0.68); doc.text("Rs", (X2 + X3) / 2, yy + rh * 0.68, { align: "center" }); font(!!r.bold, 9.5); doc.text(r.v, R - 6, yy + rh * 0.68, { align: "right" }); }
+    });
+    // group labels, centred over their rows
+    const groups = []; rows.forEach((r, i) => { if (!r.g) return; const g = groups[groups.length - 1]; if (g && g.g === r.g && g.end === i - 1) g.end = i; else groups.push({ g: r.g, start: i, end: i }); });
+    font(true, 9.5); groups.forEach((g) => doc.text(g.g, (L + X1) / 2, y + rh * ((g.start + g.end + 1) / 2) + 3, { align: "center" }));
+    y += rh * rows.length; hl(y, L);
+    if (note || terms.length) {     // the note and numbered terms sit inside the same box
+      const top = y; y += 12;
+      if (note) { const r = doc.splitTextToSize("        " + note, W - 10); font(false, tf); doc.text(r, L + 5, y, { maxWidth: W - 10, align: "justify" }); font(true, tf); doc.text("NOTE :", L + 5, y); y += r.length * lh + 6; }
+      terms.forEach((t) => { const r = doc.splitTextToSize(t, W - 10); font(false, tf); doc.text(r, L + 5, y); y += r.length * lh; });
+      y += 6; vl(L, top, y); vl(R, top, y);
+    } else { vl(L, y, y); }
+    hl(y, L); vl(L, y, y + 16); vl(R, y, y + 16); font(false, 8.5); doc.text("* This is a computer-generated document. Signature is not required.", L + 4, y + 11); y += 16; hl(y, L);
+    vl(L, y0, y); vl(R, y0, y);
+    y += 34; font(true, 10); doc.text("Allottee(s)", L + 70, y); doc.text("Sales Executive", R - 150, y);
+    if (pr.rera_no) { font(false, 8.5); doc.text("RERA Registration No : " + pr.rera_no, 297.5, y + 26, { align: "center" }); }
+    pdfFooter(doc); doc.save(pdfName("Booking-Details", m));
+  }
+  async function withDefaults(m) {
+    let out = { ...m, source: m.lead && m.lead.source ? m.lead.source : "" };
+    try { out.bookingDefaults = await Data.getBookingDefaults(); } catch { /* the project's own terms (if any) are used */ }
+    try { if (m.lead && m.lead.partnerId) { const cp = (await Data.partnersCached()).find((x) => String(x.id) === String(m.lead.partnerId)); if (cp) out.source = (out.source ? out.source + " " : "") + (cp.company || cp.name || ""); } } catch { /* source stays as the lead's */ }
+    return out;
+  }
+  async function shareBooking(m) {
+    let pr = null; try { pr = (await Data.getProjects()).find((p) => k(p.name) === k(m.project)) || null; } catch { /* no letterhead */ }
+    if (!pr || !pr.is_mandate) { toast("Booking details are available for mandate projects only"); return; }
+    const first = String(m.name || "").trim().split(/\s+/)[0] || "there", flat = m.flat ? " " + m.flat : "", found = clientEmail(m), hasWa = waHref(m.mobile) !== "#", amt = Number(m.b.booking_amount) || 0;
+    const subject = `Booking details – ${m.project}${flat}`, text = `Dear ${first},\n\nThank you for booking${m.project && m.project !== "—" ? " in " + m.project : ""}. Your booking ${m.bk}${m.flat ? " for flat " + m.flat : ""} is confirmed.\n\nAgreement value: ${psMoney(m.cost.agreement)}${amt ? "\nBooking amount: " + psMoney(amt) : ""}\nTotal value (with stamp duty, registration and GST): ${psMoney(m.cost.total)}${amt ? "\nBalance payable after the booking amount: " + psMoney(Math.max(0, m.cost.total - amt)) : ""}\n\nThe booking details are in the attached PDF.\n\nRegards,\n${m.agent || (window.ME && window.ME.name) || "Keys99 team"}`;
+    const dlg = showDialog("Share booking details with " + m.name, html`<div class="form"><label class="full">Message<textarea id="shMsg" rows="9" maxlength="2000">${text}</textarea></label>
+      <label class="full">To (email)<input id="shTo" type="email" value="${found.email}" placeholder="client@example.com"></label>
+      <small class="full muted">${hasWa ? "WhatsApp: " + m.mobile : "No mobile number on this booking."} · The PDF downloads; attach it from your downloads when sending by email or WhatsApp.</small></div>`,
+      [["Close", null], ["Send email", async () => { const t = dlg.el.querySelector("#shMsg").value.trim(), to = dlg.el.querySelector("#shTo").value.trim(); if (!t) throw new Error("Write a message first"); if (!/^\S+@\S+\.\S+$/.test(to)) throw new Error("Enter the client's email address"); await bookingLetter(await withDefaults(m), pr); await logPS(m, "Booking details shared", "Booking details PDF shared by email").catch(() => {}); location.href = `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(t)}`; }],
+        ["Download PDF", async () => { await bookingLetter(await withDefaults(m), pr); await logPS(m, "Booking details downloaded", "Booking details PDF downloaded").catch(() => {}); }],
+        ["Send on WhatsApp", async (close) => { const t = dlg.el.querySelector("#shMsg").value.trim(); if (!t) throw new Error("Write a message first"); if (!hasWa) throw new Error("This booking has no mobile number"); await bookingLetter(await withDefaults(m), pr); await logPS(m, "Booking details shared", "Booking details PDF shared on WhatsApp").catch(() => {}); window.open(waHref(m.mobile) + "?text=" + encodeURIComponent(t), "_blank", "noopener"); close(); }, "gold"]], true);
   }
   async function shareDemand(m, d) {
     let team = [], pr = null; try { team = await Data.getTeamCached(); } catch { /* the message just omits the number */ } try { pr = (await Data.getProjects()).find((p) => k(p.name) === k(m.project)) || null; } catch { /* the letter then has no letterhead */ }
@@ -236,11 +329,30 @@
       <small class="full muted">${hasWa ? "WhatsApp: " + m.mobile : "No mobile number on this booking."} · ${found.from ? "Email taken from lead " + found.from + "." : found.email ? "Email from the lead." : "No email on file — type one to send by email."}${mand ? " The mail opens with a letter PDF downloaded — attach it from your downloads." : ""}</small></div>`,
       [["Close", null], ["Send email", async () => { const t = dlg.el.querySelector("#shMsg").value.trim(); const to = dlg.el.querySelector("#shTo").value.trim(); if (!t) throw new Error("Write a message first"); if (!/^\S+@\S+\.\S+$/.test(to)) throw new Error("Enter the client's email address"); let pdf = mand; if (mand) try { await demandLetter(m, d, lx); } catch (e) { pdf = false; toast("Could not create the PDF: " + (e.message || e)); } await logPS(m, "Demand shared", `${d.title} (${inr(d.amount)}) shared by email${pdf ? " with the letter PDF" : ""}`).catch(() => {}); location.href = `mailto:${encodeURIComponent(to).replace(/%40/g, "@")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(t + (pdf ? "\n\nPlease find the demand letter attached." : ""))}`; }], ...(mand ? [["Download letter (PDF)", async () => { await demandLetter(m, d, lx); }]] : []), ["Send on WhatsApp", async (close) => { const t = dlg.el.querySelector("#shMsg").value.trim(); if (!t) throw new Error("Write a message first"); if (!hasWa) throw new Error("This booking has no mobile number"); await logPS(m, "Demand shared", `${d.title} (${inr(d.amount)}) shared on WhatsApp`).catch(() => {}); window.open(waHref(m.mobile) + "?text=" + encodeURIComponent(t), "_blank", "noopener"); close(); }, "gold"]], true);
   }
+  // Demands keep a running (cumulative) % so the letter can say how much of the agreement value is due so far; the form asks for this demand's own %.
+  // Running % reached before this demand: a demand with a saved % sets it; one saved without a %, adds its amount's share of the agreement value.
+  // `due` ("YYYY-MM-DD" typed in the form) puts the demand where its date sorts among the others (no date sorts last, like the list); without it the demand keeps its current place.
+  function prevCum(m, d, due) {
+    const at = due === undefined ? null : due ? psDate(due) : "last", before = (x) => (at === null ? true : at === "last" ? true : !!x.due && x.due <= at);
+    const earlier = at === null ? (d ? m.demands.slice(0, Math.max(0, m.demands.findIndex((x) => x.id === d.id))) : m.demands) : m.demands.filter((x) => (!d || x.id !== d.id) && before(x));
+    return Math.round(earlier.reduce((cum, x) => (x.stage_pct != null && x.stage_pct !== "" ? Math.max(cum, Number(x.stage_pct)) : cum + (m.value > 0 ? (x.amount / m.value) * 100 : 0)), 0) * 100) / 100;
+  }
+  // After a save: every demand's running % is rebuilt from the demands' own shares, in list order (due date, then id; no date last), with the saved demand's new share and date in place. A backdated or edited demand therefore also moves the running % of the ones after it.
+  function rebuildCum(m, d, due, amount, pct) {
+    let c = 0; const share = (x) => (m.value > 0 ? (x / m.value) * 100 : 0);
+    const items = m.demands.map((x) => { const tagged = x.stage_pct != null && x.stage_pct !== "", cx = tagged ? Number(x.stage_pct) : c + share(x.amount), own = Math.max(0, cx - c); c = Math.max(c, cx); return { id: x.id, due: x.due, share: own, tagged, old: x.stage_pct }; }).filter((x) => !d || x.id !== d.id);
+    items.push({ id: d ? d.id : Infinity, due: due ? psDate(due) : null, share: pct || share(amount), mine: true });
+    items.sort((a, b) => (a.due ? +a.due : 9e15) - (b.due ? +b.due : 9e15) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    let cum = 0; items.forEach((x) => { cum += x.share; x.cum = Math.round(cum * 100) / 100; });
+    const mine = items.find((x) => x.mine);
+    return { mine: mine.cum, total: items.length ? items[items.length - 1].cum : 0, updates: items.filter((x) => !x.mine && x.tagged && Math.abs(x.cum - Number(x.old)) > 0.005).map((x) => ({ id: x.id, stage_pct: x.cum })) };
+  }
   function demandDialog(m, d) {
-    openModal(d ? "Edit demand" : "Add payment demand", html`<div class="form">${field("Demand *", "title", d ? d.title : "Demand " + (m.demands.length + 1), "text", "required", "full")}${moneyField("Amount (₹) *", "amount", d ? d.amount : "", { min: 1, required: true })}${field("Due date", "due_date", d && d.due ? ymd(d.due) : "", "date")}${field("Construction stage (on the letter)", "stage_name", d && d.stage_name || "", "text", "", "full")}<label>Cumulative % of agreement value due<input name="stage_pct" type="number" min="0.01" max="100" step="0.01" value="${d && d.stage_pct != null ? d.stage_pct : ""}" placeholder="e.g. 30"></label><small class="muted">Enter the % to fill the amount from the agreement value, less earlier demands.</small>${field("Notes", "notes", d && d.notes || "", "text", "", "full")}</div>`,
-      async (f) => { const row = { title: f.title, amount: money(f.amount), due_date: f.due_date || null, stage_name: f.stage_name || null, stage_pct: f.stage_pct ? Number(f.stage_pct) : null, notes: f.notes || null }; if (d) await Data.psUpdate("payment_demands", d.id, row); else await Data.psInsert("payment_demands", { booking_id: m.id, ...row }); toast("Demand saved"); await refresh(); if (!d) { const nm = M.find((x) => x.id === m.id), nd = nm && nm.demands.find((x) => x.title === row.title && Number(x.amount) === Number(row.amount) && (x.due ? ymd(x.due) : null) === row.due_date); if (nd) shareDemand(nm, nd); } });
+    const prev = prevCum(m, d), left = Math.max(0, Math.round((m.value - m.booking - m.demands.filter((x) => !d || x.id !== d.id).reduce((t, x) => t + x.amount, 0)) * 100) / 100), own0 = d && d.stage_pct != null ? Math.max(0, Math.round((Number(d.stage_pct) - prev) * 100) / 100) : "";
+    openModal(d ? "Edit demand" : "Add payment demand", html`<div class="form">${field("Demand *", "title", d ? d.title : "Demand " + (m.demands.length + 1), "text", "required", "full")}${moneyField("Amount (₹) *", "amount", d ? d.amount : "", { min: 1, required: true })}${field("Due date", "due_date", d && d.due ? ymd(d.due) : "", "date")}${field("Construction stage (on the letter)", "stage_name", d && d.stage_name || "", "text", "", "full")}<label>% of agreement value (this demand)<input name="stage_pct" type="number" min="0.01" max="${Math.max(0.01, Math.round((100 - prev) * 100) / 100)}" step="0.01" value="${own0}" placeholder="e.g. 10"></label><small class="muted">Enter the % to fill the amount from the agreement value. Earlier demands add up to ${Math.round(prev * 100) / 100}%. Left to demand: <b>${psMoney(left)}</b>.</small>${field("Notes", "notes", d && d.notes || "", "text", "", "full")}</div>`,
+      async (f) => { const pct0 = f.stage_pct ? Number(f.stage_pct) : 0, rb = rebuildCum(m, d, f.due_date || "", money(f.amount), pct0), pv = Math.round((rb.total - (pct0 || 0)) * 100) / 100; if (money(f.amount) > left + 0.005) throw new Error("This demand is more than what is left to demand (" + psMoney(left) + " = agreement value less the booking amount and the other demands)."); if (rb.total > 100.0001) throw new Error(f.stage_pct ? "Earlier demands already cover " + pv + "%, so this demand can be at most " + Math.round((100 - pv) * 100) / 100 + "%." : "Saving this demand would take the running % of the demands above 100%. Fill in the % for this demand, or fix the % of the other demands first."); const row = { title: f.title, amount: money(f.amount), due_date: f.due_date || null, stage_name: f.stage_name || null, stage_pct: f.stage_pct ? rb.mine : null, notes: f.notes || null }; if (d) await Data.psUpdate("payment_demands", d.id, row); else await Data.psInsert("payment_demands", { booking_id: m.id, ...row }); for (const u of rb.updates) await Data.psUpdate("payment_demands", u.id, { stage_pct: u.stage_pct }); toast("Demand saved"); await refresh(); if (!d) { const nm = M.find((x) => x.id === m.id), nd = nm && nm.demands.find((x) => x.title === row.title && Number(x.amount) === Number(row.amount) && (x.due ? ymd(x.due) : null) === row.due_date); if (nd) shareDemand(nm, nd); } });
     const mo = document.querySelector(".overlay.open .modal"), pc = mo && mo.querySelector('[name="stage_pct"]'), am = mo && mo.querySelector('[name="amount"]');
-    if (pc && am) pc.addEventListener("input", () => { const p = Number(pc.value); if (!(p > 0) || !m.value) return; const others = m.demands.filter((x) => !d || x.id !== d.id).reduce((t, x) => t + x.amount, 0), amt = Math.max(0, Math.round(m.value * p) / 100 - others); am.value = amt ? String(amt) : ""; am.dispatchEvent(new Event("input", { bubbles: true })); });
+    if (pc && am) pc.addEventListener("input", () => { const p = Number(pc.value); if (!(p > 0) || !m.value) return; const amt = Math.min(left, Math.round(m.value * p) / 100); am.value = amt ? String(amt) : ""; am.dispatchEvent(new Event("input", { bubbles: true })); });
   }
   function paymentDialog(m, d) {
     openModal("Record payment", html`<div class="form">${moneyField("Amount (₹) *", "amount", d ? d.balance : "", { min: 1, required: true })}${field("Paid on *", "paid_on", dayKey(new Date()), "date", "required")}${selectField("Mode", "mode", MODES, "NEFT / RTGS")}${field("Reference / cheque no", "ref_no", "")}</div>`,

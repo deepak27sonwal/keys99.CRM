@@ -579,6 +579,9 @@ create policy "employee own team row" on public.team_members for select to authe
 -- admin only: settings, integrations, forms, project distribution, legacy tables
 drop policy if exists "CRM users manage settings" on public.app_settings;
 create policy "admin all settings" on public.app_settings for all to authenticated using (public.is_admin()) with check (public.is_admin());
+insert into public.app_settings (key, value) values ('booking_note_default', '""'::jsonb), ('booking_terms_default', '""'::jsonb) on conflict (key) do nothing;
+drop policy if exists "all read booking defaults" on public.app_settings;
+create policy "all read booking defaults" on public.app_settings for select to authenticated using (key in ('booking_note_default', 'booking_terms_default'));
 drop policy if exists "CRM users manage integrations" on public.integrations;
 create policy "admin all integrations" on public.integrations for all to authenticated using (public.is_admin()) with check (public.is_admin());
 drop policy if exists "CRM users read integration events" on public.integration_events;
@@ -1635,6 +1638,9 @@ end $$;
 alter table public.bookings
   add column if not exists configuration text,
   add column if not exists wing_no text,
+  add column if not exists floor_no text,
+  add column if not exists carpet_area text,
+  add column if not exists parking_type text,
   add column if not exists flat_no text,
   add column if not exists closing_manager_name text,
   add column if not exists closing_manager_mobile text;
@@ -1792,6 +1798,8 @@ alter table public.projects
   add column if not exists bank_branch text,
   add column if not exists signatory_company text,
   add column if not exists letter_terms text,
+  add column if not exists booking_note text,
+  add column if not exists booking_terms text,
   add column if not exists logo_left text,     -- small data: URL (client-resized) shown top-left on the letter
   add column if not exists logo_right text;
 alter table public.payment_demands
@@ -1808,3 +1816,36 @@ alter table public.site_visits add column if not exists other_projects text[] no
 
 -- Photos taken on a visit, tagged with the project they belong to: { "visits/<id>/<file>": "<project name>" }.
 alter table public.site_visits add column if not exists project_photos jsonb not null default '{}'::jsonb;
+
+-- Channel partners: the firms / people who bring leads. Admins manage them in Settings; everyone signed in can read them to pick one on a lead.
+create table if not exists public.channel_partners (
+  id bigint generated always as identity primary key,
+  name text not null check (length(trim(name)) > 1),
+  firm text,
+  phone text not null check (length(trim(phone)) > 0),
+  email text,
+  city text,
+  commission_pct numeric(5,2) check (commission_pct is null or (commission_pct >= 0 and commission_pct <= 100)),
+  rera_no text,
+  pan text,
+  gst text,
+  status text not null default 'Active' check (status in ('Active', 'Inactive')),
+  notes text,
+  created_by text,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists channel_partners_phone_key on public.channel_partners ((right(regexp_replace(phone, '\D', '', 'g'), 10)));
+alter table public.channel_partners enable row level security;
+drop policy if exists "admin all channel partners" on public.channel_partners;
+create policy "admin all channel partners" on public.channel_partners for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "signed-in read channel partners" on public.channel_partners;
+create policy "signed-in read channel partners" on public.channel_partners for select to authenticated using (public.is_admin() or public.my_member_id() is not null);
+-- the partner a lead came through (the partner can be deleted: the lead keeps its other details)
+alter table public.enquiries add column if not exists channel_partner_id bigint references public.channel_partners(id) on delete set null;
+create index if not exists enquiries_channel_partner_idx on public.enquiries (channel_partner_id);
+
+-- Stamp duty, registration and GST: each is Received or Pending. All three received moves the booking to Agreement scheduled.
+alter table public.post_sales
+  add column if not exists stamp_duty_received boolean not null default false,
+  add column if not exists registration_received boolean not null default false,
+  add column if not exists gst_received boolean not null default false;
