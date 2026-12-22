@@ -1848,4 +1848,6 @@ create index if not exists enquiries_channel_partner_idx on public.enquiries (ch
 alter table public.post_sales
   add column if not exists stamp_duty_received boolean not null default false,
   add column if not exists registration_received boolean not null default false,
-  add column if not exists gst_received boolean not null default false;
+  add column if not exists gst_received boolean not null default false,
+  add column if not exists own_contribution numeric(14,2) not null default 0 check (own_contribution >= 0),
+  add column if not exists own_contribution_received boolean not null default false;
