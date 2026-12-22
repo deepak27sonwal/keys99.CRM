@@ -43,7 +43,7 @@ const psR2 = (n) => Math.round(n * 100) / 100;
 function psDues(m, b) {
   const c = m.cost, ch = m.chg || psCharges(null), g = ch.partial ? 0 : c.gst, all = c.stamp + c.registration + g, got = (ch.stamp ? c.stamp : 0) + (ch.reg ? c.registration : 0) + (ch.gst && !ch.partial ? c.gst : 0);     // partial GST is paid through the demands, not as a charge
   m.booking = psNum(b && b.booking_amount); m.chargesPaid = psR2(got); m.chargesPending = psR2(Math.max(0, all - got));
-  m.toDemand = psR2(Math.max(0, m.value - m.booking - m.demandedBase)); m.pendingPay = psR2(Math.max(0, m.demanded - m.paid)); m.outstanding = psR2(Math.max(0, c.total - m.booking - got - m.paid));
+  m.toDemand = psR2(Math.max(0, m.value - m.booking - m.demandedBase)); m.pendingPay = psR2(Math.max(0, m.demanded - m.paid)); m.outstanding = psR2(Math.max(0, ch.partial ? m.toDemand + m.chargesPending + m.pendingPay : c.total - m.booking - got - m.paid));     // partial GST: only the GST already demanded is owed, so nothing is left over once the demands are paid
   return m;
 }
 // One model per booking from the raw rows. `leads` are the CRM leads (Data.getLeads), `raw` = { ps, d, p, r } from Data.getPostSales().
@@ -59,7 +59,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
     const cfg = String(b.configuration || "").split(" · "), m = {
       b, id: b.id, bk: "BK-" + b.id, lead, name: lead.name, mobile: lead.mobile, agent: lead.agent || "", project: b.project || lead.project || "—", developer: b.developer || lead.developer || "",
       flat: (b.wing_no ? b.wing_no + "-" : "") + (b.flat_no || ""), config: cfg.length > 1 ? cfg.slice(1).join(" · ") : "", value: psNum(b.booking_value), bookedTs: b.booked_at || b.created_at || (b.booking_date ? b.booking_date + "T00:00:00" : null),
-      agreement, demands, payments: pays, receipts: recs, demanded: psR2(demands.reduce((t, d) => t + d.total, 0)), demandedBase: demands.reduce((t, d) => t + d.amount, 0), demandedGst: psR2(demands.reduce((t, d) => t + d.gst, 0)), gstPartial: part, paid: pays.reduce((t, p) => t + psNum(p.amount), 0),
+      agreement, demands, payments: pays, receipts: recs, demanded: psR2(demands.reduce((t, d) => t + d.total, 0)), demandedBase: demands.reduce((t, d) => t + d.amount, 0), demandedGst: psR2(demands.reduce((t, d) => t + d.gst, 0)), gstPartial: part, paidBase: psR2(demands.reduce((t, d) => t + (d.total > 0 ? Math.min(d.paid, d.total) * d.amount / d.total : 0), 0)), paid: pays.reduce((t, p) => t + psNum(p.amount), 0),
       expected: psNum(b.commission_amount), received: recs.reduce((t, r) => t + psNum(r.amount), 0), lastPaid: pays.map((p) => p.paid_on).sort().pop() || "" };
     m.lastPay = [...pays].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on)) || y.id - x.id)[0] || null;     // the latest payment (amount and date)
     m.chg = psCharges(a);
@@ -80,7 +80,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const pending = leads.filter((l) => l.status === "Post Sale" && !have.has(l.dbId)).map((lead) => {
     const m = { b: {}, id: -lead.dbId, bk: "Details pending", pending: true, lead, name: lead.name, mobile: lead.mobile, agent: lead.agent || "", project: lead.project || "—", developer: lead.developer || "", flat: "", config: "", value: 0,
       bookedTs: (typeof bookedAt === "function" ? bookedAt(lead, bkDates) : new Date(lead.createdAt)) || lead.createdAt, agreement: { status: "Draft pending", due: null },
-      demands: [], payments: [], receipts: [], demanded: 0, demandedBase: 0, demandedGst: 0, gstPartial: false, paid: 0, expected: 0, received: 0, lastPaid: "", lastPay: null, nextDemand: null, nextDue: null, dates: [], overdue: false };
+      demands: [], payments: [], receipts: [], demanded: 0, demandedBase: 0, demandedGst: 0, gstPartial: false, paidBase: 0, paid: 0, expected: 0, received: 0, lastPaid: "", lastPay: null, nextDemand: null, nextDue: null, dates: [], overdue: false };
     m.cost = psCost(0); m.stage = "Post Sale"; m.chip = "Add booking details"; return m;
   });
   return real.concat(pending);
@@ -101,7 +101,7 @@ function psKpis(models) {
 // Status chip: Completed, Payment Ongoing (in the payment stages with at least one payment recorded), else Active.
 const psStatus = (m) => (m.paid > 0 && (m.demanded <= 0 || m.paid < m.demanded) ? "Payment Ongoing" : "Active");
 // Progress = payments received / sale value (a completed booking is 100%).
-const psProgress = (m) => (m.value > 0 ? Math.min(100, Math.round(((m.booking || 0) + m.paid) / m.value * 100)) : 0);     // booking amount + payments, of the agreement value
+const psProgress = (m) => (m.value > 0 ? Math.min(100, Math.round(((m.booking || 0) + (m.gstPartial ? m.paidBase : m.paid)) / m.value * 100)) : 0);     // booking amount + payments, of the agreement value
 const psPhone10 = (p) => String(p || "").replace(/\D/g, "").slice(-10);
 // One record per person: bookings whose leads share a phone number (last 10 digits) or an e-mail address belong to the same customer.
 function psCustomers(models) {
@@ -116,7 +116,7 @@ function psCustomers(models) {
   return groups.filter((g) => g.models.length).map((g) => {
     const ms = g.models, latest = [...ms].sort((a, b) => new Date(b.bookedTs) - new Date(a.bookedTs))[0], value = ms.reduce((t, m) => t + m.value, 0), paid = ms.reduce((t, m) => t + m.paid, 0), leads = ms.map((m) => m.lead);
     return { key: psPhone10(latest.mobile) || (latest.lead.email || "") || String(latest.lead.dbId), name: latest.name, mobile: latest.mobile, email: latest.lead.email || "", leadId: latest.lead.id, models: ms, bookings: ms.length,
-      signed: ms.filter((m) => psSigned(m.agreement.status)).length, demanded: ms.reduce((t, m) => t + m.demanded, 0), paid, value, progress: value > 0 ? Math.min(100, Math.round((ms.reduce((t, m) => t + (m.booking || 0) + m.paid, 0) / value) * 100)) : 0,
+      signed: ms.filter((m) => psSigned(m.agreement.status)).length, demanded: ms.reduce((t, m) => t + m.demanded, 0), paid, value, progress: value > 0 ? Math.min(100, Math.round((ms.reduce((t, m) => t + (m.booking || 0) + (m.gstPartial ? m.paidBase : m.paid), 0) / value) * 100)) : 0,
       active: true, created: new Date(Math.min(...leads.map((l) => +new Date(l.createdAt)))) };
   }).sort((a, b) => b.models.length - a.models.length || a.name.localeCompare(b.name));
 }
