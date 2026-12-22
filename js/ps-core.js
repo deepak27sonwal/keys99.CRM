@@ -26,21 +26,20 @@ function psStage(m) {
 // Stamp duty is a percentage of the agreement value (7% unless changed), registration is a flat amount (₹30,000 unless changed),
 // GST is 5% when the agreement value is above ₹45 lakh and 1% when it is ₹45 lakh or below.
 const PS_STAMP_PCT = 7, PS_REG_VALUE = 30000, PS_GST_LIMIT = 4500000;
-function psCost(agreement, stampPct = PS_STAMP_PCT, reg = PS_REG_VALUE, ownContribution = 0) {
+function psCost(agreement, stampPct = PS_STAMP_PCT, reg = PS_REG_VALUE) {
   const v = psNum(agreement), pct = Number.isFinite(Number(stampPct)) ? Number(stampPct) : PS_STAMP_PCT, r = Number.isFinite(Number(reg)) ? Number(reg) : PS_REG_VALUE, gstPct = v > PS_GST_LIMIT ? 5 : 1;
   const stamp = Math.round(v * pct) / 100, gst = Math.round(v * gstPct) / 100, registration = v > 0 ? r : 0;
-  const own = v > 0 && Number(ownContribution) > 0 ? Math.round(Number(ownContribution) * 100) / 100 : 0;
-  return { agreement: v, stampPct: pct, regSetting: r, stamp, registration, gstPct, gst, own, total: Math.round((v + stamp + registration + gst + own) * 100) / 100 };
+  return { agreement: v, stampPct: pct, regSetting: r, stamp, registration, gstPct, gst, total: v + stamp + registration + gst };
 }
 // Stamp duty, registration and GST each read Received or Pending; when all three are received the booking moves to Agreement scheduled.
-const PS_CHARGES = [["stamp", "stamp_duty_received", "Stamp duty"], ["reg", "registration_received", "Registration"], ["gst", "gst_received", "GST"], ["ocr", "own_contribution_received", "Own contribution"]];
-function psCharges(a) { const c = {}; PS_CHARGES.forEach(([k, col]) => { c[k] = !!(a && a[col]); }); c.all = c.stamp && c.reg && c.gst; c.count = [c.stamp, c.reg, c.gst].filter(Boolean).length; return c; }     // the move to Agreement scheduled looks at these three only; own contribution is tracked beside them
+const PS_CHARGES = [["stamp", "stamp_duty_received", "Stamp duty"], ["reg", "registration_received", "Registration"], ["gst", "gst_received", "GST"]];
+function psCharges(a) { const c = {}; PS_CHARGES.forEach(([k, col]) => { c[k] = !!(a && a[col]); }); c.all = c.stamp && c.reg && c.gst; c.count = [c.stamp, c.reg, c.gst].filter(Boolean).length; return c; }
 // The money a booking still has to bring in. A = agreement value, B = booking (token) amount, D = demands raised, P = payments recorded, and the stamp duty / registration / GST each count once, when received.
 //   toDemand = A - B - D (what can still be demanded, never below 0)      pendingPay = D - P (demanded but not yet paid)
 //   outstanding = Total - B - charges received - P (everything still to collect, pending charges included)
 const psR2 = (n) => Math.round(n * 100) / 100;
 function psDues(m, b) {
-  const c = m.cost, ch = m.chg || psCharges(null), all = c.stamp + c.registration + c.gst + c.own, got = (ch.stamp ? c.stamp : 0) + (ch.reg ? c.registration : 0) + (ch.gst ? c.gst : 0) + (ch.ocr ? c.own : 0);
+  const c = m.cost, ch = m.chg || psCharges(null), all = c.stamp + c.registration + c.gst, got = (ch.stamp ? c.stamp : 0) + (ch.reg ? c.registration : 0) + (ch.gst ? c.gst : 0);
   m.booking = psNum(b && b.booking_amount); m.chargesPaid = psR2(got); m.chargesPending = psR2(Math.max(0, all - got));
   m.toDemand = psR2(Math.max(0, m.value - m.booking - m.demanded)); m.pendingPay = psR2(Math.max(0, m.demanded - m.paid)); m.outstanding = psR2(Math.max(0, c.total - m.booking - got - m.paid));
   return m;
@@ -62,7 +61,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
       expected: psNum(b.commission_amount), received: recs.reduce((t, r) => t + psNum(r.amount), 0), lastPaid: pays.map((p) => p.paid_on).sort().pop() || "" };
     m.lastPay = [...pays].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on)) || y.id - x.id)[0] || null;     // the latest payment (amount and date)
     m.chg = psCharges(a);
-    m.cost = psCost(m.value, a.stamp_duty_pct == null ? PS_STAMP_PCT : a.stamp_duty_pct, a.registration_value == null ? PS_REG_VALUE : a.registration_value, a.own_contribution);
+    m.cost = psCost(m.value, a.stamp_duty_pct == null ? PS_STAMP_PCT : a.stamp_duty_pct, a.registration_value == null ? PS_REG_VALUE : a.registration_value);
     psDues(m, b);
     m.stage = psStage(m, today);
     const open = m.demands.filter((d) => d.balance > 0 && d.due).sort((x, y) => x.due - y.due)[0];
