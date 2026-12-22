@@ -33,15 +33,17 @@ function psCost(agreement, stampPct = PS_STAMP_PCT, reg = PS_REG_VALUE) {
 }
 // Stamp duty, registration and GST each read Received or Pending; when all three are received the booking moves to Agreement scheduled.
 const PS_CHARGES = [["stamp", "stamp_duty_received", "Stamp duty"], ["reg", "registration_received", "Registration"], ["gst", "gst_received", "GST"]];
-function psCharges(a) { const c = {}; PS_CHARGES.forEach(([k, col]) => { c[k] = !!(a && a[col]); }); c.all = c.stamp && c.reg && c.gst; c.count = [c.stamp, c.reg, c.gst].filter(Boolean).length; return c; }
+// GST is either One time (the full calculated GST is one charge, Received / Pending) or Partial (collected with the demands: each demand carries a GST % on its amount).
+const psGstPartial = (a) => !!(a && a.gst_type === "partial");
+function psCharges(a) { const c = {}; PS_CHARGES.forEach(([k, col]) => { c[k] = !!(a && a[col]); }); const part = psGstPartial(a); c.partial = part; c.all = c.stamp && c.reg && (part || c.gst); c.count = [c.stamp, c.reg, part || c.gst].filter(Boolean).length; return c; }
 // The money a booking still has to bring in. A = agreement value, B = booking (token) amount, D = demands raised, P = payments recorded, and the stamp duty / registration / GST each count once, when received.
 //   toDemand = A - B - D (what can still be demanded, never below 0)      pendingPay = D - P (demanded but not yet paid)
 //   outstanding = Total - B - charges received - P (everything still to collect, pending charges included)
 const psR2 = (n) => Math.round(n * 100) / 100;
 function psDues(m, b) {
-  const c = m.cost, ch = m.chg || psCharges(null), all = c.stamp + c.registration + c.gst, got = (ch.stamp ? c.stamp : 0) + (ch.reg ? c.registration : 0) + (ch.gst ? c.gst : 0);
+  const c = m.cost, ch = m.chg || psCharges(null), g = ch.partial ? 0 : c.gst, all = c.stamp + c.registration + g, got = (ch.stamp ? c.stamp : 0) + (ch.reg ? c.registration : 0) + (ch.gst && !ch.partial ? c.gst : 0);     // partial GST is paid through the demands, not as a charge
   m.booking = psNum(b && b.booking_amount); m.chargesPaid = psR2(got); m.chargesPending = psR2(Math.max(0, all - got));
-  m.toDemand = psR2(Math.max(0, m.value - m.booking - m.demanded)); m.pendingPay = psR2(Math.max(0, m.demanded - m.paid)); m.outstanding = psR2(Math.max(0, c.total - m.booking - got - m.paid));
+  m.toDemand = psR2(Math.max(0, m.value - m.booking - m.demandedBase)); m.pendingPay = psR2(Math.max(0, m.demanded - m.paid)); m.outstanding = psR2(Math.max(0, c.total - m.booking - got - m.paid));
   return m;
 }
 // One model per booking from the raw rows. `leads` are the CRM leads (Data.getLeads), `raw` = { ps, d, p, r } from Data.getPostSales().
@@ -51,13 +53,13 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const real = bookings.map((b) => {
     const lead = byLead.get(b.enquiry_id); if (!lead || lead.status !== "Post Sale") return null;     // only leads whose status is Post Sale right now (Booking Done leads join once they are moved to Post Sale)
     const a = ps.get(b.id) || {}, pays = pm.get(b.id) || [], recs = rm.get(b.id) || [];
-    const demands = (dm.get(b.id) || []).map((d) => { const paid = pays.filter((p) => p.demand_id === d.id).reduce((t, p) => t + psNum(p.amount), 0); return { ...d, amount: psNum(d.amount), due: psDate(d.due_date), paid, balance: Math.max(0, psNum(d.amount) - paid) }; })
+    const part = psGstPartial(a), demands = (dm.get(b.id) || []).map((d) => { const paid = pays.filter((p) => p.demand_id === d.id).reduce((t, p) => t + psNum(p.amount), 0), amt = psNum(d.amount), gstPct = part ? psNum(d.gst_pct) : 0, gst = Math.round(amt * gstPct) / 100, total = psR2(amt + gst); return { ...d, amount: amt, gstPct, gst, total, due: psDate(d.due_date), paid, balance: Math.max(0, psR2(total - paid)) }; })
       .sort((x, y) => (x.due ? +x.due : 9e15) - (y.due ? +y.due : 9e15) || x.id - y.id);
     const agreement = { status: a.agreement_status || "Draft pending", due: psDate(a.agreement_due) };
     const cfg = String(b.configuration || "").split(" · "), m = {
       b, id: b.id, bk: "BK-" + b.id, lead, name: lead.name, mobile: lead.mobile, agent: lead.agent || "", project: b.project || lead.project || "—", developer: b.developer || lead.developer || "",
       flat: (b.wing_no ? b.wing_no + "-" : "") + (b.flat_no || ""), config: cfg.length > 1 ? cfg.slice(1).join(" · ") : "", value: psNum(b.booking_value), bookedTs: b.booked_at || b.created_at || (b.booking_date ? b.booking_date + "T00:00:00" : null),
-      agreement, demands, payments: pays, receipts: recs, demanded: demands.reduce((t, d) => t + d.amount, 0), paid: pays.reduce((t, p) => t + psNum(p.amount), 0),
+      agreement, demands, payments: pays, receipts: recs, demanded: psR2(demands.reduce((t, d) => t + d.total, 0)), demandedBase: demands.reduce((t, d) => t + d.amount, 0), demandedGst: psR2(demands.reduce((t, d) => t + d.gst, 0)), gstPartial: part, paid: pays.reduce((t, p) => t + psNum(p.amount), 0),
       expected: psNum(b.commission_amount), received: recs.reduce((t, r) => t + psNum(r.amount), 0), lastPaid: pays.map((p) => p.paid_on).sort().pop() || "" };
     m.lastPay = [...pays].sort((x, y) => String(y.paid_on).localeCompare(String(x.paid_on)) || y.id - x.id)[0] || null;     // the latest payment (amount and date)
     m.chg = psCharges(a);
@@ -78,7 +80,7 @@ function psModel(bookings, leads, raw, today = psDay(new Date())) {
   const pending = leads.filter((l) => l.status === "Post Sale" && !have.has(l.dbId)).map((lead) => {
     const m = { b: {}, id: -lead.dbId, bk: "Details pending", pending: true, lead, name: lead.name, mobile: lead.mobile, agent: lead.agent || "", project: lead.project || "—", developer: lead.developer || "", flat: "", config: "", value: 0,
       bookedTs: (typeof bookedAt === "function" ? bookedAt(lead, bkDates) : new Date(lead.createdAt)) || lead.createdAt, agreement: { status: "Draft pending", due: null },
-      demands: [], payments: [], receipts: [], demanded: 0, paid: 0, expected: 0, received: 0, lastPaid: "", lastPay: null, nextDemand: null, nextDue: null, dates: [], overdue: false };
+      demands: [], payments: [], receipts: [], demanded: 0, demandedBase: 0, demandedGst: 0, gstPartial: false, paid: 0, expected: 0, received: 0, lastPaid: "", lastPay: null, nextDemand: null, nextDue: null, dates: [], overdue: false };
     m.cost = psCost(0); m.stage = "Post Sale"; m.chip = "Add booking details"; return m;
   });
   return real.concat(pending);
@@ -91,7 +93,7 @@ function psChip(m) {
 // the seven KPI numbers
 function psKpis(models) {
   const n = models.length, signed = models.filter((m) => psSigned(m.agreement.status)).length, demands = models.flatMap((m) => m.demands), pays = models.flatMap((m) => m.payments);
-  const demanded = demands.reduce((t, d) => t + d.amount, 0), paid = pays.reduce((t, p) => t + psNum(p.amount), 0), exp = models.reduce((t, m) => t + m.expected, 0), rec = models.reduce((t, m) => t + m.received, 0);
+  const demanded = demands.reduce((t, d) => t + (d.total != null ? d.total : d.amount), 0), paid = pays.reduce((t, p) => t + psNum(p.amount), 0), exp = models.reduce((t, m) => t + m.expected, 0), rec = models.reduce((t, m) => t + m.received, 0);
   return { total: n, signed, signedPct: n ? Math.round((signed / n) * 100) : 0, pending: n - signed, demandCount: demands.length, demanded, payCount: pays.length, paid, paidPct: demanded ? Math.round((paid / demanded) * 100) : 0, expected: exp, received: rec, recPct: exp ? Math.round((rec / exp) * 100) : 0 };
 }
 
