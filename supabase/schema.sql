@@ -1848,4 +1848,6 @@ create index if not exists enquiries_channel_partner_idx on public.enquiries (ch
 alter table public.post_sales
   add column if not exists stamp_duty_received boolean not null default false,
   add column if not exists registration_received boolean not null default false,
-  add column if not exists gst_received boolean not null default false;
+  add column if not exists gst_received boolean not null default false,
+  add column if not exists gst_type text not null default 'one_time' check (gst_type in ('one_time','partial'));
+alter table public.payment_demands add column if not exists gst_pct numeric(6,2) not null default 0 check (gst_pct >= 0 and gst_pct <= 100);
