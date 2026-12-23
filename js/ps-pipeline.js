@@ -260,7 +260,8 @@
     const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
     const b = m.b || {}, c = m.cost, amt = Number(b.booking_amount) || 0, wing = String(b.wing_no || "").trim(), has = (v) => String(v == null ? "" : v).trim() !== "";
     // Helvetica in the PDF cannot encode every character (the rupee sign breaks the whole line), so text is made PDF-safe first.
-    const pdfSafe = (t) => String(t == null ? "" : t).replace(/\u20b9/g, "Rs.").replace(/[\u00a0\u2007\u202f]/g, " ").replace(/[\u201c\u201d\u201e]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/[^\n\x20-\x7e\xa1-\xff]/g, "");
+    let lost = 0;     // characters the PDF font cannot print (e.g. Marathi / Hindi): shown as "?" and the user is told
+    const pdfSafe = (t) => String(t == null ? "" : t).replace(/\u20b9/g, "Rs.").replace(/[\u00a0\u2007\u202f]/g, " ").replace(/[\u201c\u201d\u201e]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/[^\n\x20-\x7e\xa1-\xff]/g, () => { lost++; return "?"; });
     const dfl = m.bookingDefaults || {}, projUp = String(m.project && m.project !== "—" ? m.project : "").toUpperCase(), fill = (t) => pdfSafe(String(t).replace(/\{\s*project\s*name\s*\}/gi, projUp)), note = fill(pr.booking_note || dfl.note || "").trim(), terms = fill(pr.booking_terms || dfl.terms || "").split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
     const y0 = pdfHeader(doc, pr, "", pr.site_address || "", 30) - 6;
     // table rows: t = title (centred, full width) | name | kv (key + value across the right) | amt (key, "Rs", figure) | wide (value across both right columns); g = left group label
@@ -311,7 +312,7 @@
     vl(L, y0, y); vl(R, y0, y);
     y += 34; font(true, 10); doc.text("Allottee(s)", L + 70, y); doc.text("Sales Executive", R - 150, y);
     if (pr.rera_no) { font(false, 8.5); doc.text("RERA Registration No : " + pr.rera_no, 297.5, y + 26, { align: "center" }); }
-    pdfFooter(doc); doc.save(pdfName("Booking-Details", m));
+    pdfFooter(doc); doc.save(pdfName("Booking-Details", m)); if (lost) toast("Note: " + lost + " character(s) in the booking terms (non-English text) cannot be printed in the PDF and show as ?. Use English / numbers in the terms.");
   }
   async function withDefaults(m) {
     let out = { ...m, source: m.lead && m.lead.source ? m.lead.source : "" };
