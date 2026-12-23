@@ -281,7 +281,8 @@
     };
     const hang = (t, size) => { const mt = /^\s*(\d+[.)])\s+/.exec(t); if (!mt) return 0; font(false, size); return doc.getTextWidth(mt[1] + " "); };
     const drawRich = (lines, x, y, size, lh, maxW, justify) => lines.forEach((l, i) => { const gaps = l.toks.filter((t) => t.gap).length, extra = justify && !l.last && gaps ? Math.max(0, maxW - l.x0 - l.w) / gaps : 0; let cx = x + l.x0; l.toks.forEach((t) => { cx += t.gap ? t.gap + extra : 0; font(t.b, size); doc.text(t.w, cx, y + i * lh); cx += t.wd; }); });
-    const measure = ([f, lh, rh]) => { const nl = note ? richLines("**NOTE :** " + note, f, W - 10, 0).length : 0, tl = terms.reduce((t, x) => t + richLines(x, f, W - 10, hang(x, f)).length, 0); return rows.length * rh + (note || terms.length ? 10 + nl * lh + (note ? 6 : 0) + tl * lh + terms.length * 2 + 6 : 0) + 22 + 86; };
+    const noteParas = note ? note.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).map((x, i) => (i ? x : "**NOTE :** " + x)) : [];
+    const measure = ([f, lh, rh]) => { const nl = noteParas.reduce((t, x) => t + richLines(x, f, W - 10, 0).length, 0), tl = terms.reduce((t, x) => t + richLines(x, f, W - 10, hang(x, f)).length, 0); return rows.length * rh + (note || terms.length ? 10 + nl * lh + (note ? 6 : 0) + tl * lh + terms.length * 2 + 6 : 0) + 22 + 86; };
     const sz = SIZES.find((z) => y0 + measure(z) <= 800) || SIZES[SIZES.length - 1], [tf, lh, rh] = sz;
     doc.setLineWidth(0.6); doc.setDrawColor(0); let y = y0;
     const hl = (yy, x0) => doc.line(x0, yy, R, yy), vl = (x, a, z) => doc.line(x, a, x, z);
@@ -302,7 +303,7 @@
     y += rh * rows.length; hl(y, L);
     if (note || terms.length) {     // the note and numbered terms sit inside the same box
       const top = y; y += 12;
-      if (note) { const r = richLines("**NOTE :** " + note, tf, W - 10, 0); drawRich(r, L + 5, y, tf, lh, W - 10, true); y += r.length * lh + 6; }
+      if (note) { noteParas.forEach((x) => { const r = richLines(x, tf, W - 10, 0); drawRich(r, L + 5, y, tf, lh, W - 10, true); y += r.length * lh; }); y += 6; }
       terms.forEach((t) => { const r = richLines(t, tf, W - 10, hang(t, tf)); drawRich(r, L + 5, y, tf, lh, W - 10, true); y += r.length * lh + 2; });
       y += 6; vl(L, top, y); vl(R, top, y);
     } else { vl(L, y, y); }
