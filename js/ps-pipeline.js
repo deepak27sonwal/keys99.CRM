@@ -256,7 +256,7 @@
   // Booking details (mandate projects): a one-page confirmation of the booking in the developer's letterhead, shared like a payment demand.
   async function bookingLetter(m, pr) {
     const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 40, R = 555, W = R - L, X1 = L + 150, X2 = L + 330, X3 = L + 400;
-    const rs = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); }, dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
+    const rs = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), plain = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); }, dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
     const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
     const b = m.b || {}, c = m.cost, amt = Number(b.booking_amount) || 0, wing = String(b.wing_no || "").trim(), has = (v) => String(v == null ? "" : v).trim() !== "";
     // Helvetica in the PDF cannot encode every character (the rupee sign breaks the whole line), so text is made PDF-safe first.
@@ -265,7 +265,7 @@
     const y0 = pdfHeader(doc, pr, "", pr.site_address || "", 30) - 6;
     // table rows: t = title (centred, full width) | name | kv (key + value across the right) | amt (key, "Rs", figure) | wide (value across both right columns); g = left group label
     const rows = [{ t: "title", k: "BOOKING FORM" }, { t: "name", g: "NAME", k: String(m.name || "").toUpperCase(), v: dmy(b.booked_at || b.booking_date || new Date()) },
-      ...[["Unit No", b.flat_no], ["Unit Type", m.config], ["Wing", wing], ["Floor No", b.floor_no], ["Total Carpet Area", /^\s*\d+(\.\d+)?\s*$/.test(String(b.carpet_area || "")) ? rs(b.carpet_area) + " Sq. ft" : b.carpet_area]].filter(([, v]) => has(v)).map(([k, v], i, a) => ({ t: "kv", g: "UNIT DETAILS", k, v: String(v) })),
+      ...[["Unit No", b.flat_no], ["Unit Type", m.config], ["Wing", wing], ["Floor No", b.floor_no], ["Total Carpet Area", /^\s*\d+(\.\d+)?\s*$/.test(String(b.carpet_area || "")) ? plain(b.carpet_area) + " Sq. ft" : b.carpet_area]].filter(([, v]) => has(v)).map(([k, v], i, a) => ({ t: "kv", g: "UNIT DETAILS", k, v: String(v) })),
       { t: "amt", g: "RATES", k: "Agreement Cost", v: rs(c.agreement) }, { t: "title", g: "RATES", k: "CONSIDERATION VALUE", inset: true },
       { t: "amt", g: "STATUTORY DUES", k: `Stamp Duty (${c.stampPct} %)`, v: rs(c.stamp) }, { t: "amt", g: "STATUTORY DUES", k: "Registration", v: rs(c.registration) }, { t: "amt", g: "STATUTORY DUES", k: `GST (${c.gstPct} %)`, v: rs(c.gst) },
       { t: "amt", g: "TOTAL", k: "TOTAL AMOUNT", v: rs(c.total), bold: true },
