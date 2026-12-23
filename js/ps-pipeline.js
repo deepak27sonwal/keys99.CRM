@@ -256,20 +256,33 @@
   // Booking details (mandate projects): a one-page confirmation of the booking in the developer's letterhead, shared like a payment demand.
   async function bookingLetter(m, pr) {
     const { jsPDF } = await loadJsPdf(), doc = new jsPDF({ unit: "pt", format: "a4" }), L = 40, R = 555, W = R - L, X1 = L + 150, X2 = L + 330, X3 = L + 400;
-    const rs = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); }, dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
+    const rs = (n) => (Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), plain = (n) => { const v = Math.round((Number(n) || 0) * 100) / 100; return v.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }); }, dmy = (dt) => new Date(dt).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).replace(/ /g, "-");
     const font = (b, sz) => { doc.setFont("helvetica", b ? "bold" : "normal"); doc.setFontSize(sz || 10); };
     const b = m.b || {}, c = m.cost, amt = Number(b.booking_amount) || 0, wing = String(b.wing_no || "").trim(), has = (v) => String(v == null ? "" : v).trim() !== "";
-    const dfl = m.bookingDefaults || {}, projUp = String(m.project && m.project !== "—" ? m.project : "").toUpperCase(), fill = (t) => String(t).replace(/\{\s*project\s*name\s*\}/gi, projUp), note = fill(pr.booking_note || dfl.note || "").trim(), terms = fill(pr.booking_terms || dfl.terms || "").split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
+    // Helvetica in the PDF cannot encode every character (the rupee sign breaks the whole line), so text is made PDF-safe first.
+    const pdfSafe = (t) => String(t == null ? "" : t).replace(/\u20b9/g, "Rs.").replace(/[\u00a0\u2007\u202f]/g, " ").replace(/[\u201c\u201d\u201e]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/[^\n\x20-\x7e\xa1-\xff]/g, "");
+    const dfl = m.bookingDefaults || {}, projUp = String(m.project && m.project !== "—" ? m.project : "").toUpperCase(), fill = (t) => pdfSafe(String(t).replace(/\{\s*project\s*name\s*\}/gi, projUp)), note = fill(pr.booking_note || dfl.note || "").trim(), terms = fill(pr.booking_terms || dfl.terms || "").split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
     const y0 = pdfHeader(doc, pr, "", pr.site_address || "", 30) - 6;
     // table rows: t = title (centred, full width) | name | kv (key + value across the right) | amt (key, "Rs", figure) | wide (value across both right columns); g = left group label
     const rows = [{ t: "title", k: "BOOKING FORM" }, { t: "name", g: "NAME", k: String(m.name || "").toUpperCase(), v: dmy(b.booked_at || b.booking_date || new Date()) },
-      ...[["Unit No", b.flat_no], ["Unit Type", m.config], ["Wing", wing], ["Floor No", b.floor_no], ["Total Carpet Area", /^\s*\d+(\.\d+)?\s*$/.test(String(b.carpet_area || "")) ? rs(b.carpet_area) + " Sq. ft" : b.carpet_area]].filter(([, v]) => has(v)).map(([k, v], i, a) => ({ t: "kv", g: "UNIT DETAILS", k, v: String(v) })),
-      { t: "amt", g: "RATES", k: "Agreement Cost", v: rs(c.agreement) }, { t: "title", k: "CONSIDERATION VALUE", inset: true },
+      ...[["Unit No", b.flat_no], ["Unit Type", m.config], ["Wing", wing], ["Floor No", b.floor_no], ["Total Carpet Area", /^\s*\d+(\.\d+)?\s*$/.test(String(b.carpet_area || "")) ? plain(b.carpet_area) + " Sq. ft" : b.carpet_area]].filter(([, v]) => has(v)).map(([k, v], i, a) => ({ t: "kv", g: "UNIT DETAILS", k, v: String(v) })),
+      { t: "amt", g: "RATES", k: "Agreement Cost", v: rs(c.agreement) }, { t: "title", k: "CONSIDERATION VALUE" },
       { t: "amt", g: "STATUTORY DUES", k: `Stamp Duty (${c.stampPct} %)`, v: rs(c.stamp) }, { t: "amt", g: "STATUTORY DUES", k: "Registration", v: rs(c.registration) }, { t: "amt", g: "STATUTORY DUES", k: `GST (${c.gstPct} %)`, v: rs(c.gst) },
       { t: "amt", g: "TOTAL", k: "TOTAL AMOUNT", v: rs(c.total), bold: true },
       ...(has(b.parking_type) ? [{ t: "wide", g: "PARKING TYPE", v: String(b.parking_type) }] : []), ...(m.source ? [{ t: "wide", g: "INFO. SOURCE", v: m.source }] : []), { t: "title", k: "CONTACT: " + (m.mobile || "-----------------------") }];
     const SIZES = [[9, 12, 17], [8.5, 11, 15.5], [8, 10, 14.5], [7.5, 9.5, 13.5], [7, 9, 12.5]];     // [terms font, terms line, table row] — stepped down until everything fits one page
-    const measure = ([f, lh, rh]) => { font(false, f); const nl = (note ? doc.splitTextToSize("        " + note, W - 10).length : 0), tl = terms.reduce((t, x) => t + doc.splitTextToSize(x, W - 10).length, 0); return rows.length * rh + (note || terms.length ? 10 + nl * lh + (note ? 6 : 0) + tl * lh + 6 : 0) + 22 + 86; };
+    // Note and terms: **bold** words, justified lines, and a hanging indent under numbered terms ("7) ...").
+    const richLines = (text, size, maxW, indent) => {
+      const toks = []; let bold = false, sp = true;
+      String(text).split("**").forEach((seg, i) => { if (i > 0) bold = !bold; seg.split(/(\s+)/).forEach((p) => { if (!p) return; if (/^\s+$/.test(p)) { sp = true; return; } font(bold, size); toks.push({ w: p, b: bold, sp, wd: doc.getTextWidth(p) }); sp = false; }); });
+      font(false, size); const space = doc.getTextWidth(" "), lines = []; let cur = { toks: [], x0: 0, w: 0 };
+      toks.forEach((t) => { const gap = t.sp && cur.toks.length ? space : 0; if (cur.toks.length && cur.x0 + cur.w + gap + t.wd > maxW) { lines.push(cur); cur = { toks: [], x0: indent, w: 0 }; } const g2 = t.sp && cur.toks.length ? space : 0; cur.toks.push({ ...t, gap: g2 }); cur.w += g2 + t.wd; });
+      if (cur.toks.length) lines.push(cur); lines.forEach((l, i) => { l.last = i === lines.length - 1; l.space = space; }); return lines;
+    };
+    const hang = (t, size) => { const mt = /^\s*(\d+[.)])\s+/.exec(t); if (!mt) return 0; font(false, size); return doc.getTextWidth(mt[1] + " "); };
+    const drawRich = (lines, x, y, size, lh, maxW, justify) => lines.forEach((l, i) => { const gaps = l.toks.filter((t) => t.gap).length, extra = justify && !l.last && gaps ? Math.max(0, maxW - l.x0 - l.w) / gaps : 0; let cx = x + l.x0; l.toks.forEach((t) => { cx += t.gap ? t.gap + extra : 0; font(t.b, size); doc.text(t.w, cx, y + i * lh); cx += t.wd; }); });
+    const noteParas = note ? note.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).map((x, i) => (i ? x : "**NOTE :** " + x)) : [];
+    const measure = ([f, lh, rh]) => { const nl = noteParas.reduce((t, x) => t + richLines(x, f, W - 10, 0).length, 0), tl = terms.reduce((t, x) => t + richLines(x, f, W - 10, hang(x, f)).length, 0); return rows.length * rh + (note || terms.length ? 10 + nl * lh + (note ? 6 : 0) + tl * lh + terms.length * 2 + 6 : 0) + 22 + 86; };
     const sz = SIZES.find((z) => y0 + measure(z) <= 800) || SIZES[SIZES.length - 1], [tf, lh, rh] = sz;
     doc.setLineWidth(0.6); doc.setDrawColor(0); let y = y0;
     const hl = (yy, x0) => doc.line(x0, yy, R, yy), vl = (x, a, z) => doc.line(x, a, x, z);
@@ -277,7 +290,7 @@
       const prev = rows[i - 1], same = prev && r.g && prev.g === r.g, yy = y + rh * i;
       hl(yy, same ? X1 : r.t === "title" && r.inset ? X1 : L);
       font(r.t === "title" || r.t === "name" || r.t === "kv" || r.t === "amt" || r.t === "wide" ? true : false, 9.5);
-      if (r.t === "title") { doc.text(r.k, r.inset ? (X1 + R) / 2 : 297.5, yy + rh * 0.68, { align: "center" }); return; }
+      if (r.t === "title") { if (r.inset) vl(X1, yy, yy + rh); doc.text(r.k, r.inset ? (X1 + R) / 2 : 297.5, yy + rh * 0.68, { align: "center" }); return; }
       vl(X1, yy, yy + rh); if (r.t !== "wide") vl(X2, yy, yy + rh); if (r.t === "name" || r.t === "amt") vl(X3, yy, yy + rh);
       if (r.t === "wide") { doc.text(String(r.v), X1 + 6, yy + rh * 0.68); }
       else if (r.t === "name") { doc.text(r.k, X1 + 6, yy + rh * 0.68); doc.text("Date", (X2 + X3) / 2, yy + rh * 0.68, { align: "center" }); doc.text(r.v, (X3 + R) / 2, yy + rh * 0.68, { align: "center" }); }
@@ -290,8 +303,8 @@
     y += rh * rows.length; hl(y, L);
     if (note || terms.length) {     // the note and numbered terms sit inside the same box
       const top = y; y += 12;
-      if (note) { const r = doc.splitTextToSize("        " + note, W - 10); font(false, tf); doc.text(r, L + 5, y, { maxWidth: W - 10, align: "justify" }); font(true, tf); doc.text("NOTE :", L + 5, y); y += r.length * lh + 6; }
-      terms.forEach((t) => { const r = doc.splitTextToSize(t, W - 10); font(false, tf); doc.text(r, L + 5, y); y += r.length * lh; });
+      if (note) { noteParas.forEach((x) => { const r = richLines(x, tf, W - 10, 0); drawRich(r, L + 5, y, tf, lh, W - 10, true); y += r.length * lh; }); y += 6; }
+      terms.forEach((t) => { const r = richLines(t, tf, W - 10, hang(t, tf)); drawRich(r, L + 5, y, tf, lh, W - 10, true); y += r.length * lh + 2; });
       y += 6; vl(L, top, y); vl(R, top, y);
     } else { vl(L, y, y); }
     hl(y, L); vl(L, y, y + 16); vl(R, y, y + 16); font(false, 8.5); doc.text("* This is a computer-generated document. Signature is not required.", L + 4, y + 11); y += 16; hl(y, L);
