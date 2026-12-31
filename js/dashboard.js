@@ -180,8 +180,10 @@
   }
   draw();
   Data.onRemote(async () => {
-    const [h, m] = await Promise.all([Data.getHolidays(), Data.getMeetings()]);     // both return [] on a failed read: keep what is shown then
-    if (h.length || m.length) { hols = h; meets = m; }
+    try {     // a failed read keeps what is shown; a successful empty one clears the strip
+      const [h, m] = await Promise.all([Data.fetchAll("holidays"), Data.fetchAll("meetings")]);
+      hols = h.sort((a, b) => a.starts_on.localeCompare(b.starts_on)); meets = m.sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+    } catch { /* keep the calendar strip as it is */ }
     const err = await reload(); if (!err) draw(); return !err;
   });
 })();
