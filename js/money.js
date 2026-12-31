@@ -4,8 +4,8 @@
   "use strict";
   if (window.MoneyChips) return;
   var KEY = "k99.hideMoney", MASK = "₹ ••••";
-  var SEL = ".pill-g, .kpi .val, .kpi .sub-l, .bc .box b, .tm-target b, .pp-val b, .legend-l b, .pc-sum dd";
-  var HOST = ".pill-g, .kpi, .box, .pp-val, .tm-target > div, .legend-l li, .pc-sum dl > *";
+  var SEL = ".mid b, .topbars li > b, .pp-st b, .pill-g, .kpi .val, .kpi .sub-l, .bc .box b, .tm-target b, .pp-val b, .legend-l b, .pc-sum dd";
+  var HOST = ".mid b, .topbars li > b, .pp-st b, .pill-g, .kpi, .box, .pp-val, .tm-target > div, .legend-l li, .pc-sum dl > *";
   var hidden = true; try { hidden = localStorage.getItem(KEY) !== "0"; } catch (e) { /* storage unavailable: stay hidden */ }
   var busy = false, obs = null, AMT = /₹\s?[\d,]+(?:\.\d+)?(?:\s?(?:Cr|Crore|Lakh|Lac|L|K))?/g;
 
