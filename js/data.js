@@ -56,7 +56,7 @@ const Data = {
   },
   // The top-bar Refresh button: forget the cached lists and reload what the current page shows. Returns { ran, failed }: how many page handlers ran (0 = the page has none) and how many could not reload.
   async refreshAll() {
-    this.cacheClear(); const fns = this._remoteFns || [], res = await Promise.all(fns.map((f) => f()));
+    this.cacheClear(); this._team = null; this._hol = null; const fns = this._remoteFns || [], res = await Promise.all(fns.map((f) => f()));
     window.dispatchEvent(new CustomEvent("k99:refresh-alerts"));
     return { ran: fns.length, failed: res.filter((r) => r === false).length };
   },
