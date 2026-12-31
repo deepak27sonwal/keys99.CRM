@@ -6,7 +6,7 @@
   const state = { leads: [], err: "", tab: "all" };
   const prioN = (l) => (/^A/.test(l.priority) ? 0 : /^B/.test(l.priority) ? 1 : /^C/.test(l.priority) ? 3 : 2);
   async function load() {
-    try { state.leads = Scope.leads(await Data.getLeads()); state.err = ""; } catch (e) { state.err = e.message || String(e); }
+    try { state.leads = Scope.leads(await Data.getLeads()); state.err = ""; return true; } catch (e) { state.err = e.message || String(e); return false; }
   }
   // why this lead is in the queue, and how urgent that is (lower = call sooner)
   function queue() {
@@ -47,6 +47,6 @@
     if (window.lucide) lucide.createIcons();
   }
   const refresh = async () => { Data.cacheClear(); await load(); draw(); };
-  Data.onRemote(async () => { await load(); draw(); });
+  Data.onRemote(async () => { const ok = await load(); draw(); return ok; });
   await load(); draw();
 })();

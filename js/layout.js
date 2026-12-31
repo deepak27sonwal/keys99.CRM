@@ -87,6 +87,7 @@ async function mountShell(active) {
             <div class="bell-wrap" id="fuWrap"><button type="button" class="bell al-btn" id="fuBtn" aria-label="Follow-ups" aria-haspopup="dialog" aria-expanded="false" title="Follow-ups"><i data-lucide="phone-call"></i><span class="bell-n" hidden></span></button></div>
             <div class="bell-wrap" id="tkWrap"><button type="button" class="bell al-btn" id="tkBtn" aria-label="Tasks" aria-haspopup="dialog" aria-expanded="false" title="Tasks"><i data-lucide="list-checks"></i><span class="bell-n" hidden></span></button></div>
             ${me.isManager ? html`<div class="bell-wrap" id="tmaWrap"><button type="button" class="bell al-btn" id="tmaBtn" aria-label="Team alerts" aria-haspopup="dialog" aria-expanded="false" title="Team alerts"><i data-lucide="users-round"></i><span class="bell-n" hidden></span></button></div>` : raw("")}
+            <button type="button" class="bell rf-btn" id="refreshBtn" aria-label="Refresh" title="Refresh data"><i data-lucide="refresh-cw"></i></button>
             <button type="button" class="bell th-btn" id="themeBtn" data-theme-toggle aria-label="Theme" title="Theme"><i data-lucide="monitor"></i></button>
             <i data-lucide="message-circle" class="wa"></i>
             <a href="calendar.html" class="cal-link" aria-label="Open the calendar" title="Calendar"><i data-lucide="calendar-days" class="cal"></i></a>
@@ -105,6 +106,17 @@ async function mountShell(active) {
   if (!window.MoneyChips) await new Promise((done) => { const ms = document.createElement("script"); ms.src = "js/money.js"; ms.onload = done; ms.onerror = () => { let keepHidden = true; try { keepHidden = localStorage.getItem("k99.hideMoney") !== "0"; } catch { /* storage blocked: hidden is the default */ } try { if (keepHidden) { const st = document.createElement("style"); st.textContent = ".kpi .val,.kpi .sub-l,.bc .box b,.tm-target b,.pp-val b,.legend-l b,.pc-sum dd,.pill-g,.mid b,.topbars li>b,.pp-st b{visibility:hidden}"; document.head.appendChild(st); } } catch { /* storage blocked: leave as is */ } done(); }; document.head.appendChild(ms); });     // loaded before the page draws; if it cannot load, the amounts are hidden by CSS instead
   const sb = document.getElementById("sidebar"), bd = document.getElementById("backdrop");
   const toggle = (open) => { sb.classList.toggle("open", open); bd.classList.toggle("open", open); };
+  // Refresh: reload the data on this page without leaving it; a page with nothing to re-read (settings, team, projects...) is simply reloaded.
+  const rfBtn = document.getElementById("refreshBtn");
+  if (rfBtn) rfBtn.onclick = async () => {
+    if (rfBtn.classList.contains("is-spinning")) return;
+    if (document.querySelector(".overlay.open, .pp-panel[role=dialog], .ps-panel[role=dialog], dialog[open]")) { toast("Close the open dialog first"); return; }
+    rfBtn.classList.add("is-spinning");
+    const t0 = Date.now(), minSpin = () => new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0))));     // long enough to be seen
+    try { const r = await Data.refreshAll(); if (!r.ran) { location.reload(); return; } await minSpin(); toast(r.failed ? "Could not refresh everything - check your connection" : "Refreshed"); }
+    catch { toast("Could not refresh - check your connection"); }
+    rfBtn.classList.remove("is-spinning");
+  };
   document.getElementById("menuBtn").onclick = () => toggle(!sb.classList.contains("open"));
   const bm = document.getElementById("bnMore"); if (bm) bm.onclick = () => toggle(!sb.classList.contains("open"));
   const bn = document.getElementById("bnav");      // the bar steps aside while a field is being typed in (on-screen keyboard)

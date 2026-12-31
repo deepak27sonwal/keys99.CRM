@@ -27,8 +27,8 @@
     try {
       let warn = "";     // a failed site-visit load must not look like "no visits scheduled"
       const [leads, tasks, visits, team] = await Promise.all([Data.getLeads(), Data.getTasks(), Data.getSiteVisits({ all: true }).catch((e) => { warn = "Site visits could not be loaded (" + (e.message || e) + "), so they are missing from this list."; return []; }), me.role === "admin" ? Data.getTeamCached() : me.isManager ? Promise.resolve(me.team) : Promise.resolve(me.member ? [me.member] : [])]);
-      const sl = Scope.leads(leads); Object.assign(state, { leads: sl, tasks: Scope.tasks(tasks), visits: Scope.rows(visits, sl), team, err: "", warn });
-    } catch (e) { state.err = e.message || String(e); }
+      const sl = Scope.leads(leads); Object.assign(state, { leads: sl, tasks: Scope.tasks(tasks), visits: Scope.rows(visits, sl), team, err: "", warn }); return true;
+    } catch (e) { state.err = e.message || String(e); return false; }
   }
 
   // ---- one list out of three sources ----
@@ -141,7 +141,7 @@
   }
 
   // ---- wiring ----
-  const refresh = async () => { await load(); draw(); };
+  const refresh = async () => { const ok = await load(); draw(); return ok; };
   Data.onRemote(refresh);
   const find = (all, key) => all.find((i) => i.key === key);
   // On a phone the details panel would sit far below the list, so a tapped card opens them in a bottom sheet instead.
