@@ -147,5 +147,5 @@
     };
   }
   draw();
-  Data.onRemote(() => load().then((ok) => { if (ok) { state.ph.status = "idle"; draw(); } }));
+  Data.onRemote(() => load().then((ok) => { if (ok) { state.ph.status = "idle"; draw(); } return ok; }));
 })();

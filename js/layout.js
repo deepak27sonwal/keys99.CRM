@@ -112,7 +112,7 @@ async function mountShell(active) {
     if (document.querySelector(".overlay.open")) { toast("Close the open dialog first"); return; }
     rfBtn.classList.add("is-spinning");
     const t0 = Date.now(), minSpin = () => new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0))));     // long enough to be seen
-    try { const n = await Data.refreshAll(); if (!n) { location.reload(); return; } await minSpin(); toast("Refreshed"); }
+    try { const r = await Data.refreshAll(); if (!r.ran) { location.reload(); return; } await minSpin(); toast(r.failed ? "Could not refresh everything - check your connection" : "Refreshed"); }
     catch { toast("Could not refresh - check your connection"); }
     rfBtn.classList.remove("is-spinning");
   };
