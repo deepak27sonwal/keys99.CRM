@@ -15,8 +15,8 @@
   async function load() {
     try {
       const [holidays, meetings, visits, leads, tasks, team] = await Promise.all([Data.getHolidays(), Data.getMeetings(), Data.getSiteVisits({ all: true }).catch(() => []), Data.getLeads().catch(() => []), Data.getTasks().catch(() => []), admin ? Data.getTeamCached() : Promise.resolve(me.member ? [me.member] : [])]);
-      Object.assign(state, { holidays, meetings, visits, leads, tasks, team, err: "" }); Data._hol = holidays;
-    } catch (e) { state.err = e.message || String(e); }
+      Object.assign(state, { holidays, meetings, visits, leads, tasks, team, err: "" }); Data._hol = holidays; return true;
+    } catch (e) { state.err = e.message || String(e); return false; }
   }
 
   // ---- every kind of event as one list ----
@@ -198,7 +198,7 @@
   }
 
   // ---- wiring ----
-  const refresh = async () => { await load(); draw(); };
+  const refresh = async () => { const ok = await load(); draw(); return ok; };
   Data.onRemote(refresh);
   function wire() {
     const $ = (s) => page.querySelector(s), on = (s, fn) => { const x = $(s); if (x) x.onclick = fn; };
