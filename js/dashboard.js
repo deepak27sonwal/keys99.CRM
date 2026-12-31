@@ -179,5 +179,9 @@
       options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks }, y: { grid, ticks, beginAtZero: true } } } }));
   }
   draw();
-  Data.onRemote(async () => { if (!(await reload())) draw(); });
+  Data.onRemote(async () => {
+    const [h, m] = await Promise.all([Data.getHolidays(), Data.getMeetings()]);     // both return [] on a failed read: keep what is shown then
+    if (h.length || m.length) { hols = h; meets = m; }
+    const err = await reload(); if (!err) draw(); return !err;
+  });
 })();
