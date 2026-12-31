@@ -179,5 +179,11 @@
       options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks }, y: { grid, ticks, beginAtZero: true } } } }));
   }
   draw();
-  Data.onRemote(async () => { if (!(await reload())) draw(); });
+  Data.onRemote(async () => {
+    try {     // a failed read keeps what is shown; a successful empty one clears the strip
+      const [h, m] = await Promise.all([Data.fetchAll("holidays"), Data.fetchAll("meetings")]);
+      hols = h.sort((a, b) => a.starts_on.localeCompare(b.starts_on)); meets = m.sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+    } catch { /* keep the calendar strip as it is */ }
+    const err = await reload(); if (!err) draw(); return !err;
+  });
 })();

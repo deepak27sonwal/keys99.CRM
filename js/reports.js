@@ -114,7 +114,7 @@
     page.querySelector("#rpCsv").onclick = () => { if (!validRange()) return; const [n, h, r] = csvOf(R); downloadCsv(n, h, r); };
     page.querySelector("#rpPrint").onclick = () => window.print();
   }
-  Data.onRemote(async () => { if (await load()) draw(); });
+  Data.onRemote(async () => { const ok = await load(); if (ok) draw(); return ok; });
   document.getElementById("globalSearch").onkeydown = (e) => { if (e.key === "Enter" && e.target.value.trim()) location.href = "leads.html?q=" + encodeURIComponent(e.target.value.trim()); };
   draw();
 })();

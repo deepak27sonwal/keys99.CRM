@@ -60,7 +60,7 @@
     page.querySelector("#dlCsv").onclick = () => downloadCsv("keys99-bookings.csv", ["Customer", "Mobile", "Project", "Developer", "Wing", "Flat", "Configuration", "Deal value", "Booking amount", "Commission rate %", "Commission", "Commission status", "Booked on", "Agent"],
       all.map(({ b, l }) => [l.name || "", l.mobile || "", b.project || "", b.developer || "", b.wing_no || "", b.flat_no || "", b.configuration || "", num(b.booking_value), b.booking_amount == null ? "" : num(b.booking_amount), num(b.agreement_rate), num(b.commission_amount), b.commission_status || "Pending", b.booking_date || "", l.agent || ""]));
   }
-  Data.onRemote(async () => { if (await load()) draw(); });
+  Data.onRemote(async () => { const ok = await load(); if (ok) draw(); return ok; });
   document.getElementById("globalSearch").onkeydown = (e) => { if (e.key === "Enter" && e.target.value.trim()) location.href = "leads.html?q=" + encodeURIComponent(e.target.value.trim()); };
   draw();
 })();

@@ -12,11 +12,12 @@
   const monthStart = (d) => new Date(d.getFullYear(), d.getMonth(), 1), weekStart = (d) => addDays(startOfDay(d), -d.getDay());
   const hm = (d) => pad(d.getHours()) + ":" + pad(d.getMinutes()), keyToDate = (key) => new Date(key + "T00:00:00");
 
-  async function load() {
+  async function load(strict) {     // strict (Refresh button): any failed read keeps what is shown and reports failure instead of replacing it with an empty list
+    const soft = (p) => (strict ? p : p.catch(() => []));
     try {
-      const [holidays, meetings, visits, leads, tasks, team] = await Promise.all([Data.getHolidays(), Data.getMeetings(), Data.getSiteVisits({ all: true }).catch(() => []), Data.getLeads().catch(() => []), Data.getTasks().catch(() => []), admin ? Data.getTeamCached() : Promise.resolve(me.member ? [me.member] : [])]);
-      Object.assign(state, { holidays, meetings, visits, leads, tasks, team, err: "" }); Data._hol = holidays;
-    } catch (e) { state.err = e.message || String(e); }
+      const [holidays, meetings, visits, leads, tasks, team] = await Promise.all([strict ? Data.fetchAll("holidays").then((r) => r.sort((a, b) => a.starts_on.localeCompare(b.starts_on))) : Data.getHolidays(), strict ? Data.fetchAll("meetings").then((r) => r.sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))) : Data.getMeetings(), soft(Data.getSiteVisits({ all: true })), soft(Data.getLeads()), soft(Data.getTasks()), admin ? Data.getTeamCached() : Promise.resolve(me.member ? [me.member] : [])]);
+      Object.assign(state, { holidays, meetings, visits, leads, tasks, team, err: "" }); Data._hol = holidays; return true;
+    } catch (e) { if (!strict) state.err = e.message || String(e); return false; }
   }
 
   // ---- every kind of event as one list ----
@@ -198,8 +199,8 @@
   }
 
   // ---- wiring ----
-  const refresh = async () => { await load(); draw(); };
-  Data.onRemote(refresh);
+  const refresh = async () => { const ok = await load(); draw(); return ok; };
+  Data.onRemote(async () => { const ok = await load(true); if (ok) draw(); return ok; });
   function wire() {
     const $ = (s) => page.querySelector(s), on = (s, fn) => { const x = $(s); if (x) x.onclick = fn; };
     on("#cToday", () => { state.cur = state.view === "month" ? monthStart(new Date()) : startOfDay(new Date()); state.sel = dayKey(new Date()); draw(); }); on("#cPrev", () => { step(-1); draw(); }); on("#cNext", () => { step(1); draw(); });

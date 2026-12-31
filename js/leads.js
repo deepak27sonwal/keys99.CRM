@@ -111,7 +111,7 @@
     if (cur) { const bar = cur.parentElement; bar.scrollLeft += cur.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - cur.clientWidth) / 2; }
   }
 
-  const refresh = async () => { if (await load()) draw(); };
+  const refresh = async () => { const ok = await load(); if (ok) draw(); return ok; };
   Data.onRemote(refresh);
   function bind(filtered) {
     page.querySelectorAll("[data-tab]").forEach((x) => (x.onclick = () => { state.tab = x.dataset.tab; state.page = 1; draw(); }));

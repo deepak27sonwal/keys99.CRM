@@ -69,7 +69,7 @@ window.TeamAlerts = (function () {
     document.addEventListener("mousedown", (e) => { if (state.open && !panel.contains(e.target) && !btn.contains(e.target)) toggle(false); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.open) { toggle(false); btn.focus(); } });
     document.addEventListener("k99:panel-open", (e) => { if (state.open && e.detail !== "tmaBtn") toggle(false); });
-    window.addEventListener("k99:lead-changed", load); window.addEventListener("k99:task-changed", load);
+    window.addEventListener("k99:lead-changed", load); window.addEventListener("k99:task-changed", load); window.addEventListener("k99:refresh-alerts", load);
     setInterval(() => { if (!document.hidden) load(); }, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
     Data.getPrefs().then((p) => { state.prefs = (p && p.mgr_alerts) || {}; paint(btn, panel); }).catch(() => {});
     load();

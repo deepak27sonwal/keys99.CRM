@@ -148,7 +148,7 @@
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.pop && !document.querySelector(".overlay.open")) closePop(); });
   const onBreak = () => { if (!mobile()) state.pop = false; if (V.length || leads.length) draw(); };
   if (mq.addEventListener) mq.addEventListener("change", onBreak); else if (mq.addListener) mq.addListener(onBreak);     // older Safari
-  const refresh = async () => { if (await load()) draw(); };
+  const refresh = async () => { const ok = await load(); if (ok) draw(); return ok; };
   Data.onRemote(refresh);
   const guard = (fn) => async (...a) => { try { await fn(...a); } catch (e) { alert("Could not save: " + e.message); } };
   const setStatus = guard(async (v, status) => {

@@ -108,6 +108,6 @@
       psDownload("booked-customers.csv", [["Booking no", "Customer", "Phone", "Developer", "Executive", "Project", "Flat", "Sale value", "Agreement", "Paid", "Outstanding", "Last payment date", "Progress %", "Status", "Due", "Closing manager", "Closing manager mobile"], ...rows.map((m) => [m.bk, m.name, m.mobile, m.developer, m.agent, m.project, m.flat, m.pending ? "" : m.value, m.agreement.status, m.paid, m.pending ? "" : m.outstanding, m.lastPay ? m.lastPay.paid_on : "", psProgress(m), psStatus(m), m.nextDue ? dayKey(m.nextDue) : "", m.b.closing_manager_name || "", m.b.closing_manager_mobile || ""])]);
     };
   }
-  Data.onRemote(async () => { if (await load()) draw(); });
+  Data.onRemote(async () => { const ok = await load(); if (ok) draw(); return ok; });
   if (await load()) draw();
 })();

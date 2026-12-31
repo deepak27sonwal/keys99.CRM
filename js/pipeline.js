@@ -127,7 +127,7 @@
   }
 
   const byId = (id) => state.leads.find((l) => l.dbId === Number(id));
-  const refresh = async () => { if (await load()) draw(); };
+  const refresh = async () => { const ok = await load(); if (ok) draw(); return ok; };
   Data.onRemote(refresh);
   // After a lead lands in a column, make sure that column is long enough to show it (it may be older than the 5 newest).
   function keepVisible(dbId, status) {
