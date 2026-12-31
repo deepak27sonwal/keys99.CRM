@@ -102,6 +102,7 @@ async function mountShell(active) {
     </div>`);
   if (me.isManager && SCOPED.includes(active)) Scope.wire(root);
   if (window.Theme) Theme.paint();
+  if (!window.MoneyChips) { const ms = document.createElement("script"); ms.src = "js/money.js"; document.head.appendChild(ms); }     // click any money chip to hide / show amounts
   const sb = document.getElementById("sidebar"), bd = document.getElementById("backdrop");
   const toggle = (open) => { sb.classList.toggle("open", open); bd.classList.toggle("open", open); };
   document.getElementById("menuBtn").onclick = () => toggle(!sb.classList.contains("open"));
