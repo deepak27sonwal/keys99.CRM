@@ -87,6 +87,7 @@ async function mountShell(active) {
             <div class="bell-wrap" id="fuWrap"><button type="button" class="bell al-btn" id="fuBtn" aria-label="Follow-ups" aria-haspopup="dialog" aria-expanded="false" title="Follow-ups"><i data-lucide="phone-call"></i><span class="bell-n" hidden></span></button></div>
             <div class="bell-wrap" id="tkWrap"><button type="button" class="bell al-btn" id="tkBtn" aria-label="Tasks" aria-haspopup="dialog" aria-expanded="false" title="Tasks"><i data-lucide="list-checks"></i><span class="bell-n" hidden></span></button></div>
             ${me.isManager ? html`<div class="bell-wrap" id="tmaWrap"><button type="button" class="bell al-btn" id="tmaBtn" aria-label="Team alerts" aria-haspopup="dialog" aria-expanded="false" title="Team alerts"><i data-lucide="users-round"></i><span class="bell-n" hidden></span></button></div>` : raw("")}
+            <button type="button" class="bell rf-btn" id="refreshBtn" aria-label="Refresh" title="Refresh data"><i data-lucide="refresh-cw"></i></button>
             <button type="button" class="bell th-btn" id="themeBtn" data-theme-toggle aria-label="Theme" title="Theme"><i data-lucide="monitor"></i></button>
             <i data-lucide="message-circle" class="wa"></i>
             <a href="calendar.html" class="cal-link" aria-label="Open the calendar" title="Calendar"><i data-lucide="calendar-days" class="cal"></i></a>
@@ -104,6 +105,17 @@ async function mountShell(active) {
   if (window.Theme) Theme.paint();
   const sb = document.getElementById("sidebar"), bd = document.getElementById("backdrop");
   const toggle = (open) => { sb.classList.toggle("open", open); bd.classList.toggle("open", open); };
+  // Refresh: reload the data on this page without leaving it; a page with nothing to re-read (settings, team, projects...) is simply reloaded.
+  const rfBtn = document.getElementById("refreshBtn");
+  if (rfBtn) rfBtn.onclick = async () => {
+    if (rfBtn.classList.contains("is-spinning")) return;
+    if (document.querySelector(".overlay.open")) { toast("Close the open dialog first"); return; }
+    rfBtn.classList.add("is-spinning");
+    const t0 = Date.now(), minSpin = () => new Promise((r) => setTimeout(r, Math.max(0, 600 - (Date.now() - t0))));     // long enough to be seen
+    try { const n = await Data.refreshAll(); if (!n) { location.reload(); return; } await minSpin(); toast("Refreshed"); }
+    catch { toast("Could not refresh - check your connection"); }
+    rfBtn.classList.remove("is-spinning");
+  };
   document.getElementById("menuBtn").onclick = () => toggle(!sb.classList.contains("open"));
   const bm = document.getElementById("bnMore"); if (bm) bm.onclick = () => toggle(!sb.classList.contains("open"));
   const bn = document.getElementById("bnav");      // the bar steps aside while a field is being typed in (on-screen keyboard)

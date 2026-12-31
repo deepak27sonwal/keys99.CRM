@@ -32,7 +32,7 @@ window.Alerts = (function () {
     document.addEventListener("mousedown", (e) => { if (P.open && !panel.contains(e.target) && !btn.contains(e.target)) toggle(false); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && P.open) { toggle(false); btn.focus(); } });
     document.addEventListener("k99:panel-open", (e) => { if (P.open && e.detail !== cfg.btn) toggle(false); });
-    window.addEventListener("k99:lead-changed", load); window.addEventListener("k99:task-changed", load);
+    window.addEventListener("k99:lead-changed", load); window.addEventListener("k99:task-changed", load); window.addEventListener("k99:refresh-alerts", load);
     setInterval(() => { if (!document.hidden) load(); }, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); }); panels.push({ load }); load();
   }
 

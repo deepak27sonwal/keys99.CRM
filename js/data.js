@@ -43,6 +43,7 @@ const Data = {
   // A page registers how to reload itself; it runs when another tab (or a shell widget) changed data, never under an open dialog or in a hidden tab (it waits for you to come back).
   onRemote(fn) {
     let pending = false, running = false;
+    (this._remoteFns = this._remoteFns || []).push(async () => { try { await fn(); } catch { /* keep what is shown */ } });     // the Refresh button runs these on demand
     const go = async () => {
       if (running) { pending = true; return; }
       if (document.hidden || document.querySelector(".overlay.open")) { pending = true; return; }
@@ -52,6 +53,13 @@ const Data = {
     window.addEventListener("k99:remote-changed", go);
     document.addEventListener("visibilitychange", () => { if (!document.hidden && pending) go(); });
     setInterval(() => { if (pending && !document.hidden) go(); }, 3000);
+  },
+  // The top-bar Refresh button: forget the cached lists and reload what the current page shows. Returns how many page handlers ran (0 = the page has none).
+  async refreshAll() {
+    this.cacheClear(); const fns = this._remoteFns || [];
+    await Promise.all(fns.map((f) => f()));
+    window.dispatchEvent(new CustomEvent("k99:refresh-alerts"));
+    return fns.length;
   },
   async session() {
     if (!this.client) return null;
