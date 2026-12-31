@@ -30,6 +30,7 @@
   function countUp(root) {
     root.querySelectorAll(COUNT).forEach((n) => {
       if (n.closest("[data-nocount]")) return;
+      if (window.MoneyChips && MoneyChips.isHidden() && /₹/.test(n.textContent)) return;     // hidden amounts are not animated (the count-up would show them)
       const txt = n.textContent, p = parse(txt); if (!p) return;
       const key = location.pathname + "|" + labelOf(n), prev = prevVals.get(key); prevVals.set(key, p.value);
       if (reduced() || prev === p.value) return;
