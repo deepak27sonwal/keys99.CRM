@@ -82,13 +82,14 @@ async function mountPropertyPage(kind) {
   function card(e) {
     const sub = isProj ? [e.devs[0], e.locs[0]].filter(Boolean).join(" · ") : e.projs.length + (e.projs.length === 1 ? " project" : " projects") + (e.locs[0] ? " · " + e.locs[0] : "");
     return html`<button class="pp-card" data-open="${e.key}" aria-label="${e.name}: ${e.leads.length} leads, ${e.conv}% converted">
-      <div class="pp-h"><span class="pp-ic"><i data-lucide="${isProj ? "landmark" : "building-2"}"></i></span><div class="pp-nm"><b>${e.name}</b><small>${sub || "—"}</small></div><span class="pp-conv ${e.conv >= 10 ? "good" : ""}">${e.conv}%</span></div>
+      <div class="pp-h"><span class="pp-ic"><i data-lucide="${isProj ? "landmark" : "building-2"}"></i></span><div class="pp-nm"><b>${e.name}</b>${mandTag(e)}<small>${sub || "—"}</small></div><span class="pp-conv ${e.conv >= 10 ? "good" : ""}">${e.conv}%</span></div>
       ${bar(e)}
       <div class="pp-st"><div><b>${e.leads.length}</b><span>Leads</span></div><div><b>${e.visits.length}</b><span>Visits</span></div><div><b>${e.booked}</b><span>Booked</span></div><div><b>${e.comm ? fmtMoney(e.comm) : "—"}</b><span>Commission</span></div></div>
       <div class="pp-f"><span>${e.reg ? html`<span class="kb-chip">${isProj ? e.reg.status : e.reg.city || "Registered"}</span>` : e.active + " active"}</span><span>${e.last ? "Latest " + relTime(new Date(e.last)) : "No leads yet"}</span></div></button>`;
   }
+  const mandTag = (e) => (isProj && e.reg ? (e.reg.is_mandate ? html` <span class="mand-chip">Mandate</span>` : html` <span class="mand-chip non">Non-mandate</span>`) : raw(""));
   function row(e) {
-    return html`<tr class="pp-row" data-open="${e.key}" tabindex="0"><td data-label="${NOUN}"><b>${e.name}</b><small>${isProj ? e.devs[0] || "" : e.projs.length + " projects"}</small></td><td data-label="Location">${e.locs[0] || "—"}</td><td data-label="Leads">${e.leads.length}</td><td data-label="Active">${e.active}</td>
+    return html`<tr class="pp-row" data-open="${e.key}" tabindex="0"><td data-label="${NOUN}"><b>${e.name}</b>${mandTag(e)}<small>${isProj ? e.devs[0] || "" : e.projs.length + " projects"}</small></td><td data-label="Location">${e.locs[0] || "—"}</td><td data-label="Leads">${e.leads.length}</td><td data-label="Active">${e.active}</td>
       <td data-label="Visits">${e.visits.length}</td><td data-label="Booked">${e.booked}</td><td data-label="Conversion">${e.conv}%</td><td data-label="Commission">${e.comm ? fmtMoney(e.comm) : "—"}</td><td data-label="Funnel">${bar(e)}</td></tr>`;
   }
 
