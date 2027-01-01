@@ -75,8 +75,8 @@ async function mountShell(active) {
         <nav class="nav">
           ${navHtml(active, me.role, me.isManager)}
         </nav>
+        <div class="sidebar-logo"><img src="icons/logo-mark.png" alt="Keys99 CRM logo" width="360" height="364"></div>
         <a class="sb-profile ${active === "profile" ? "active" : ""}" href="profile.html" aria-label="My profile" ${active === "profile" ? raw('aria-current="page"') : raw("")}>${avatar(who, 40, photo)}<span class="sb-pn"><b>${who}</b><small>${role}${me.member && me.member.designation ? " · " + me.member.designation : ""}</small></span><i data-lucide="chevron-right"></i></a>
-        <div class="sidebar-art">${buildingSvg()}</div>
       </aside>
       <div class="main-col">
         <header class="topbar">
